@@ -162,9 +162,17 @@
         <meta-data
             android:name="firebase_analytics_collection_enabled"
             android:value="false" />
-        <!-- Crash reports (Firebase Crashlytics): the release build only, see app/build.gradle.kts. -->
+        <!-- Crash reports (Firebase Crashlytics): off in every build until the person says yes (crash/CrashReports.kt).
+             The signal its Sessions library sends at each opening is off for good: no code can turn it on. The last line
+             is the app's own: whether this build has anything to send, hence to ask (app/build.gradle.kts). -->
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="firebase_sessions_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="fr.auxfilsdesidees.vigie.crash_reports"
             android:value="${crashReports}" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"

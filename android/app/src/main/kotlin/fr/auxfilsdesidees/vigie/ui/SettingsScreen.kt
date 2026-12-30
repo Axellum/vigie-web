@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.crash.CrashAnswer
+import fr.auxfilsdesidees.vigie.crash.CrashReports
 import fr.auxfilsdesidees.vigie.data.AppColorsStore
 import fr.auxfilsdesidees.vigie.data.AppPage
 import fr.auxfilsdesidees.vigie.data.AppSettings
@@ -50,12 +52,15 @@ import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
 /** The one place that says what Vigie's forecasts are not for: the box at the head of the site's About page. */
 internal const val TERMS_URL = VigieRepository.BASE_URL + "/about#conditions"
 
+/** What is kept and sent, by the site and by the app. */
+internal const val PRIVACY_URL = VigieRepository.BASE_URL + "/privacy"
+
 /** Where the source of the app is: its licence (AGPL) asks that whoever has the app can find it. */
 internal const val SOURCE_CODE_URL = "https://github.com/Axellum/vigie-web"
 
 /**
  * « Réglages », opened by the gear (the owner's sketch 4B, 2026-12-22): the headings of the Home Assistant card, in its order, each line
- * with what is chosen now. « Mes lieux », « Accueil », « Apparence », « Pages », « Alertes », then « Avancé », folded, and the source code. [onAlerts] null: a
+ * with what is chosen now. « Mes lieux », « Accueil », « Apparence », « Pages », « Alertes », then « Avancé », folded, « Confidentialité » and the source code. [onAlerts] null: a
  * build without notifications has no alert.
  */
 @Composable
@@ -125,8 +130,20 @@ internal fun SettingsScreen(viewModel: HomeViewModel, onPlaces: () -> Unit, onHo
         Text(stringResource(R.string.idle_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
       }
     }
+    val uri = LocalUriHandler.current
+    val crash = CrashReports.of(context)
+    if (crash.offered) {
+      Heading(R.string.privacy_title) {
+        val answer by crash.answer.collectAsStateWithLifecycle()
+        SwitchRow(stringResource(R.string.crash_send), answer == CrashAnswer.Yes, enabled = true, onChange = crash::answer)
+        for (line in listOf(R.string.crash_hint, R.string.crash_what, R.string.crash_settings)) {
+          Text(stringResource(line), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp))
+        }
+        RowRule()
+        LinkRow(stringResource(R.string.privacy_page), "") { openHttpsUri(uri, PRIVACY_URL) }
+      }
+    }
     Glass(padding = 12.dp) {
-      val uri = LocalUriHandler.current
       LinkRow(stringResource(R.string.settings_terms), stringResource(R.string.settings_terms_site)) { openHttpsUri(uri, TERMS_URL) }
       RowRule()
       LinkRow(stringResource(R.string.settings_source), stringResource(R.string.settings_source_licence)) { openHttpsUri(uri, SOURCE_CODE_URL) }

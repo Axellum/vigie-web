@@ -37,6 +37,7 @@ import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.ui.AlertsScreen
 import fr.auxfilsdesidees.vigie.ui.AppColorsScreen
 import fr.auxfilsdesidees.vigie.ui.BellLink
+import fr.auxfilsdesidees.vigie.ui.CrashReportsQuestion
 import fr.auxfilsdesidees.vigie.ui.DayScreen
 import fr.auxfilsdesidees.vigie.ui.GoTripViewModel
 import fr.auxfilsdesidees.vigie.ui.HomeLookScreen
@@ -315,6 +316,8 @@ fun MainNavigation(
                 if (backStack.lastOrNull() == Main) backStack.add(MapPage)
               },
             )
+            val app by viewModel.app.collectAsStateWithLifecycle()
+            CrashReportsQuestion(ready = !app.firstLaunch)
           }
           entry<Settings> {
             SettingsScreen(
