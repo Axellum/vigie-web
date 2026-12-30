@@ -19,8 +19,8 @@ import kotlin.math.sin
  * The living scene of the Mer tab and the table of its hours (sketch B chosen by the author on 2026-12-20, « B par morceaux »,
  * its second piece): the card's scene of the beach (`seaPanorama`) drawn at the hour of the ribbon's cursor and set moving by
  * the data of that hour (the waves come at their period and their height, the water climbs and leaves the sand with the tide,
- * the wind passes in streaks its way and at its strength, the rain falls), the words of that hour under it, and the card's
- * table of the hours (`marineTable`) centred on the hour chosen. Pure: the view ([SceneView], [HoursTableView]) only draws what
+ * the wind passes in streaks its way and at its strength, the rain falls), the words of that hour for a screen reader, one line of
+ * the air under the ribbon ([line]), and the card's table of the hours (`marineTable`) centred on the hour chosen. Pure: the view ([SceneView], [HoursTableView]) only draws what
  * this says; the scene's frame is a function of the hour's [Moment] and of the seconds the animation has run.
  */
 object SeaScene {
@@ -218,10 +218,12 @@ object SeaScene {
     }
   }
 
+  /** The rain of the hour of [at]. The sky of now may say a rain that hour does not have an amount of: null then, no « 0 mm/h » under « Pluie faible ». */
+  private fun rainAt(b: Beach, at: Long, future: Boolean): Double? = airAt(b, at)?.precipMm?.takeUnless { !future && (codeAt(b, at, false) ?: 0) >= 51 && it < 0.05 }
+
   /** « ressenti 7° · 0 mm/h »: what the air feels like (now only) and the rain of the hour. */
   private fun felt(b: Beach, at: Long, future: Boolean): List<Span> {
-    // The sky of now may say a rain the hour does not have an amount of: no « 0 mm/h » under « Pluie faible ».
-    val rain = airAt(b, at)?.precipMm?.takeUnless { !future && (codeAt(b, at, false) ?: 0) >= 51 && it < 0.05 }
+    val rain = rainAt(b, at, future)
     return buildList {
       b.weather?.feelsLikeC?.takeUnless { future }?.let {
         add(Span(Lang.pick("ressenti ", "feels like ")))
@@ -236,10 +238,10 @@ object SeaScene {
 
   /**
    * The one line under the ribbon (sketch 1 of the lighter pages, chosen by the author on 30/12/2026): the icon of the sky ([kind]) and
-   * [sky] « Couvert · 8° », then [felt] « ressenti 7° · 0 mm/h » and [more] « marée −0,11 m », of the hour chosen as the tiles. The sea and
-   * the wind are the tiles'.
+   * [sky] « Couvert · 8° », then [felt] « ressenti 7° · 0 mm/h » and [tide] « marée −0,11 m », of the hour chosen as the tiles. The sea and
+   * the wind are the tiles'; [wind] « Vent de 49 km/h · Rafales 90 km/h », under the rest, only where no tile says it.
    */
-  data class Line(val kind: String?, val sky: List<Span>, val felt: List<Span>, val more: String?)
+  data class Line(val kind: String?, val sky: List<Span>, val felt: List<Span>, val tide: String?, val wind: String?)
 
   /**
    * [Line] at [at]; null with nothing known. The height of the water is there where the beach is [drawn], its scene having a gauge to say it.
@@ -250,13 +252,10 @@ object SeaScene {
     val sea = seaAt(b, at)
     val sky = sky(b, at, future)
     val felt = felt(b, at, future)
-    val more =
-      listOfNotNull(
-        tideAt(b, at)?.takeIf { drawn }?.let { Lang.pick("marée ${water(it)}", "tide ${water(it)}") },
-        air?.windKmh?.takeIf { sea?.windKmh == null }?.let { windWords(it, air.gustKmh, null) },
-      ).joinToString(" · ")
-    if (sky.isEmpty() && felt.isEmpty() && more.isEmpty()) return null
-    return Line(HomeBoard.wmoKind(codeAt(b, at, future))?.let { HomeBoard.atNight(it, !night(air, sea)) }, sky, felt, more.ifEmpty { null })
+    val tide = tideAt(b, at)?.takeIf { drawn }?.let { Lang.pick("marée ${water(it)}", "tide ${water(it)}") }
+    val wind = air?.windKmh?.takeIf { sea?.windKmh == null }?.let { windWords(it, air.gustKmh, null).replaceFirstChar(Char::uppercase) }
+    if (sky.isEmpty() && felt.isEmpty() && tide == null && wind == null) return null
+    return Line(HomeBoard.wmoKind(codeAt(b, at, future))?.let { HomeBoard.atNight(it, !night(air, sea)) }, sky, felt, tide, wind)
   }
 
   private fun windWords(wind: Double?, gust: Double?, rel: String?): String =
@@ -321,7 +320,7 @@ object SeaScene {
    * The hours of the ribbon ([hours]) as the card's table of the Beach tab (`marineTable`): the air, the rain, the wind, the
    * gusts, the waves and the tide of each, a row only when one hour of the 72 gives it, an odd number of columns centred on the
    * hour chosen ([index]: 3 on a phone, 5 from 350 dp, 9 at most on a wide card), stopped at the ends of the 72 hours. [w] in dp. The
-   * first column is of [now], as the line above it: the page never gives two values of a thing at the same time.
+   * column of the hour under way is of [now], as the line above it: the page never gives two values of a thing at the same time.
    */
   fun table(b: Beach, hours: List<Long>, index: Int, w: Float, offsetS: Int, now: Long, wide: Boolean = false): Table? {
     if (hours.isEmpty()) return null
@@ -329,7 +328,7 @@ object SeaScene {
     val all =
       listOf(
         Row(Lang.pick("Air", "Air"), Units.tempUnit()) { _, a, t -> (if (t == now) b.weather?.tempC ?: a?.tempC else a?.tempC)?.let { Cell(HomeBoard.fmt(Units.temp.of(it)), "temp", it) } },
-        Row(Lang.pick("Pluie", "Rain"), "mm") { _, a, _ -> a?.precipMm?.let { Cell(one(it, 1)!!, "rain", Math.round(it * 10) / 10.0) } },
+        Row(Lang.pick("Pluie", "Rain"), "mm") { _, _, t -> rainAt(b, t, t != now)?.let { Cell(one(it, 1)!!, "rain", Math.round(it * 10) / 10.0) } },
         Row(Lang.pick("Vent", "Wind"), Units.windUnit()) { s, a, _ -> (s?.windKmh ?: a?.windKmh)?.let { Cell(Units.windFigure(it), "wind", it) } },
         Row(Lang.pick("Rafales", "Gusts"), Units.windUnit()) { s, a, _ -> (s?.gustKmh ?: a?.gustKmh)?.let { Cell(Units.windFigure(it), "gust", it) } },
         Row(Lang.pick("Vagues", "Waves"), Units.seaUnit()) { s, _, _ -> s?.waveM?.let { Cell(Units.seaFigure(it), "waves", it) } },
@@ -337,7 +336,7 @@ object SeaScene {
       )
     val sea = hours.map { seaAt(b, it) }
     val air = hours.map { airAt(b, it) }
-    val at = hours.mapIndexed { i, t -> if (i == 0) now else t }
+    val at = hours.indices.map { SeaBoard.ribbonTime(hours, it, now) }
     val rows = all.filter { r -> hours.indices.any { r.read(sea[it], air[it], at[it]) != null } }
     if (rows.isEmpty()) return null
     var n = floor((w - 100) / 50).toInt().coerceIn(3, if (wide) 9 else 5)
@@ -353,7 +352,7 @@ object SeaScene {
           t = t,
           hour = HomeBoard.hourOnly(t, offsetS),
           label = "${HomeBoard.dayName(HomeBoard.localDay(t, offsetS))} ${HomeBoard.hourOnly(t, offsetS)}",
-          kind = codeAt(b, at[i], i > 0)?.let { HomeBoard.atNight(HomeBoard.wmoKind(it), air[i]?.isDay) },
+          kind = codeAt(b, at[i], at[i] != now)?.let { HomeBoard.atNight(HomeBoard.wmoKind(it), !night(air[i], sea[i])) },
           cells = rows.map { it.read(sea[i], air[i], at[i]) },
         )
       }

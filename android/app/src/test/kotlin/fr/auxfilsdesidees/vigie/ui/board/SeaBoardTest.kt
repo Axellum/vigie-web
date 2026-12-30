@@ -274,6 +274,12 @@ class SeaBoardTest {
     assertEquals(3, named.size)
     assertTrue(SeaBoard.credits(beach)!!.startsWith("Données${nb}: ${named.joinToString(", ")}, "))
     assertNull(SeaBoard.providers(beach.copy(forecastCredit = null, activitiesCredit = null, waterCredit = null, bathing = null)))
+    LangRes.english()
+    try {
+      assertEquals("Data: ${named.joinToString(", ")}…", SeaBoard.providers(beach))
+    } finally {
+      LangRes.french()
+    }
   }
 
   @Test

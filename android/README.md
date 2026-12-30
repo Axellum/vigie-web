@@ -163,7 +163,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   map) opens on their mountain, and sixteen beaches are drawn, as the site draws them, for a place followed within 1 km of
   their sand (« Autour »), on their own page in Plages and in their sheet on the map, and in Mer for a surf spot within 1 km, under the name of the beach drawn: the code of the site's `src/lib/scene/` written again in Kotlin on the phone's canvas, with its data, its
   chance and its light. The mountain follows the hour of the section under it, the beach a ribbon of its own 72 hours, in Mer that of the page, where it takes the place
-  of the living scene, whose words stay, with the height of the tide its gauge gave (`SeaScene.words`); where it cannot be made, the scene comes back;
+  of the living scene, the height of the tide its gauge gave being in the line under the ribbon (`SeaScene.line`); where it cannot be made, the scene comes back;
   the sky is the forecast's; what falls on a mountain is what its page says falls at the foot (`MountainSection.falling`, read by
   the sentence, the section, the ribbon and the drawing alike), not the code of the hour, with the snow of the summits over it where it
   falls on the top alone (`DrawnScenes.snowAbove`): it stops over some height, near the 0 °C level when it cuts the slope, else half way up, and always above the village; until the foot is read nothing falls on the village, and the words are those of the top (« Neige en haut »).

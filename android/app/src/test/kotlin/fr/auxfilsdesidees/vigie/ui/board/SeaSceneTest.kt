@@ -251,10 +251,11 @@ class SeaSceneTest {
     val l = SeaScene.line(beach, now, false, drawn = true)!!
     assertEquals("Couvert · 13°", said(l.sky))
     assertEquals("ressenti 5° · 0,6${nb}mm/h", said(l.felt))
-    assertEquals("marée −1,18${nb}m", l.more)
+    assertEquals("marée −1,18${nb}m", l.tide)
+    assertEquals(null, l.wind)
     assertNotNull(l.kind)
     // the scene has its gauge: the water is not said twice
-    assertEquals(null, SeaScene.line(beach, now, false, drawn = false)!!.more)
+    assertEquals(null, SeaScene.line(beach, now, false, drawn = false)!!.tide)
     // the sea and the wind are the tiles', which say them at the same hour
     val tiles = SeaBoard.tiles(beach, now, offset).joinToString(" ") { t -> t.key.joinToString("") { it.text } + " " + t.value + " " + t.detail.joinToString("") { it.text } }
     for (v in listOf("Vagues", "7,6${nb}m", "Vent", "36${nb}km/h", "79")) assertTrue("$v in $tiles", v in tiles)
@@ -262,30 +263,47 @@ class SeaSceneTest {
     val later = SeaScene.line(beach, hours[30], true, drawn = true)!!
     assertEquals("0${nb}mm/h".takeIf { SeaScene.airAt(beach, hours[30])!!.precipMm!! < 0.05 } ?: said(later.felt), said(later.felt))
     assertFalse(said(later.felt).contains("ressenti"))
-    assertTrue(later.more!!.endsWith("${Units.sea(SeaScene.tideAt(beach, hours[30])!!, 2)}"))
-    // a beach whose forecast has no sea has no tile of the wind: the line says that of the weather
-    assertEquals("marée −1,18${nb}m · vent de 49${nb}km/h · Rafales 90${nb}km/h", SeaScene.line(beach.copy(hours = emptyList()), now, false, drawn = true)!!.more)
+    assertTrue(later.tide!!.endsWith("${Units.sea(SeaScene.tideAt(beach, hours[30])!!, 2)}"))
+    // a beach whose forecast has no sea, or a sea without its wind, has no tile of the wind: that of the weather is said, apart from the tide
+    for (b in listOf(beach.copy(hours = emptyList()), beach.copy(hours = beach.hours.map { it.copy(windKmh = null, gustKmh = null) }))) {
+      val alone = SeaScene.line(b, now, false, drawn = true)!!
+      assertEquals("marée −1,18${nb}m", alone.tide)
+      assertEquals("Vent de 49${nb}km/h · Rafales 90${nb}km/h", alone.wind)
+    }
     // nothing known, no line
     assertEquals(null, SeaScene.line(beach.copy(hours = emptyList(), extremes = emptyList(), weather = null), now, false, drawn = true))
     LangRes.english()
     try {
-      assertEquals("tide −1.18${nb}m", SeaScene.line(beach, now, false, drawn = true)!!.more)
+      val en = SeaScene.line(beach.copy(hours = emptyList()), now, false, drawn = true)!!
+      assertEquals(listOf("Overcast · 13°", "feels like 5° · 0.6${nb}mm/h", "tide −1.18${nb}m", "Wind of 49${nb}km/h · Gusts 90${nb}km/h"), listOf(said(en.sky), said(en.felt), en.tide, en.wind))
+      assertEquals("72${nb}h · more in Hours ›", SeaBoard.ribbonMore())
     } finally {
       LangRes.french()
     }
   }
 
   @Test
-  fun `the line and the table give the same air and the same water at the hour chosen, now included`() {
-    for (i in hours.indices) {
-      val at = SeaBoard.ribbonTime(hours, i, now)
-      val l = SeaScene.line(beach, at, at != now, drawn = true)!!
-      val t = SeaScene.table(beach, hours, i, w, offset, now)!!
-      val cells = t.columns.first { it.index == i }.cells
-      assertEquals("$i", l.more!!.removePrefix("marée ").removePrefix("+"), "${cells[5]!!.text}${nb}m")
-      assertEquals("$i", l.sky.last().text, "${cells[0]!!.text}°")
-      assertTrue("$i", said(l.felt).endsWith("${cells[1]!!.text}${nb}mm/h"))
+  fun `the line and the table give the same sky, the same air, the same rain and the same water at the hour chosen, now included`() {
+    val air = beach.weather!!
+    // as read; the sky of now with a rain its hour has no amount of; the hour under way missing from what was read
+    val rainNow = beach.copy(weather = air.copy(weatherCode = 61, hours = air.hours.map { it.copy(precipMm = 0.0, weatherCode = 3) }))
+    val late = beach.copy(hours = beach.hours.filter { it.timeUtc > now }, weather = air.copy(weatherCode = 61, hours = air.hours.filter { it.timeUtc > now }))
+    for ((name, b) in mapOf("as read" to beach, "rain now" to rainNow, "late" to late)) {
+      val hs = SeaBoard.ribbonHours(b, now)
+      assertEquals(name, if (name == "late") t0 + 3600 else t0, hs.first())
+      for (i in hs.indices) {
+        val at = SeaBoard.ribbonTime(hs, i, now)
+        val l = SeaScene.line(b, at, at != now, drawn = true)!!
+        val c = SeaScene.table(b, hs, i, w, offset, now)!!.columns.first { it.index == i }
+        assertEquals("$name $i", l.kind, c.kind)
+        assertEquals("$name $i", l.tide!!.removePrefix("marée ").removePrefix("+"), "${c.cells[5]!!.text}${nb}m")
+        assertEquals("$name $i", l.sky.last().text, "${c.cells[0]!!.text}°")
+        assertEquals("$name $i", c.cells[1]?.let { "${it.text}${nb}mm/h" }, said(l.felt).substringAfterLast(" · ").takeIf { "mm/h" in it })
+      }
     }
+    // the rain said by the sky alone: no 0 beside its icon, in the line nor in the table
+    assertEquals(null, SeaScene.table(rainNow, hours, 0, w, offset, now)!!.columns[0].cells[1])
+    assertEquals("0", SeaScene.table(rainNow, hours, 0, w, offset, now)!!.columns[1].cells[1]!!.text)
   }
 
   @Test

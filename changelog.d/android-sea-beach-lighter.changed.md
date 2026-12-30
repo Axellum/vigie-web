@@ -3,5 +3,6 @@
   the wind stay in the tiles. The table of the hours is no longer there by itself: "Table hour by hour", in the settings of
   the Home page, puts it back under the ribbon. The title of the ribbon opens the Hours page, and the sources are one line
   that unfolds.
-- Android app, Sea page: on the Beach tab, the height of the water is the same everywhere at a given hour. The table read the
-  hour's value of the forecast while the words and the gauge followed the high and low waters: it now follows these too.
+- Android app, Sea page: on the Beach tab, every figure of the height of the water agrees at a given hour. The table read
+  the hour's value of the forecast while the words and the gauge followed the high and low waters: it now follows these
+  too.

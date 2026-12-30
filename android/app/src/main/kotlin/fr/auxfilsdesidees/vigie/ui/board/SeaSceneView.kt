@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -336,27 +337,32 @@ private fun spans(line: List<SeaScene.Span>, pal: BoardPalette) = buildAnnotated
 
 /**
  * The one line of the air and of the tide under the ribbon ([SeaScene.line]), in the frame of a tile: the sky on the left, the rest on the
- * right, on one line where the page is [wide], else on two. Its height holds two lines, so that the tiles under it do not move while the finger slides
- * over the hours.
+ * right, on one line where the page is [wide], else on two; the wind, where no tile says it, on a line of its own under both. Its height holds
+ * two lines, so that the tiles under it do not move while the finger slides over the hours. [w]: the width of the page (dp), of which the right
+ * takes 55 % at most: it is measured first, and would else leave the sky a letter a line.
  */
 @Composable
-internal fun SeaLineView(l: SeaScene.Line, wide: Boolean, pal: BoardPalette) {
-  Row(
+internal fun SeaLineView(l: SeaScene.Line, w: Float, wide: Boolean, pal: BoardPalette) {
+  val style = @Composable { t: AnnotatedString, end: Boolean -> Text(t, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.SemiBold, textAlign = if (end) TextAlign.End else TextAlign.Start, lineHeight = 1.25.em) }
+  Column(
     Modifier.fillMaxWidth().border(1.dp, pal.rule, RoundedCornerShape(10.dp)).heightIn(min = 50.dp).padding(horizontal = 10.dp, vertical = 6.dp).semantics(mergeDescendants = true) {},
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
   ) {
-    if (l.kind != null) FamilyIcon(l.kind, 26.dp, pal)
-    Text(spans(l.sky, pal), color = pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold, lineHeight = 1.15.em, modifier = Modifier.weight(1f))
-    val style = @Composable { t: AnnotatedString -> Text(t, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, lineHeight = 1.25.em) }
-    if (wide) style(buildAnnotatedString {
-      append(spans(l.felt, pal))
-      l.more?.let { append(if (l.felt.isEmpty()) it else " · $it") }
-    })
-    else Column(horizontalAlignment = Alignment.End) {
-      if (l.felt.isNotEmpty()) style(spans(l.felt, pal))
-      l.more?.let { style(AnnotatedString(it)) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      if (l.kind != null) FamilyIcon(l.kind, 26.dp, pal)
+      Text(spans(l.sky, pal), color = pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold, lineHeight = 1.15.em, modifier = Modifier.weight(1f))
+      Column(Modifier.widthIn(max = (w * 0.55f).dp), horizontalAlignment = Alignment.End) {
+        if (wide) style(buildAnnotatedString {
+          append(spans(l.felt, pal))
+          l.tide?.let { append(if (l.felt.isEmpty()) it else " · $it") }
+        }, true)
+        else {
+          if (l.felt.isNotEmpty()) style(spans(l.felt, pal), true)
+          l.tide?.let { style(AnnotatedString(it), true) }
+        }
+      }
     }
+    l.wind?.let { style(AnnotatedString(it), false) }
   }
 }
 
