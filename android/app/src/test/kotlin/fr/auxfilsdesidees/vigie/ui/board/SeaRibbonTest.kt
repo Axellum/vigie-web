@@ -137,8 +137,32 @@ class SeaRibbonTest {
   }
 
   @Test
+  fun `the ribbon draws the wind and the gusts of the weather where the sea has none, as the tiles say them`() {
+    val hs = SeaBoard.ribbonHours(beach, now)
+    val sea = beach.hours.map { it.copy(gustKmh = null) }
+    for (b in listOf(beach, beach.copy(hours = sea), beach.copy(hours = sea.map { it.copy(windKmh = null) }))) {
+      val r = SeaBoard.ribbon(b, now, offset, w)!!
+      assertEquals(hs.count { SeaScene.windAt(b, it) != null }, r.wind.sumOf { it.size })
+      assertEquals(hs.count { SeaScene.gustAt(b, it) != null }, r.gusts.sumOf { it.size })
+      assertTrue(r.gusts.sumOf { it.size } > 60)
+      // the gusts over the wind, hour by hour
+      val y = r.wind.flatten().toMap()
+      assertTrue(r.gusts.flatten().all { (x, g) -> g <= y.getValue(x) + 0.01f })
+    }
+    val none = SeaBoard.ribbon(beach.copy(hours = sea.map { it.copy(windKmh = null) }, weather = null), now, offset, w)!!
+    assertTrue(none.wind.isEmpty() && none.gusts.isEmpty())
+  }
+
+  @Test
+  fun `the ribbon names the unit of the tab it is on`() {
+    fun label(unit: String) = SeaBoard.ribbon(beach, now, offset, w, windUnit = unit)!!.words.map { it.text }.single { it.startsWith("Vent et rafales") }
+    assertEquals("Vent et rafales (nd)", label("nd"))
+    assertEquals("Vent et rafales (km/h)", label(SeaWind.unit(false)))
+  }
+
+  @Test
   fun `a gap in the forecast is a gap in the lines, never a line drawn across it`() {
-    val holed = beach.copy(hours = beach.hours.map { if (it.timeUtc in (t0 + 10 * 3600)..(t0 + 12 * 3600)) it.copy(tideM = null, windKmh = null, gustKmh = null, swellM = null) else it })
+    val holed = beach.copy(weather = null, hours = beach.hours.map { if (it.timeUtc in (t0 + 10 * 3600)..(t0 + 12 * 3600)) it.copy(tideM = null, windKmh = null, gustKmh = null, swellM = null) else it })
     val r = SeaBoard.ribbon(holed, now, offset, w)!!
     assertEquals(2, r.tide.size)
     assertEquals(2, r.wind.size)

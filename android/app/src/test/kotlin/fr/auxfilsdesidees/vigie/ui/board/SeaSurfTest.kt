@@ -441,7 +441,45 @@ class SeaSurfTest {
     assertEquals(coming.first().timeUtc, SeaSurf.best(rated(night.timeUtc), now)!!.timeUtc)
     assertNull(SeaSurf.best(beach.copy(hours = beach.hours.map { it.copy(points = null) }), now))
     assertNull(SeaSurf.page(beach.copy(hours = beach.hours.map { it.copy(points = null) }), now, now, offset).best)
-    assertNull(SeaSurf.best(beach.copy(hours = coming.take(5)), now))
+    // An hour gone and better rated, still in a copy kept on the phone, is never the best.
+    val gone = coming.first().copy(timeUtc = now - 2 * 3600, points = 8.0)
+    assertEquals(coming.first().timeUtc, SeaSurf.best(rated(0).let { it.copy(hours = listOf(gone) + it.hours) }, now)!!.timeUtc)
+  }
+
+  @Test
+  fun `a copy with a few hours left still knows its best one, and the tile of the Accueil does not call the hour under way the best`() {
+    val coming = beach.hours.filter { it.timeUtc >= now && it.daylight == true }.take(4)
+    val b = beach.copy(hours = coming.mapIndexed { i, h -> h.copy(points = if (i == 2) 7.0 else 3.0, outOf = 8.0) })
+    val at = coming.first().timeUtc
+    assertEquals(coming[2].timeUtc, SeaSurf.best(b, at)!!.timeUtc)
+    val lines = HomeTiles.surf(b, at, offset)!!.lines
+    assertEquals(listOf("mieux à ${HomeBoard.hourOnly(coming[2].timeUtc, offset)}", "7 sur 8"), lines)
+  }
+
+  @Test
+  fun `a beach rated without a swell of its own keeps its days and its best hour`() {
+    val b = beach.copy(hours = beach.hours.map { it.copy(swellM = null, points = if (it.daylight == true) 4.0 else null, outOf = 8.0) })
+    val p = SeaSurf.page(b, now, now, offset)
+    val best = SeaSurf.best(b, now)!!
+    assertTrue(p.days.isNotEmpty())
+    assertTrue(p.best != null || p.days.any { it.best == "meilleur ${HomeBoard.hourOnly(best.timeUtc, offset)} · 4/8" })
+    assertTrue(p.days.all { it.swell == null && it.wind != null })
+    // neither a swell nor a rating: no day to say anything of
+    assertTrue(SeaSurf.page(b.copy(hours = b.hours.map { it.copy(points = null) }), now, now, offset).days.isEmpty())
+  }
+
+  @Test
+  fun `the Surf tab says the wind of the weather where the sea has none, in its tile as in its days`() {
+    val calm = beach.copy(hours = beach.hours.map { it.copy(windKmh = null, gustKmh = null) })
+    fun wind(b: Beach) = SeaSurf.page(b, now, now, offset).tiles.firstOrNull { t -> t.key.first().text == "Vent" }
+    val t = wind(calm)!!
+    assertEquals("49${nb}km/h", t.value)
+    assertTrue(t.detail.joinToString("") { it.text }.startsWith("rafales 90"))
+    assertTrue(SeaSurf.days(calm, now, offset).all { it.wind != null })
+    // that of the spot when it has one, and nothing without either
+    assertEquals("36${nb}km/h", wind(beach)!!.value)
+    assertNull(wind(calm.copy(weather = null)))
+    assertTrue(SeaSurf.days(calm.copy(weather = null), now, offset).all { it.wind == null })
   }
 
   @Test

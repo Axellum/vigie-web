@@ -31,7 +31,8 @@ import kotlin.math.roundToLong
  * time, the width and a variant of the data (the note at its bounds, the sun unknown, a small swell, five tides, hours missing,
  * a beach off the coast of the baïnes). Every word, band, bar, dot and line must be the card's, to the 0.1 of its SVG; the only
  * difference is the one wanted: a day's name that would touch the next one at the left edge, or end past the right edge, is
- * left out (the card writes the first and cuts the second).
+ * left out (the card writes the first and cuts the second). The beach is read without the wind and the gusts of its weather, which the app
+ * draws where the sea has none and the card does not.
  */
 class SeaRibbonCardTest {
   private fun fixture(name: String): String = requireNotNull(javaClass.classLoader?.getResource(name)) { "missing fixture $name" }.readText()
@@ -98,7 +99,8 @@ class SeaRibbonCardTest {
       val tag = "$name, $lang, UTC${off / 3600}, ${now}, $w"
       if (lang == "en") LangRes.english() else LangRes.french()
       val surfText = texts.getOrPut(name) { variant(name) }
-      val beach = BeachParser.beach(BeachParser.keep(surfText, activities, point, null, now)!!)!!
+      // Without the wind of its weather: where the sea has no wind or no gusts, the app draws those of the weather, the card nothing.
+      val beach = BeachParser.beach(BeachParser.keep(surfText, activities, point, null, now)!!)!!.let { b -> b.copy(weather = b.weather!!.let { a -> a.copy(hours = a.hours.map { it.copy(windKmh = null, gustKmh = null) }) }) }
       val r = SeaBoard.ribbon(beach, now, off, w, wide)!!
       assertEquals(tag, c.getValue("hours").jsonPrimitive.int, r.hours.size)
       assertEquals(tag, c.getValue("h").jsonPrimitive.float, r.h)
