@@ -85,13 +85,19 @@ object GoMountain {
   /** The offset (s) of the clock of the French mountains at [now]: the bulletins and the areas answered for are there alone. */
   fun offsetS(now: Long): Int = ZoneId.of("Europe/Paris").rules.getOffset(Instant.ofEpochSecond(now)).totalSeconds
 
-  /** The ski area [place] is at: the nearest of France within [AT_AREA_KM], a [kept] one first, the first of the list of two as near; null at none. */
+  /** Whether an area says both its altitudes: without them its weather is that of no known height, and is not read. */
+  fun tellsHeights(area: SkiArea): Boolean = area.topM != null && area.footM != null && area.footM < area.topM
+
+  /**
+   * The ski area [place] is at: the nearest of France within [AT_AREA_KM], a [kept] one first, then those that say
+   * their altitudes (the weather of the others cannot be read), the first of the list of two as near; null at none.
+   */
   fun areaAt(place: Place, areas: List<SkiArea>, kept: List<String> = emptyList()): SkiArea? =
     areas
       .filter { it.country == "FR" }
       .map { it to Geo.km(place.lat, place.lon, it.lat, it.lon) }
       .filter { it.second <= AT_AREA_KM }
-      .minWithOrNull(compareBy({ it.first.id !in kept }, { it.second }))
+      .minWithOrNull(compareBy({ it.first.id !in kept }, { !tellsHeights(it.first) }, { it.second }))
       ?.first
 
   /** The area answered for at [place]: its [own], else the nearest of the [followed] ones; null without one. */
@@ -118,7 +124,8 @@ object GoMountain {
     fun falls(snow: Boolean, mm: Double) = h.both.any { snows(it.tempC, it.weatherCode) == snow && (it.rainMm ?: 0.0) >= mm }
     return setOfNotNull(
       GoAnswer.Why.Storm.takeIf { h.both.any { (it.weatherCode ?: 0) >= STORM_CODE } },
-      GoAnswer.Why.Rain.takeIf { falls(snow = false, WET_MM) },
+      // Rain that freezes where it falls counts however little it is.
+      GoAnswer.Why.Rain.takeIf { falls(snow = false, WET_MM) || h.both.any { it.weatherCode in FREEZING_CODES } },
       GoAnswer.Why.Snow.takeIf { falls(snow = true, HEAVY_SNOW_MM) },
       GoAnswer.Why.Gusts.takeIf { h.both.any { (it.gustKmh ?: 0.0) >= GUST_KMH } },
       GoAnswer.Why.Fog.takeIf { h.top.weatherCode in FOG },

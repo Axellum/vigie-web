@@ -248,11 +248,14 @@ describe('the cases of the mountain', () => {
 	type AreaCase = [string, [number, number], [number, number][], string | null];
 	it.each(doc.areas.cases as AreaCase[])('%s', (_, place, followed, name) => {
 		const [here, ...kept] = [place, ...followed].map(([lat, lon]) => ({ lat, lon }));
-		const areas = (doc.areas.areas as [string, number, number][]).map(([name, lat, lon]) => ({
-			name,
-			lat,
-			lon
-		}));
+		const areas = (doc.areas.areas as [string, number, number, number | null][]).map(
+			([name, lat, lon, dropM]) => ({
+				name,
+				lat,
+				lon,
+				dropM
+			})
+		);
 		expect(areaFor(here, kept, areas)?.name ?? null).toBe(name);
 	});
 });

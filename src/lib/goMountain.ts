@@ -8,7 +8,7 @@
 // that runs or lifts are open, nor that there is no danger. The thresholds of the weather are chosen, not measured.
 import { bulletinEnd, type AvalanchesResponse } from './avalanches';
 import { localDay, strongWarning, type BeachAnswer, type GoAnswer, type GoUnknown } from './goOrNot';
-import { snows, type MountainEnds } from './mountainEnds';
+import { FREEZING, snows, type MountainEnds } from './mountainEnds';
 import { distanceKm, type Place } from './near';
 import { WET } from './rainAhead';
 import { STORM } from './scene/light';
@@ -45,18 +45,26 @@ export const inSnowSeason = (now: number): boolean => {
 	return month === 11 || month <= 3;
 };
 
-/** The ski area a place is at: the nearest within `AT_AREA_KM`, the first of the list of two as near; null at none. */
-export function areaAt<T extends Place>(place: Place, areas: readonly T[]): T | null {
-	let best: { area: T; km: number } | null = null;
+/** An area; `dropM`: from its foot to its top, null when it does not say its altitudes. */
+type Area = Place & { dropM?: number | null };
+
+/**
+ * The ski area a place is at: the nearest within `AT_AREA_KM`, the first of the list of two as near; null at none. One that does not say
+ * its altitudes, whose weather cannot be read, goes after those that do.
+ */
+export function areaAt<T extends Area>(place: Place, areas: readonly T[]): T | null {
+	let best: { area: T; km: number; tells: boolean } | null = null;
 	for (const area of areas) {
 		const km = distanceKm(place, area);
-		if (km <= AT_AREA_KM && (!best || km < best.km)) best = { area, km };
+		const tells = (area.dropM ?? 0) > 0;
+		if (km > AT_AREA_KM) continue;
+		if (!best || (tells === best.tells ? km < best.km : tells)) best = { area, km, tells };
 	}
 	return best?.area ?? null;
 }
 
 /** The ski area answered for at a place: its own, else that of the followed places nearest to it; null without one. */
-export function areaFor<T extends Place>(
+export function areaFor<T extends Area>(
 	place: Place,
 	followed: readonly Place[],
 	areas: readonly T[]
@@ -80,9 +88,17 @@ export interface Danger {
 /** The bulletins read of the massif; `none`: the service has none in force, or covers no such place; `unread`: not known. */
 export type Dangers = Danger[] | 'none' | 'unread';
 
-/** Those of the answer for the area (`bulletinOfArea`): null, no service there; `other`, that of another massif. */
-export function dangersOf(answer: AvalanchesResponse | null | 'other'): Dangers {
-	if (answer === 'other') return 'unread';
+/**
+ * Those of the answer for an area of France (`bulletinOfArea`): null, no service there; `other`, that of another massif. Only the
+ * bulletin of its own massif, by Météo-France, says its danger: beside the border the cell has that of Switzerland as well, which says
+ * nothing of the Jura, where no massif is covered.
+ */
+export function dangersOf(
+	answer: AvalanchesResponse | null | 'other',
+	massifCode: number | string | null
+): Dangers {
+	if (massifCode == null) return 'none';
+	if (answer === 'other' || (answer?.coveredBy && answer.coveredBy !== 'meteofrance_bra')) return 'unread';
 	if (!answer || answer.status === 'outside_coverage' || answer.status === 'confirmed_none') return 'none';
 	if (answer.status === 'unavailable' || !answer.bulletins.length) return 'unread';
 	return answer.bulletins.map((b) => {
@@ -108,7 +124,8 @@ function badOf({ top, foot }: Hour): Why[] {
 	const falls = (snow: boolean, mm: number) => ends.some((e) => snows(e) === snow && e.precipMm! >= mm);
 	const why: [Why, boolean][] = [
 		['storm', ends.some((e) => e.weatherCode! >= STORM)],
-		['rain', falls(false, WET)],
+		// Rain that freezes where it falls counts however little it is.
+		['rain', falls(false, WET) || ends.some((e) => FREEZING.has(e.weatherCode!))],
 		['snow', falls(true, HEAVY_SNOW_MM)],
 		['gusts', ends.some((e) => e.windGustKmh! >= GUST_KMH)],
 		['fog', FOG.has(top.weatherCode!)],

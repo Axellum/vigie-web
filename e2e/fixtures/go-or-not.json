@@ -1,5 +1,5 @@
 {
-	"about": "« J'y vais ou pas ? » (\"Shall I go or not?\"), one set of cases for the site and the Android app: the same answer from the same data, and the same words. Hours are those of the place on the day that starts at `dayStart` (24 and over: the day after). beach: 48 hours of 0 mm, gusts of 20 km/h, weather code 1, in daylight all along but outside `light` when it is given; `hours` changes some of them (`every`: one hour in that many); warningsRead and hoursRead are true when not given. trip: the peak of rain (mm/h) of each departure, one every 5 minutes from 12 h, whose score is four times that rain; the trip lasts 40 minutes; the other fields are given to every departure. route: the answer of the server for a trip that leaves at `leave` (`/api/route/weather`), where `set` changes a value; score: what each complete departure costs. shown: the hour the drawing of the beach shows, and its sky (`dry`, `grey`: covered, `rain`, `storm`), which is never a fine one beside a warning of storms, rain, flood, snow or wind. skies: that sky, on a fine day, under an orange warning of a phenomenon. followed: the beach answered for at a place (latitude, longitude) among the kept ones (name, latitude, longitude), those within 300 m of one of `beaches` being at a beach, but not those at one of `lakes`, the beaches of a lake or a river; null: none beside its own. drawn: the drawing of the block at a place (name, latitude, longitude), by its file; null: that beach is not drawn. `sites` and `listed`: where the bathing sites and the beaches of the API that decide it are, by their ids. offsets: the offset (s) of a beach nothing else is known of, from its longitude. names: what a followed beach is called, from its name and its commune. ages: when a reading of `s` seconds is no longer taken for one (`old`). mountain: a ski area whose foot is at 1000 m and its top at 2000 m, on 48 hours without rain or snow, gusts of 20 km/h, weather code 1, 0 °C at the foot and -5 °C at the top, felt as such, in daylight as for the beach; `foot` and `top` change some hours of that end; `bulletins`: the danger of each bulletin of its massif and the hours it holds (null: not said), `none`, `unread`, or, when not given, one of 2 from 16:00 the day before to 18:00; endsRead, warningsRead: true when not given; its skies are `snow` and `fog` too. snowSeason: whether the block tells of a mountain at an instant. areas: the area answered for at a place (latitude, longitude), with the followed places, among `areas` (name, latitude, longitude). from, to, rainAt: hours; fr, en: the head, the line and what is added under it.",
+	"about": "« J'y vais ou pas ? » (\"Shall I go or not?\"), one set of cases for the site and the Android app: the same answer from the same data, and the same words. Hours are those of the place on the day that starts at `dayStart` (24 and over: the day after). beach: 48 hours of 0 mm, gusts of 20 km/h, weather code 1, in daylight all along but outside `light` when it is given; `hours` changes some of them (`every`: one hour in that many); warningsRead and hoursRead are true when not given. trip: the peak of rain (mm/h) of each departure, one every 5 minutes from 12 h, whose score is four times that rain; the trip lasts 40 minutes; the other fields are given to every departure. route: the answer of the server for a trip that leaves at `leave` (`/api/route/weather`), where `set` changes a value; score: what each complete departure costs. shown: the hour the drawing of the beach shows, and its sky (`dry`, `grey`: covered, `rain`, `storm`), which is never a fine one beside a warning of storms, rain, flood, snow or wind. skies: that sky, on a fine day, under an orange warning of a phenomenon. followed: the beach answered for at a place (latitude, longitude) among the kept ones (name, latitude, longitude), those within 300 m of one of `beaches` being at a beach, but not those at one of `lakes`, the beaches of a lake or a river; null: none beside its own. drawn: the drawing of the block at a place (name, latitude, longitude), by its file; null: that beach is not drawn. `sites` and `listed`: where the bathing sites and the beaches of the API that decide it are, by their ids. offsets: the offset (s) of a beach nothing else is known of, from its longitude. names: what a followed beach is called, from its name and its commune. ages: when a reading of `s` seconds is no longer taken for one (`old`). mountain: a ski area whose foot is at 1000 m and its top at 2000 m, on 48 hours without rain or snow, gusts of 20 km/h, weather code 1, 0 °C at the foot and -5 °C at the top, felt as such, in daylight as for the beach; `foot` and `top` change some hours of that end; `bulletins`: the danger of each bulletin of its massif and the hours it holds (null: not said), `none`, `unread`, or, when not given, one of 2 from 16:00 the day before to 18:00; endsRead, warningsRead: true when not given; its skies are `snow` and `fog` too. snowSeason: whether the block tells of a mountain at an instant. areas: the area answered for at a place (latitude, longitude), with the followed places, among `areas` (name, latitude, longitude, metres from its foot to its top, null: it does not say its altitudes). from, to, rainAt: hours; fr, en: the head, the line and what is added under it.",
 	"utcOffsetS": 7200,
 	"dayStart": 1783980000,
 	"ages": {
@@ -510,6 +510,46 @@
 		}
 	],
 	"mountain": [
+		{
+			"name": "the gusts of one hour are missing at the foot",
+			"now": "08:00",
+			"foot": [{"from": 12, "to": 13, "windGustKmh": null}],
+			"answer": {"kind": "unknown", "what": "gusts"},
+			"fr": ["On ne sait pas", "Vent non lu", null],
+			"en": ["We don’t know", "Wind not read", null]
+		},
+		{
+			"name": "the sky of one hour is missing at the foot",
+			"now": "08:00",
+			"foot": [{"from": 12, "to": 13, "weatherCode": null}],
+			"answer": {"kind": "unknown", "what": "sky"},
+			"fr": ["On ne sait pas", "Ciel du sommet non lu", null],
+			"en": ["We don’t know", "Sky at the top not read", null]
+		},
+		{
+			"name": "a danger of 3 that ends before the hours told do",
+			"now": "08:00",
+			"bulletins": [{"level": 3, "from": -8, "until": 12}, {"level": 2, "from": -8, "until": 18}],
+			"answer": {"kind": "no", "why": "avalanche", "level": 3},
+			"fr": ["Plutôt non", "Avalanches : 3 sur 5", "Surtout hors des pistes"],
+			"en": ["Rather not", "Avalanches: 3 out of 5", "Mostly off the runs"]
+		},
+		{
+			"name": "a warning still in force, over before the next full hour",
+			"now": "10:30",
+			"warnings": [{"level": "ORANGE", "phenomenon": "wind", "from": 6, "to": 10.75}],
+			"answer": {"kind": "warning", "level": "ORANGE"},
+			"fr": ["Plutôt non", "Vigilance orange : Vent", null],
+			"en": ["Rather not", "Orange warning: Wind", null]
+		},
+		{
+			"name": "rain that freezes counts however little it is",
+			"now": "08:00",
+			"foot": [{"from": 0, "to": 48, "precipMm": 0.05, "tempC": -2, "weatherCode": 66}],
+			"answer": {"kind": "no", "why": "rain"},
+			"fr": ["Plutôt non", "Trop de pluie", null],
+			"en": ["Rather not", "Too much rain", null]
+		},
 		{
 			"name": "nothing stands in the day",
 			"now": "08:00",
@@ -1030,10 +1070,11 @@
 		["2027-07-14T12:00:00Z", false]
 	],
 	"areas": {
-		"areas": [["La Clusaz", 45.9, 6.45], ["Le Grand-Bornand", 45.94, 6.45], ["Chamrousse", 45.12, 5.88]],
+		"areas": [["La Clusaz", 45.9, 6.45, 1445], ["Le Grand-Bornand", 45.94, 6.45, 1097], ["Chamrousse", 45.12, 5.88, 1000], ["Snowpark", 45.906, 6.425, null], ["Les Glières", 45.96, 6.33, null]],
 		"cases": [
-			["the area of the place", [45.905, 6.424], [], "La Clusaz"],
+			["the area of the place, not the nearer one that does not say its altitudes", [45.905, 6.424], [], "La Clusaz"],
 			["the nearest of two", [45.925, 6.45], [], "Le Grand-Bornand"],
+			["one that does not say its altitudes, alone there", [45.96, 6.33], [], "Les Glières"],
 			["a place near none", [45.9, 6.13], [], null],
 			["its own area goes before a followed one", [45.905, 6.424], [[45.12, 5.88]], "La Clusaz"],
 			["a followed place at one, from afar", [48.85, 2.35], [[45.905, 6.424]], "La Clusaz"],

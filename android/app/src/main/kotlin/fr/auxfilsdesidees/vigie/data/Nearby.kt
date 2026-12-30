@@ -522,7 +522,14 @@ class NearbyReader(
       return "$baseUrl/v1/points?at=$at,$topM&at=$at,$footM&hours=72&days=14"
     }
 
-    fun avalanches(baseUrl: String, a: SkiArea) = "avalanches_${id(a.id)}" to "$baseUrl/v1/avalanches?${listed(a.lat, a.lon)}"
+    /**
+     * The avalanche bulletin of an area: in France that of Météo-France alone. Beside the border the API gives that of Switzerland
+     * first, which has none for Avoriaz or Balme while theirs is at 3, and one for the Jura, where no massif of France is covered.
+     */
+    fun avalanches(baseUrl: String, a: SkiArea): Pair<String, String> {
+      val url = "$baseUrl/v1/avalanches?${listed(a.lat, a.lon)}"
+      return if (a.country == "FR") "bra_${id(a.id)}" to "$url&source=meteofrance" else "avalanches_${id(a.id)}" to url
+    }
   }
 }
 

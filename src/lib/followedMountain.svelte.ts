@@ -189,7 +189,10 @@ export class FollowedMountain {
 			const response = await fetch(`/data/avalanches.json?lat=${node.lat}&lon=${node.lon}`, {
 				cache: 'no-cache'
 			});
-			if (response.ok) value = dangersOf(bulletinOfArea((await response.json()) as AvalanchesResponse, area));
+			if (response.ok) {
+				const answer = (await response.json()) as AvalanchesResponse;
+				value = dangersOf(bulletinOfArea(answer, area), area.massifCode);
+			}
 		} catch {
 			// As without an answer.
 		}

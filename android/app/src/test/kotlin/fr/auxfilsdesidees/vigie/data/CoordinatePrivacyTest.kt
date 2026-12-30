@@ -128,6 +128,11 @@ class CoordinatePrivacyTest {
     // Aussois lies in the massif of the Vanoise; the node a kilometre away (45.25, 6.74) lies in the Haute-Maurienne, whose
     // avalanche bulletin and snow the API would give instead (so does La Sambuy: Bauges at its point, Aravis at its node).
     assertEquals("https://api.test/v1/avalanches?lat=45.2513&lon=6.7391", NearbyReader.avalanches("https://api.test", listedArea).second)
+    // In France that of Météo-France alone: beside the border the API gives that of Switzerland first.
+    assertEquals(
+      "https://api.test/v1/avalanches?lat=45.2513&lon=6.7391&source=meteofrance",
+      NearbyReader.avalanches("https://api.test", listedArea.copy(country = "FR")).second,
+    )
     assertEquals(
       "https://api.test/v1/snow/depth?lat=45.2513&lon=6.7391&base_m=1500&top_m=2750",
       PlaceAsks.snow("https://api.test", listedArea, 1500, 2750).second,

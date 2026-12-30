@@ -230,7 +230,7 @@ class GoOrNotCasesTest {
   @Test
   fun `the ski area answered for is that of the site`() {
     val (all, cases) = doc.getValue("areas").jsonObject.let { it.getValue("areas").jsonArray to it.getValue("cases").jsonArray.map { c -> c.jsonArray } }
-    val areas = all.map { a -> a.point(from = 1).let { (lat, lon) -> SkiArea(a.jsonArray[0].jsonPrimitive.content, a.jsonArray[0].jsonPrimitive.content, lat, lon, 0.0, 1000, 2000, null, country = "FR") } }
+    val areas = all.map { a -> a.point(from = 1).let { (lat, lon) -> SkiArea(a.jsonArray[0].jsonPrimitive.content, a.jsonArray[0].jsonPrimitive.content, lat, lon, 0.0, 1000.takeIf { a.jsonArray[3].jsonPrimitive.intOrNull != null }, 2000, null, country = "FR") } }
     assertTrue(cases.size > 5)
     none(
       cases.mapNotNull { c ->

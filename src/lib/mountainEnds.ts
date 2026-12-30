@@ -35,7 +35,7 @@ export interface MountainEnds {
 /** A village drawn no higher than this above the foot of its area is at that foot (m): the weather there is read to 50 m. */
 const AT_FOOT_M = 50;
 /** The drizzle and the rain that freeze where they fall. */
-const FREEZING = new Set([56, 57, 66, 67]);
+export const FREEZING = new Set([56, 57, 66, 67]);
 const OVERCAST = 3;
 
 /** What the radar measured of the rain of now on the place, when it was last read: whether it falls, and how much (mm/h). */

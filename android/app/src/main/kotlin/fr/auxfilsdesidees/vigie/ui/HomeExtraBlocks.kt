@@ -178,7 +178,7 @@ private fun mountainCard(place: FollowedPlace, choices: Choices, now: Long, near
   val told =
     remember(followed, place.place, afar) { GoMountain.areaFor(place.place, followed.own, if (followed.known) GoOrNot.onHome(place.place, followed.areas, afar) else emptyList()) } ?: return null
   val a = told.area
-  val heights = GoBlock.tellsHeights(a)
+  val heights = GoMountain.tellsHeights(a)
   val drawn = heights && DrawnScenes.mountainOf(a.id) != null
   val top = NearbyReader.height(base, a, a.topM).first
   val foot = NearbyReader.height(base, a, a.footM).first

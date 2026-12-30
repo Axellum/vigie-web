@@ -181,7 +181,7 @@ internal object GoBlock {
    */
   fun mountain(followed: FollowedArea, top: NearbyRead?, foot: NearbyRead?, bulletin: NearbyRead?, warnings: NearbyRead?, snowFromM: Double?, wallNowUtc: Long): Card? {
     val area = followed.area
-    val ends = if (tellsHeights(area)) listOf(top, foot) else emptyList()
+    val ends = if (GoMountain.tellsHeights(area)) listOf(top, foot) else emptyList()
     if (ends.any { it.waiting } || bulletin.waiting || warnings.waiting) return null
     val points = ends.mapNotNull { it.of<PointNow>() }.takeIf { it.size == 2 }
     val told = warnings.of<Vigilances>()
@@ -205,9 +205,6 @@ internal object GoBlock {
       }
     return Card(area.name, b.answer, beach = b, still = still, offsetS = offsetS, area = followed)
   }
-
-  /** Whether an area says both its altitudes: without them its weather is that of no known height, and is not read. */
-  fun tellsHeights(area: SkiArea): Boolean = area.topM != null && area.footM != null && area.footM < area.topM
 
   /**
    * The name of a followed beach, which tells it from the place on show: with its commune, left out where the name says it already
