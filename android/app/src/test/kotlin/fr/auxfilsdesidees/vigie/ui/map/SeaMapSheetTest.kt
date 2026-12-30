@@ -426,6 +426,34 @@ class SeaMapSheetTest {
   }
 
   @Test
+  fun `a search the site did not answer says so, with the spots the phone knows`() = runTest {
+    val reader =
+      SeaMapReader("https://api.test", "https://site.test") { url ->
+        when {
+          url.endsWith("/data/basemap/dark.json") -> fixture("basemap_dark.json")
+          url.endsWith("/v1/activities/overview") -> fixture("overview_three_spots.json")
+          else -> fixture("surf_overview_three_spots.json")
+        }
+      }
+    var answers = false
+    val vm = SeaMapViewModel(reader, { if (answers) emptyList() else throw java.io.IOException("offline") }, work = UnconfinedTestDispatcher(testScheduler))
+    vm.load()
+    advanceUntilIdle()
+    // « Limoges » without a network: it said « Aucune plage, ville ni domaine trouvé » (seen on 30/12/2026).
+    vm.search("limoges")
+    advanceUntilIdle()
+    assertEquals(SeaMapViewModel.Search("limoges", done = true, unread = true), vm.search.value)
+    vm.search("plouharnel")
+    advanceUntilIdle()
+    assertEquals(listOf("La Grande Plage"), vm.search.value.hits.map { it.name })
+    assertTrue(vm.search.value.unread)
+    answers = true
+    vm.search("limoges")
+    advanceUntilIdle()
+    assertEquals(SeaMapViewModel.Search("limoges", done = true), vm.search.value)
+  }
+
+  @Test
   fun `the list of a place reads nothing, and a beach opened from it goes back to it`() = runTest {
     val asked = mutableListOf<String>()
     val fetch: suspend (String) -> String = { url ->

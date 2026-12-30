@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
 import fr.auxfilsdesidees.vigie.data.HikingPace
 import fr.auxfilsdesidees.vigie.data.KeyValue
+import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.RouteApiException
 import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RouteGpxParser
@@ -11,6 +12,7 @@ import fr.auxfilsdesidees.vigie.data.RoutePoint3D
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteRepository
 import fr.auxfilsdesidees.vigie.data.RouteSample
+import fr.auxfilsdesidees.vigie.data.RouteStopSearch
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.RouteWarning
 import fr.auxfilsdesidees.vigie.data.RouteWaypoint
@@ -810,5 +812,32 @@ class SeaMapViewModelRouteTest {
     assertEquals("Vigilance jaune · Crues, inondations", warningWords(bare))
     assertEquals("Vigilance jaune", warningWords(bare.copy(phenomenon = "unheard")))
     assertEquals("Vigilance jaune avalanches", warningWords(bare.copy(headline = "Vigilance jaune avalanches")))
+  }
+
+  @Test
+  fun `a stop no service could look for is not said to be found nowhere`() = runTest {
+    var site = true
+    var routes = true
+    val repo = RouteRepository("https://vigie.test") { _, _, _, _ -> if (routes) Answer(200, """{"results":[]}""") else throw IOException("offline") }
+    val vm =
+      SeaMapViewModel(
+        reader = SeaMapReader("https://api.test", "https://site.test") { "" },
+        searchPlaces = { q -> if (!site) throw IOException("offline") else if (q == "Limoges") listOf(PlaceHit("Limoges", "Haute-Vienne", "FR", 45.83, 1.26, null)) else emptyList() },
+        routeRepository = repo,
+      )
+    assertEquals(RouteStopSearch(emptyList()), vm.searchRouteLocations("Zzyzx"))
+    // One of the two services is enough for a stop it finds, not to say that there is none.
+    routes = false
+    assertEquals(listOf("Limoges"), vm.searchRouteLocations("Limoges").hits.map { it.label.substringBefore(" (") })
+    assertFalse(vm.searchRouteLocations("Limoges").unread)
+    assertTrue(vm.searchRouteLocations("Zzyzx").unread)
+    // An address is asked of the routes alone.
+    assertTrue(vm.searchRouteLocations("12 rue de la Paix").unread)
+    site = false
+    assertEquals(RouteStopSearch(emptyList(), unread = true), vm.searchRouteLocations("Limoges"))
+    routes = true
+    assertTrue(vm.searchRouteLocations("Limoges").unread)
+    assertFalse(vm.searchRouteLocations("12 rue de la Paix").unread)
+    assertFalse(vm.searchRouteLocations("L").unread)
   }
 }

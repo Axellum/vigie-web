@@ -101,6 +101,9 @@ data class RouteGeocodeHit(
   val kind: String? = null,
 )
 
+/** What a search of a stop found; [unread]: nothing, and not everywhere: a service asked did not answer. */
+data class RouteStopSearch(val hits: List<RouteGeocodeHit>, val unread: Boolean = false)
+
 /**
  * Official warning intersected along the route corridor, retaining issuer wording verbatim. [event] to [instruction] are
  * the issuer's French words when it published some; [english] its English ones when it published those too, read through

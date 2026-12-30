@@ -78,6 +78,7 @@ import fr.auxfilsdesidees.vigie.data.RouteMath
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteRiskLevel
 import fr.auxfilsdesidees.vigie.data.RouteSchedule
+import fr.auxfilsdesidees.vigie.data.RouteStopSearch
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.RouteWarning
 import fr.auxfilsdesidees.vigie.data.RouteWaypoint
@@ -492,21 +493,21 @@ internal fun RouteTopPanel(
 @Composable
 private fun WaypointSearchBox(
   hint: String,
-  search: suspend (String) -> List<RouteGeocodeHit>,
+  search: suspend (String) -> RouteStopSearch,
   onPick: (RouteGeocodeHit) -> Unit,
 ) {
   var q by remember { mutableStateOf("") }
-  var hits by remember { mutableStateOf<List<RouteGeocodeHit>>(emptyList()) }
+  var found by remember { mutableStateOf(RouteStopSearch(emptyList())) }
   // One touch on the line of a stop is enough to write: the field it opens takes the keyboard.
   val field = remember { FocusRequester() }
   LaunchedEffect(Unit) { field.requestFocus() }
   LaunchedEffect(q) {
     if (q.trim().length < 2) {
-      hits = emptyList()
+      found = RouteStopSearch(emptyList())
       return@LaunchedEffect
     }
     delay(250)
-    hits = search(q)
+    found = search(q)
   }
   Column(
     Modifier.fillMaxWidth()
@@ -527,7 +528,8 @@ private fun WaypointSearchBox(
       },
       modifier = Modifier.fillMaxWidth().focusRequester(field).padding(vertical = 4.dp),
     )
-    hits.forEach { hit ->
+    if (found.unread) Text(stringResource(R.string.error_network), color = VigieColors.Warning, fontSize = 12.5.sp)
+    found.hits.forEach { hit ->
       Text(
         hit.label,
         color = VigieColors.Text,

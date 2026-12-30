@@ -30,6 +30,7 @@ import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteRepository
 import fr.auxfilsdesidees.vigie.data.RouteSchedule
 import fr.auxfilsdesidees.vigie.data.RouteSegment
+import fr.auxfilsdesidees.vigie.data.RouteStopSearch
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.RouteWeatherResponse
@@ -443,7 +444,8 @@ class SeaMapViewModel(
     val skiArea: SkiArea? = null,
   )
 
-  data class Search(val query: String = "", val hits: List<Hit> = emptyList(), val busy: Boolean = false, val done: Boolean = false)
+  /** [unread]: the site's search did not answer, so [hits] are the spots of the map alone and no town is said to be missing. */
+  data class Search(val query: String = "", val hits: List<Hit> = emptyList(), val busy: Boolean = false, val done: Boolean = false, val unread: Boolean = false)
 
   private val _ui = MutableStateFlow(MapBackground.of(kept?.read(BACKGROUND_KEY)).let { Ui(background = it, chosen = it) })
   val ui: StateFlow<Ui> = _ui.asStateFlow()
@@ -738,6 +740,7 @@ class SeaMapViewModel(
             .filter { fold(it.name).contains(words) || fold(it.place.orEmpty()).contains(words) }
             .take(SPOTS_SHOWN)
             .map { Hit(it.name, it.place, it.lat, it.lon, spot = true, id = it.id) }
+        var unread = false
         val towns =
           try {
             searchPlaces(query).take(TOWNS_SHOWN).map { hit ->
@@ -750,9 +753,10 @@ class SeaMapViewModel(
           } catch (err: CancellationException) {
             throw err
           } catch (err: Exception) {
+            unread = true
             emptyList()
           }
-        _search.value = Search(query, spots + towns, busy = false, done = true)
+        _search.value = Search(query, spots + towns, busy = false, done = true, unread = unread)
       }
   }
 
@@ -849,17 +853,18 @@ class SeaMapViewModel(
   }
 
   /** Searches places via `/data/places.json` first and `/api/route/geocode` for full street addresses. */
-  suspend fun searchRouteLocations(query: String): List<RouteGeocodeHit> {
+  suspend fun searchRouteLocations(query: String): RouteStopSearch {
     val q = query.trim()
-    if (q.length < 2) return emptyList()
+    if (q.length < 2) return RouteStopSearch(emptyList())
     val hasAddressHint = q.contains(',') || q.any { it.isDigit() }
-    val placesDeferred = if (!hasAddressHint) orNull { searchPlaces(q) }.orEmpty() else emptyList()
-    val geocodeHits = orNull { routeRepository.geocode(q) }.orEmpty()
-    val fromPlaces = placesDeferred.take(4).map { h ->
+    val places = if (!hasAddressHint) orNull { searchPlaces(q) } else emptyList()
+    val geocoded = orNull { routeRepository.geocode(q) }
+    val fromPlaces = places.orEmpty().take(4).map { h ->
       val where = Words.hitWhere(h).ifEmpty { null }
       RouteGeocodeHit(label = if (where != null) "${h.name} ($where)" else h.name, lat = h.lat, lon = h.lon, kind = "place")
     }
-    return (geocodeHits + fromPlaces).distinctBy { "${RouteMath.snapToGrid(it.lat, it.lon, 0.01)}:${it.label}" }.take(6)
+    val hits = (geocoded.orEmpty() + fromPlaces).distinctBy { "${RouteMath.snapToGrid(it.lat, it.lon, 0.01)}:${it.label}" }.take(6)
+    return RouteStopSearch(hits, unread = hits.isEmpty() && (places == null || geocoded == null))
   }
 
   /** Prepares a local GPX/KML/GeoJSON trace confirmation sheet before computing weather. */
