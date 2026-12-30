@@ -44,13 +44,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 function state() {
-	const input = { place: HERE, fine: false };
+	const input = { place: HERE, fine: false, now: 0 };
 	const ps = new PlaceState(() => ({
 		...input,
 		radiusKm: 50,
 		profile: null,
 		lang: 'fr' as const,
-		now: 0,
 		hazards: [],
 		hazardsAttribution: null,
 		served: [],
@@ -311,5 +310,27 @@ describe('the bulletin of the massif of the place', () => {
 		chamonix.regionOutlines = 'failed';
 		expect(chamonix.placeRegion).toBeNull();
 		expect(chamonix.avalancheUnavailable).toBe(false);
+	});
+
+	it('goes at its end on a page left open, with its danger, and the summary of the weather with it', async () => {
+		const { ps, input } = state();
+		input.place = { lat: 45.924, lon: 6.869 };
+		ps.regionOutlines = await loadAvalancheRegions();
+		input.now = 1_798_000_000;
+		const end = input.now + 600;
+		ps.weather = { key: ps.weatherKey!, status: 'error' };
+		const validUntil = new Date(end * 1000).toISOString();
+		const bulletin = { id: 'b', maxLevel: 3, validFrom: null, validUntil };
+		ps.avalanchesState = {
+			key: ps.cellKey!,
+			status: 'ok',
+			value: { status: 'active', maxLevel: 3, bulletins: [bulletin], cellRegions: [] }
+		} as unknown as PlaceState['avalanchesState'];
+		expect(ps.avalancheSummary).toMatchObject({ status: 'active', maxLevel: 3 });
+		expect(ps.avalancheOver).toBe(false);
+		input.now = end;
+		expect(ps.avalancheSummary).toBeNull();
+		expect(ps.avalancheOver).toBe(true);
+		expect(ps.avalancheUnavailable).toBe(true);
 	});
 });

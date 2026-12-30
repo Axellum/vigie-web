@@ -18,6 +18,8 @@ const avalanche = (status: AvalancheStatus['status']): AvalancheStatus => ({
 	coveredBy: 'meteofrance_bra',
 	regionName: 'Mont-Blanc',
 	maxLevel: status === 'active' ? 3 : null,
+	validFrom: null,
+	validUntil: null,
 	stale: false,
 	attribution: null
 });

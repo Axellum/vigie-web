@@ -794,6 +794,10 @@
 							{#if avalanche.regionName}<span class="muted">{avalanche.regionName}</span>{/if}
 						</span>
 					</p>
+				{:else if s.avalancheOver || s.avalancheUnavailable}
+					<p class="muted small" data-testid="start-avalanche-unread">
+						<b>{avalancheText(lang, 'title')}</b><br />{avalancheText(lang, 'unavailable')}
+					</p>
 				{/if}
 				<dl>
 					{#if c?.pressureHpa != null}
