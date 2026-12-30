@@ -384,6 +384,17 @@ class GoBlockTest {
   }
 
   @Test
+  fun `a danger read before the departure was the one to tell is kept when its own read fails`() {
+    val red = RouteWarning("w", "RED", "thunderstorm", null, null, null, at(7), at(18), null, null, null)
+    val over = RouteWarning("w", "RED", "thunderstorm", null, null, null, at(7), at(8, 30), null, null, null)
+    fun failed(w: RouteWarning) = trip(read(at(8, 14), w).copy(failed = true, leaves = RouteDeparture(at(9), 7200)), at(8, 15))!!
+    assertTrue(failed(red).answer is GoAnswer.Warned)
+    assertEquals(at(9), failed(red).leavesUtc)
+    // Over by then; what was read vouches for nothing.
+    assertEquals(unread, failed(over).answer)
+  }
+
+  @Test
   fun `the departure is told up to its minute, then the trip leaves now`() {
     val r = readFor(RouteDeparture(at(9), 7200), wetBefore = 0.0, wetFrom = 0.0).copy(askedUtc = at(8, 55))
     assertEquals(at(9), trip(r, at(9))?.leavesUtc)
@@ -405,7 +416,7 @@ class GoBlockTest {
 
   @Test
   fun `the road is drawn at the hour of the departure`() {
-    // 21:15, still light; the trip leaves at 23:00.
+    // 20:00, still light; the trip leaves at 23:00.
     assertEquals(R.drawable.go_road_clear, trip(read(at(20)), at(20))?.picture)
     assertEquals(R.drawable.go_road_night, trip(read(at(20)).copy(leaves = RouteDeparture(at(23), 7200)), at(20))?.picture)
   }

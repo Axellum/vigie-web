@@ -91,15 +91,15 @@ class RouteStore(private val prefs: KeyValue) {
 
     /**
      * Those of [routes] that leave soon, in their order, each with the schedule that says so: its departure of today, on one of its ISO
-     * weekdays, is within `[now, now + leadMinutes]`.
+     * weekdays and not on a holiday it skips, is within `[now, now + leadMinutes]`.
      */
     fun leavingSoon(routes: List<SavedRoute>, nowUtc: Long): List<Pair<SavedRoute, RouteSchedule>> =
       routes.flatMap { route ->
         route.schedules
           .filter { s ->
-            val today = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowUtc), zoneOf(s)).dayOfWeek.value
+            val today = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowUtc), zoneOf(s)).toLocalDate()
             val leaves = departureUtc(s, nowUtc)
-            s.enabled && today in s.weekdays && leaves != null && nowUtc in leaves - s.leadMinutes * 60L..leaves
+            s.enabled && today.dayOfWeek.value in s.weekdays && !(s.skipFrHolidays && today in FrenchHolidays) && leaves != null && nowUtc in leaves - s.leadMinutes * 60L..leaves
           }
           .map { route to it }
       }

@@ -163,7 +163,7 @@ fun VigieApp(
   onMap: () -> Unit,
   onAlerts: () -> Unit = {},
   routeStore: RouteStore? = null,
-  onOpenRoute: (SavedRoute, RouteDirection) -> Unit = { _, _ -> },
+  onOpenRoute: (SavedRoute, RouteDirection, leavesUtc: Long?) -> Unit = { _, _, _ -> },
   onDay: (String, Long, Long?) -> Unit = { _, _, _ -> },
   onSpot: (CatalogueSpot) -> Unit = {},
 ) {
@@ -363,7 +363,9 @@ private val LocalFourth = staticCompositionLocalOf { NearbyBoard.Fourth.Sea }
 
 /** The trips the small card « Trajet à venir » may tell of at a time: those that leave soon, with their schedule, then the first one saved. */
 private val LocalComingRoutes = staticCompositionLocalOf<(nowUtc: Long) -> List<Pair<SavedRoute, RouteSchedule?>>> { { emptyList() } }
-private val LocalOpenSavedRoute = staticCompositionLocalOf<(SavedRoute, RouteDirection) -> Unit> { { _, _ -> } }
+
+/** Opens a saved trip on the map, for its departure when it leaves soon. */
+private val LocalOpenSavedRoute = staticCompositionLocalOf<(SavedRoute, RouteDirection, leavesUtc: Long?) -> Unit> { { _, _, _ -> } }
 
 @Composable
 private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
@@ -833,7 +835,7 @@ private fun HomeTab(
   val button: (@Composable () -> Unit)? = openRain?.let { open -> { RainButton(lead) { open(place.key) } } }
   // G2: the bells of the gusts and of the hail in the block by quarter hour.
   val gusts = LocalOpenGust.current?.let { gustBells(place, it) }
-  val comingRoutes = if (tab == Tab.Home) LocalComingRoutes.current(now) else emptyList()
+  val comingRoutes = if (tab == Tab.Home) LocalComingRoutes.current(vigilNow) else emptyList()
   val openSavedRoute = LocalOpenSavedRoute.current
   // A touch on an hour, a day or the title of a strip: the page of that day.
   val openDay by rememberUpdatedState(LocalOpenDay.current)
@@ -873,7 +875,7 @@ private fun HomeTab(
         onTab(Tab.Sea)
       },
       places = openPlaces,
-      trip = { openSavedRoute(it, GoBlock.WAY) },
+      trip = { trip, leavesUtc -> openSavedRoute(trip, GoBlock.WAY, leavesUtc) },
       beach = LocalOpenBeach.current,
     )
   val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, choices, then?.at) else null
@@ -882,15 +884,16 @@ private fun HomeTab(
     GoBlock.small(more?.first?.toldTrip, comingRoutes)?.let { (saved, sched) ->
       val dir = sched?.direction ?: RouteDirection.OUTBOUND
       val dirText = stringResource(if (dir == RouteDirection.OUTBOUND) R.string.route_outbound else R.string.route_return)
+      val leaves = sched?.let { RouteStore.departure(it, vigilNow) }
       val sub =
-        if (sched != null) stringResource(R.string.routes_home_card_sub, dirText, RouteStore.departure(sched, now)?.let { GoWords.time(it.utc, it.offsetS) } ?: sched.departureLocalTime)
+        if (sched != null) stringResource(R.string.routes_home_card_sub, dirText, leaves?.let { GoWords.time(it.utc, it.offsetS) } ?: sched.departureLocalTime)
         else dirText
       Row(
         Modifier.fillMaxWidth()
           .clip(RoundedCornerShape(12.dp))
           .background(VigieColors.Ink.copy(alpha = 0.06f))
           .border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(12.dp))
-          .clickable { openSavedRoute(saved, dir) }
+          .clickable { openSavedRoute(saved, dir, leaves?.utc) }
           .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {

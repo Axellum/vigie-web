@@ -86,12 +86,16 @@ class GoTripViewModelTest {
     val s = Server(this)
     val eight = RouteDeparture(start + 45 * 60, 3600)
     launch { s.vm.follow(route("a")) }.also { pass(1) }.cancel()
-    val soon = launch { s.vm.follow(route("a"), eight) { 120 } }
+    s.hangs = true
+    launch { s.vm.follow(route("a"), eight) { 120 } }.also { pass(1) }.cancel()
     // Until the answer of the departure is there, that of now goes on being told as such.
-    assertNull(s.vm.read.value?.leaves)
-    pass(6)
-    assertEquals(listOf(0L to 0L, 1L to 2700L, 6L to 2700L), s.asks)
-    assertEquals(GoTripRead(route("a"), answer, start + 360, leaves = eight), s.vm.read.value)
+    assertEquals(listOf(0L to 0L, 1L to 2700L), s.asks)
+    assertEquals(GoTripRead(route("a"), answer, start), s.vm.read.value)
+    s.hangs = false
+    val soon = launch { s.vm.follow(route("a"), eight) { 120 } }
+    pass(5)
+    assertEquals(listOf(2L to 2700L, 7L to 2700L), s.asks.drop(2))
+    assertEquals(GoTripRead(route("a"), answer, start + 420, leaves = eight), s.vm.read.value)
     soon.cancel()
     // It has left: a trip that leaves now again.
     val gone = launch { s.vm.follow(route("a")) }
@@ -102,19 +106,17 @@ class GoTripViewModelTest {
   }
 
   @Test
-  fun `a departure that could not be read does not take the weather of now for its own`() = runTest {
+  fun `a departure that could not be read keeps what was read before it, as a read that failed`() = runTest {
     val s = Server(this)
     val eight = RouteDeparture(start + 45 * 60, 3600)
-    launch { s.vm.follow(route("a")) }.also { pass(1) }.cancel()
     s.up = false
     launch { s.vm.follow(route("a"), eight) }.also { runCurrent() }.cancel()
     assertEquals(GoTripRead(route("a"), failed = true, leaves = eight), s.vm.read.value)
     s.up = true
-    launch { s.vm.follow(route("a"), eight) }.also { pass(1) }.cancel()
+    launch { s.vm.follow(route("a")) }.also { pass(1) }.cancel()
     s.up = false
-    // Once it has left, what was read for it is that of the minutes after it.
-    launch { s.vm.follow(route("a")) }.also { runCurrent() }.cancel()
-    assertEquals(GoTripRead(route("a"), answer, start + 120, failed = true), s.vm.read.value)
+    launch { s.vm.follow(route("a"), eight) }.also { runCurrent() }.cancel()
+    assertEquals(GoTripRead(route("a"), answer, start, failed = true, leaves = eight), s.vm.read.value)
   }
 
   @Test

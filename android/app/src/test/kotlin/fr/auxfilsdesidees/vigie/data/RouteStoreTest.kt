@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.data
 
 import java.time.Instant
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -29,6 +30,22 @@ class RouteStoreTest {
     assertNull(next(r, departure - 24 * 3600 - 600))
     assertNull(next(route("a", out.copy(enabled = false)), departure - 600))
     assertNull(next(route("a", out.copy(departureLocalTime = "tôt")), departure - 600))
+  }
+
+  @Test
+  fun `a schedule that skips the holidays has no departure on one`() {
+    val newYear = utc("2027-01-01T06:30:00Z")
+    assertNull(next(route("a", out.copy(skipFrHolidays = true)), newYear))
+    assertEquals(newYear + 1800, next(route("a", out), newYear)?.utc)
+    assertEquals(departure, next(route("a", out.copy(skipFrHolidays = true)), departure - 600)?.utc)
+  }
+
+  @Test
+  fun `the holidays are those of the site`() {
+    fun days(year: Int) = generateSequence(LocalDate.of(year, 1, 1)) { it.plusDays(1) }.takeWhile { it.year == year }.filter { it in FrenchHolidays }.map { it.toString().drop(5) }.toList()
+    assertEquals(listOf("01-01", "04-21", "05-01", "05-08", "05-29", "06-09", "07-14", "08-15", "11-01", "11-11", "12-25"), days(2025))
+    assertEquals(listOf("01-01", "04-06", "05-01", "05-08", "05-14", "05-25", "07-14", "08-15", "11-01", "11-11", "12-25"), days(2026))
+    assertEquals(listOf("01-01", "03-29", "05-01", "05-06", "05-08", "05-17", "07-14", "08-15", "11-01", "11-11", "12-25"), days(2027))
   }
 
   @Test

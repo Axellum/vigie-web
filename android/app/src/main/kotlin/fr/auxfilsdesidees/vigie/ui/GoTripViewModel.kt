@@ -63,8 +63,8 @@ class GoTripViewModel(
           } catch (err: CancellationException) {
             throw err
           } catch (err: Exception) {
-            // What was read for a departure still tells of the minutes after it, never of another one to come.
-            (_read.value?.takeIf { leaves == null || it.leaves == leaves } ?: GoTripRead(trip)).copy(failed = true, leaves = leaves)
+            // A danger read for another departure is looked for at this one; an answer that failed vouches for nothing else.
+            (_read.value ?: GoTripRead(trip)).copy(failed = true, leaves = leaves)
           }
         triedUtc = now
       }

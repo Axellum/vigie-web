@@ -762,6 +762,21 @@ class SeaMapViewModelRouteTest {
     val activeSlot = state.window?.slots?.firstOrNull { it.deltaMin == state.selectedDeltaMin }
     assertNotNull(activeSlot)
     assertEquals(shiftedAlertAt, activeSlot!!.departureUtc)
+    assertEquals(-1, state.departureOffsetFromNowMin)
+
+    // From the Accueil, for a departure to come: the half hour from it, and not « Maintenant ».
+    vm.openSavedRoute(saved, RouteDirection.OUTBOUND, leavesUtc = baseDep)
+    advanceUntilIdle()
+    assertEquals(baseDep, vm.route.value.departureUtc)
+    assertEquals((0..30 step 5).map { baseDep + it * 60 }, vm.route.value.window?.slots?.map { it.departureUtc })
+    assertEquals(-1, vm.route.value.departureOffsetFromNowMin)
+    // Its hour gone by, or without one: now.
+    for (gone in listOf(baseDep - 3600, null)) {
+      vm.openSavedRoute(saved, RouteDirection.OUTBOUND, leavesUtc = gone)
+      advanceUntilIdle()
+      assertEquals(baseDep - 1200, vm.route.value.departureUtc)
+      assertEquals(0, vm.route.value.departureOffsetFromNowMin)
+    }
   }
 
   @Test

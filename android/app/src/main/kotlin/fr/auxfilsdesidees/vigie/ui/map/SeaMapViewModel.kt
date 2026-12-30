@@ -1019,11 +1019,13 @@ class SeaMapViewModel(
       }
   }
 
+  /** Shows a saved route: for now, for the half hour from its departure to come ([leavesUtc]), or around the one an alert told ([atUtc]). */
   fun openSavedRoute(
     saved: SavedRoute,
     direction: RouteDirection,
     atUtc: Long? = null,
     preferredOffsetMin: Int? = null,
+    leavesUtc: Long? = null,
   ) {
     val pts =
       if (direction == RouteDirection.RETURN) {
@@ -1059,7 +1061,7 @@ class SeaMapViewModel(
     // route_alert passes `at` already shifted by `offset_min`; recover the nominal departure before AROUND slot evaluation.
     val depUtc =
       when {
-        atUtc == null -> nowUtc
+        atUtc == null -> maxOf(nowUtc, leavesUtc ?: 0)
         preferredOffsetMin != null && preferredOffsetMin != 0 -> atUtc - preferredOffsetMin * 60L
         else -> atUtc
       }
@@ -1073,6 +1075,8 @@ class SeaMapViewModel(
         profile = saved.profile,
         waypoints = wps,
         departureUtc = depUtc,
+        // « Maintenant » is the pill of a departure now, no other.
+        departureOffsetFromNowMin = if (depUtc == nowUtc) 0 else -1,
         plan = plan,
         planStops = wps,
         activeSavedRouteId = saved.id,
