@@ -529,7 +529,12 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
       val k = dens.density
       fun pts(run: List<Pair<Float, Float>>) = run.map { (x, y) -> Offset(x * k, y * k) }
       val tide = r.tide.map { run -> smoothPath(pts(run)) to pts(run) }
-      fun line(run: List<Pair<Float, Float>>) = Path().apply { pts(run).forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
+      // An hour alone is a dash of its own width: a gust between two hours without one is seen.
+      val half = r.w / r.hours.size / 2 * k
+      fun line(run: List<Pair<Float, Float>>) = Path().apply {
+        val p = pts(run).let { if (it.size == 1) listOf(it[0].copy(x = it[0].x - half), it[0].copy(x = it[0].x + half)) else it }
+        p.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
+      }
       Triple(tide, r.wind.map(::line), r.gusts.map(::line))
     }
   val pillW = SeaBoard.pillWidth(wide)
