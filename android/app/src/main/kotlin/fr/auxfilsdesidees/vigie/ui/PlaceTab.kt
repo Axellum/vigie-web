@@ -1,10 +1,8 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
@@ -20,7 +18,9 @@ import fr.auxfilsdesidees.vigie.data.PlaceRisks
 import fr.auxfilsdesidees.vigie.data.SargassumGases
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.WaterLevels
+import fr.auxfilsdesidees.vigie.ui.board.PlaceBoard
 import fr.auxfilsdesidees.vigie.ui.board.PlaceBoardView
+import fr.auxfilsdesidees.vigie.ui.board.ReadNotes
 
 /*
  * The « Lieu » tab (sketch A chosen by the author on 01/12/2026). Its reads go through [NearbyViewModel] as those of the fourth
@@ -44,30 +44,38 @@ internal fun PlacePage(state: HomeState.Ready, nearby: NearbyViewModel) {
   val place = snap.place
   val uri = LocalUriHandler.current
   val now = System.currentTimeMillis() / 1000
-  // A pull to refresh reads the place again: the water and the gases are then read again after a minute.
-  val firstRead = remember(place.pointKey) { snap.point.serverUtc }
-  val again = snap.point.serverUtc != firstRead
   val normals = PlaceAsks.normals(base, place.lat, place.lon, snap.point.forecastElevationM)
   val recent = PlaceAsks.recent(base, place.lat, place.lon)
   val water = PlaceAsks.water(base, place.lat, place.lon)
   val risks = PlaceAsks.risks(base, place.lat, place.lon)
   val eclipses = PlaceAsks.eclipses(base, place.lat, place.lon)
   val sargassum = PlaceAsks.sargassum(base, place.lat, place.lon).takeIf { PlaceAsks.inMartinique(place.lat, place.lon) }
-  LaunchedEffect(place.pointKey, again, normals.first) {
+  // A pull to refresh reads again what changes in the day: the water and the gases.
+  AskAgain(place.pointKey to normals.first, snap.point.serverUtc, nearby) { pulled ->
     nearby.ask(normals, DAY, PlaceParser::normals)
     nearby.ask(recent, sinceNoonUtc(System.currentTimeMillis() / 1000), PlaceParser::recent)
-    nearby.ask(water, if (again) MIN else 15 * MIN, PlaceParser::water)
+    nearby.ask(water, ageAsked(15 * MIN, pulled), PlaceParser::water)
     nearby.ask(risks, DAY, PlaceParser::risks)
     nearby.ask(eclipses, 3 * 60 * MIN) { PlaceParser.nextEclipse(it, System.currentTimeMillis() / 1000) }
-    sargassum?.let { nearby.ask(it, if (again) MIN else 60 * MIN, PlaceParser::sargassum) }
+    sargassum?.let { nearby.ask(it, ageAsked(60 * MIN, pulled), PlaceParser::sargassum) }
   }
   val eclipseId = reads[eclipses.first].of<String>()
   val eclipse = eclipseId?.let { PlaceAsks.eclipse(base, it, place.lat, place.lon) }
-  LaunchedEffect(eclipse?.first) { eclipse?.let { nearby.ask(it, 3 * 60 * MIN, PlaceParser::eclipse) } }
+  AskAgain(eclipse?.first, snap.point.serverUtc, nearby) { eclipse?.let { nearby.ask(it, 3 * 60 * MIN, PlaceParser::eclipse) } }
   var chosen by rememberSaveable(place.pointKey) { mutableStateOf<String?>(null) }
-  val names = listOfNotNull(normals.first, water.first, risks.first, sargassum?.first)
-  val failed = names.all { reads[it]?.failed == true && reads[it]?.known != true }
-  val allRead = names.all { reads[it]?.known == true }
+  val wait = ReadNotes.wait(listOfNotNull(normals.first, water.first, risks.first, sargassum?.first).map { reads[it] })
+  // Each of these has its view, which is not there without its read: the page says which ones did not answer.
+  val notes =
+    ReadNotes.of(
+      listOfNotNull(
+        ReadNotes.Source(ReadNotes.normals(), reads[normals.first], dated = false),
+        ReadNotes.Source(PlaceBoard.View.Water.label, reads[water.first], dated = false),
+        ReadNotes.Source(PlaceBoard.View.Risks.label, reads[risks.first], dated = false),
+        sargassum?.let { ReadNotes.Source(PlaceBoard.View.Sargassum.label, reads[it.first], dated = false) },
+      ),
+      now,
+      snap.point.utcOffsetS,
+    )
   PlaceBoardView(
     normals = reads[normals.first].of<ClimateNormals>(),
     recent = reads[recent.first].of<ClimateRecent>(),
@@ -82,8 +90,16 @@ internal fun PlacePage(state: HomeState.Ready, nearby: NearbyViewModel) {
     // Not read now, a warning is the last known, and there is no word that there is none.
     vigilances = snap.vigilances?.let { if (Vigil.isStale(snap, Vigil.nowUtc(snap, now), state.warningsFailed)) it.lastKnown() else it },
     now = now,
-    status = if (allRead) stringResource(R.string.place_no_data) else stringResource(if (failed) R.string.sea_unread else R.string.sea_loading),
-    waiting = !allRead,
+    status =
+      stringResource(
+        when (wait) {
+          ReadNotes.Wait.Reading -> R.string.sea_loading
+          ReadNotes.Wait.Unread -> R.string.sea_unread
+          ReadNotes.Wait.Nothing -> R.string.place_no_data
+        }
+      ),
+    waiting = wait == ReadNotes.Wait.Reading,
+    notes = notes,
     chosen = chosen,
     onChoose = { chosen = it },
     onLink = { url -> openHttpsUri(uri, url) },

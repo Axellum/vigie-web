@@ -10,13 +10,14 @@ import fr.auxfilsdesidees.vigie.data.VigieParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -35,7 +36,7 @@ val NearbyRead?.waiting: Boolean
 /**
  * The reads of the Plages and Pistes tab, each asked only when the page shows it, as the Mer tab asks its beaches: its copy
  * on the phone first, at once, then the network when that copy is older than asked. A failed read keeps the copy and is tried
- * again [retryS] seconds later. The beaches and areas kept (the star) are on the phone too ([kept]). [work] parses the answers.
+ * again [retryS] seconds later, or at once when the page is pulled down ([pulled]) or the network comes back ([networkBack]). The beaches and areas kept (the star) are on the phone too ([kept]). [work] parses the answers.
  */
 class NearbyViewModel(
   private val reader: NearbyReader,
@@ -58,6 +59,36 @@ class NearbyViewModel(
     viewModelScope.launch { reader.prune() }
   }
 
+  private val _pulls = MutableStateFlow(0)
+
+  /** How many times a page was pulled down to be read again: each one asks again for what the page shows ([AskAgain]). */
+  val pulls: StateFlow<Int> = _pulls.asStateFlow()
+
+  /** Counts what makes a failed read worth trying now rather than after its wait. */
+  private val wakes = MutableStateFlow(0)
+
+  /** The page was pulled down: what it shows is asked again, and a failed read waiting for its next try is tried now. */
+  fun pulled() {
+    wakes.update { it + 1 }
+    _pulls.update { it + 1 }
+  }
+
+  /** The phone has the Internet again: a failed read waiting for its next try is tried now, up to five minutes sooner. */
+  fun networkBack() = wakes.update { it + 1 }
+
+  /**
+   * [read] until it says true, waiting [retryS] between two tries. A try woken before its time ([wakes]) does not use up a wait: a
+   * page pulled down three times while the server restarts is still tried later on its own.
+   */
+  private suspend fun tried(read: suspend () -> Boolean) {
+    var waits = 0
+    while (!read()) {
+      if (waits == retryS.size) return
+      val asleep = wakes.value
+      if (withTimeoutOrNull(retryS[waits] * 1000) { wakes.first { it != asleep } } == null) waits++
+    }
+  }
+
   /**
    * Shows the read [ask] (its name and address, from [NearbyReader.Asks]): its copy, then a new read when it was read more
    * than [maxAgeS] seconds ago. [parse] turns the text into what the page draws, off the screen's thread.
@@ -70,19 +101,19 @@ class NearbyViewModel(
       if (at != null && clock() / 1000 - at < maxAgeS) return@launch
       // A read that fails is tried again a little later, a few times: seen on 28/11/2026, the beaches of a place asked while the
       // API restarted never came, and the tab stayed « Mer » until the app was opened again. The copy, if any, stays meanwhile.
-      for (wait in listOf(0L) + retryS) {
-        if (wait > 0) delay(wait * 1000)
+      tried {
         set(name) { it.copy(reading = true) }
         try {
-          val got = reader.read(name, url)
-          val v = parsed(got, parse) ?: throw IllegalStateException("unreadable answer")
-          set(name) { NearbyRead(v.first, got.readUtc, known = true) }
-          return@launch
+          var v: Pair<Any?, Unit>? = null
+          val got = reader.read(name, url) { v = parsed(it, parse) ?: throw IllegalStateException("unreadable answer") }
+          set(name) { NearbyRead(v?.first, got.readUtc, known = true) }
+          true
         } catch (err: CancellationException) {
           set(name) { it.copy(reading = false) }
           throw err
         } catch (err: Exception) {
           set(name) { it.copy(reading = false, failed = true) }
+          false
         }
       }
     }
@@ -127,8 +158,7 @@ class NearbyViewModel(
     jobs[key] = viewModelScope.launch {
       val ats = names.map { shown(it, parse) }
       if (ats.all { at -> at != null && clock() / 1000 - at < maxAgeS }) return@launch
-      for (wait in listOf(0L) + retryS) {
-        if (wait > 0) delay(wait * 1000)
+      tried {
         names.forEach { n -> set(n) { it.copy(reading = true) } }
         try {
           // On [work], as the answers are parsed: the read splits two places of 72 hours and 14 days and writes them again.
@@ -137,7 +167,7 @@ class NearbyViewModel(
             names.forEach { n -> set(n) { it.copy(reading = false) } }
             ask(top, maxAgeS, parse)
             ask(foot, maxAgeS, parse)
-            return@launch
+            return@tried true
           }
           var both = true
           for ((name, s) in names.zip(listOf(got.first, got.second))) {
@@ -148,12 +178,13 @@ class NearbyViewModel(
               set(name) { it.copy(reading = false, failed = true) }
             }
           }
-          if (both) return@launch
+          both
         } catch (err: CancellationException) {
           names.forEach { n -> set(n) { it.copy(reading = false) } }
           throw err
         } catch (err: Exception) {
           names.forEach { n -> set(n) { it.copy(reading = false, failed = true) } }
+          false
         }
       }
     }

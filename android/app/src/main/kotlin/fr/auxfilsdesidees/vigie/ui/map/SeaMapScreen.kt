@@ -175,6 +175,7 @@ import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.WindField
 import fr.auxfilsdesidees.vigie.data.WindUnit
 import fr.auxfilsdesidees.vigie.ui.ActivityGlyph
+import fr.auxfilsdesidees.vigie.ui.AskAgain
 import fr.auxfilsdesidees.vigie.ui.BeachState
 import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.Credits
@@ -203,6 +204,7 @@ import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.rememberWallNowUtc
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
+import fr.auxfilsdesidees.vigie.ui.skiNotes
 import fr.auxfilsdesidees.vigie.ui.snowBelowAsk
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -1382,7 +1384,8 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
   val footAsk = area.footM?.takeIf { area.topM != null && it < area.topM }?.let { NearbyReader.height(base, area, it) }
   val avAsk = NearbyReader.avalanches(base, area)
   val snowAsk = area.footM?.let { f -> area.topM?.takeIf { f in 0 until it }?.let { t -> PlaceAsks.snow(base, area, f, t) } }
-  LaunchedEffect(area.id) {
+  // The map is not pulled down and its place is not read here: asked when the sheet opens, then while it stays open.
+  AskAgain(area.id, 0L, nearby) {
     // The top and the foot in one read of `/v1/points`, as the Pistes page asks them.
     nearby.askEnds(area, 15 * 60L)
     nearby.ask(avAsk, 30 * 60L, NearbyParser::bulletin)
@@ -1390,15 +1393,17 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
   }
   val snow = snowAsk?.let { reads[it.first].of<SnowDepth>() }
   val belowAsk = snowBelowAsk(base, area, snow)
-  LaunchedEffect(belowAsk?.first) { belowAsk?.let { nearby.ask(it, 60 * 60L, PlaceParser::snow) } }
+  AskAgain(belowAsk?.first, 0L, nearby) { belowAsk?.let { nearby.ask(it, 60 * 60L, PlaceParser::snow) } }
   val status = if (reads[topAsk.first]?.failed == true) stringResource(R.string.sea_unread) else stringResource(R.string.sea_loading)
   val now = rememberWallNowUtc()
+  val top = reads[topAsk.first].of<PointNow>()
+  val foot = footAsk?.let { reads[it.first].of<PointNow>() }
   SkiBoardView(
     area = area,
     kept = followed,
     onStar = onStar,
-    top = reads[topAsk.first].of<PointNow>(),
-    foot = footAsk?.let { reads[it.first].of<PointNow>() },
+    top = top,
+    foot = foot,
     status = status,
     bulletin = reads[avAsk.first].of<AvalancheBulletin>(),
     onBulletin = { url -> openExternalUri(context, url) },
@@ -1408,6 +1413,7 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
     topFailed = reads[topAsk.first]?.failed == true,
     footFailed = footAsk?.let { reads[it.first]?.failed } == true,
     snowWaiting = snowAsk != null && reads[snowAsk.first].waiting || belowAsk != null && reads[belowAsk.first].waiting,
+    notes = skiNotes(reads[topAsk.first], footAsk?.let { reads[it.first] }, reads[avAsk.first], snowAsk?.let { reads[it.first] }, now, (top ?: foot)?.utcOffsetS ?: 0),
   )
 }
 
@@ -1443,7 +1449,7 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
     now = now,
     drawn = drawn,
     sea = sea,
-    waves = drawn?.takeIf { sea }?.let { wavesOf(it, nearby, { age -> age }, again = false, now) } ?: SpotWaves.None,
+    waves = drawn?.takeIf { sea }?.let { wavesOf(it, nearby, 0L, now) } ?: SpotWaves.None,
   )
 }
 

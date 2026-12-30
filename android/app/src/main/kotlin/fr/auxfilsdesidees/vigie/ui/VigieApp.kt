@@ -434,7 +434,7 @@ private fun HomePager(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel
   HorizontalPager(pager, Modifier.fillMaxSize(), key = { places.getOrNull(it)?.key ?: it }) { page ->
     val f = places.getOrNull(page)
     if (f != null) {
-      PlaceContent(app.stateOf(f), tab, viewModel::refresh) {
+      PlaceContent(app.stateOf(f), tab, { nearby.pulled(); viewModel.refresh() }) {
         // The card of a journey, on the Accueil of « Ici » only (sketch B of the voyage plan).
         val travel = app.choices.travel
         val journey: (@Composable () -> Unit)? =

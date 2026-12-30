@@ -208,10 +208,17 @@ object NearbyParser {
     return Catalogue(items, root["attribution"].str())
   }
 
-  /** The first bulletin of the answer; null without one (no service here, or out of the season). */
+  /**
+   * The first bulletin of the answer; null without one (no service here, or out of the season). An answer that says the bulletin could
+   * not be read is an error, asked again soon: it says nothing of the danger, and must not take the place of the last one known.
+   */
   fun bulletin(text: String): AvalancheBulletin? {
     val root = Json.parseToJsonElement(text).obj()
-    val b = root["bulletins"].arr().firstOrNull()?.objOrNull() ?: return null
+    val b = root["bulletins"].arr().firstOrNull()?.objOrNull()
+    if (b == null) {
+      check(root["status"].str() != "unavailable") { "bulletin not read" }
+      return null
+    }
     return AvalancheBulletin(
       region = b["regions"].arr().firstOrNull()?.objOrNull()?.get("name").str() ?: root["region_name"].str(),
       maxLevel = b["max_danger_level"].int(),
@@ -340,12 +347,14 @@ class NearbyReader(
 
   /**
    * Reads [url] (its turn at the gate for `/v1/point`) and keeps the answer under [name]; official warnings with those still known of a
-   * source that gave the API nothing ([KeptWarnings]).
+   * source that gave the API nothing ([KeptWarnings]). [check] throws for an answer that tells nothing: the read fails, and the copy of
+   * the last good one stays on the phone.
    */
-  suspend fun read(name: String, url: String): Stamped {
+  suspend fun read(name: String, url: String, check: suspend (Stamped) -> Unit = {}): Stamped {
     if ("/v1/point?" in url) gate.take()
     val answer = Stamped(fetch(url), clock() / 1000)
     val got = if ("/v1/vigilances?" in url) answer.copy(text = KeptWarnings.joined(answer.text) { saved(name)?.text }) else answer
+    check(got)
     shelf?.let { s -> onDisk { s.write(name, wrap(got)) } }
     return got
   }
