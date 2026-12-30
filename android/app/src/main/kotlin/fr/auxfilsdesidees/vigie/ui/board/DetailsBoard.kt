@@ -160,15 +160,10 @@ object DetailsBoard {
    */
   fun sentence(p: PointNow, now: Long): String? {
     val until = now + 12 * 3600
-    // The radar may give its first step of 5 minutes from the next one; a quarter hour or an hour to come says nothing of now, but for
-    // the minute the clock of the screen can be behind the answer.
-    val late = if (HomeBoard.nowcastFirst(p, now) != null) 300 else 60
     val runs = runsOf(p, now, until)
-    val run = runs.firstOrNull()?.takeIf { it.from <= now + late } ?: return null
+    val run = runs.firstOrNull()?.takeIf { tellsNow(p, it, now) } ?: return null
     val soon = HomeBoard.rainSaid(p, now)?.takeIf { !HomeBoard.nowcastStale(p, now) }?.let { HomeBoard.rainTile(p, now)?.head }
-    // The first hour with no rain given ends what is known: nothing is said past it.
-    val known = HomeBoard.rainSlots(p, now).fold(run.from.coerceAtLeast(now)) { end, s -> if (s.from <= end) maxOf(end, s.to) else end }
-    val to = minOf(run.to, known)
+    val to = minOf(run.to, knownTo(p, now, run.from))
     val end = HomeBoard.hm(to, p.utcOffsetS)
     // What the slot after [to] says ends the period; the end of the data does not.
     val ends = HomeBoard.rainSlots(p, now).any { it.from == to && it.wet != run.wet }
@@ -192,6 +187,16 @@ object DetailsBoard {
       }
     return "$rain${Words.strongGusts(HomeBoard.currentHours(p, now).filter { it.timeUtc < until }, p.utcOffsetS)}."
   }
+
+  /**
+   * Whether the first period [run] says something of now. The radar may give its first step of 5 minutes from the next one; a quarter hour
+   * or an hour to come says nothing of now, but for the minute the clock of the screen can be behind the answer.
+   */
+  private fun tellsNow(p: PointNow, run: Run, now: Long): Boolean = run.from <= now + if (HomeBoard.nowcastFirst(p, now) != null) 300 else 60
+
+  /** Until when the rain is known without a hole from the slot that starts at [from]: nothing is said past the first hour with no rain given. */
+  private fun knownTo(p: PointNow, now: Long, from: Long): Long =
+    HomeBoard.rainSlots(p, now).fold(maxOf(from, now)) { end, s -> if (s.from <= end) maxOf(end, s.to) else end }
 
   /** « Sec jusqu'à 17 h, puis pluie possible (55 %), pluie vers 18 h »: a dry spell with its [likely] hours and the rain [next] after it. */
   private fun likelyWords(p: PointNow, now: Long, until: Long, likely: HomeBoard.Likely, next: Run?): String {
@@ -224,6 +229,70 @@ object DetailsBoard {
     val none = if (mm != null && mm < 0.1) true else !radar && (mm == null || !old)
     return code.takeIf { none || it <= 57 || HomeBoard.wmoPrecip(it) == "snow" }
   }
+
+  // ----------------------------------------------------------------------------------------------------- a calm place
+
+  /**
+   * How far ahead rain, hail, lightning or a strong gust brings back the whole page: the 6 hours the alerts of the gusts and of the
+   * hail look at, and those of AROME-PI.
+   */
+  private const val SOON_S = 6 * 3600L
+
+  /** The card of a calm place: « Pas de pluie prévue avant 18 h », then « Jusqu’à 5 h, rafales calmes (9 km/h) · grêle : non · visibilité réduite ». */
+  data class Calm(val title: String, val line: String)
+
+  /**
+   * The one card that stands for the sentence, the rain until noon, the bars by 5 minutes and the quarter hours while they would have nothing
+   * to show (sketch 3 of the lighter pages, chosen by the author on 30/12/2026). Null, and the page shows them all, as soon as one of
+   * these comes within 6 hours ([SOON_S]): a rain or a snow, with an amount or only likely; hail, even small, or lightning; a gust of
+   * 50 km/h ([Words.STRONG_GUST_KMH]). Null too where that is not known: an old copy, rain not given until then, no gust at all; and
+   * under a sky that rains or snows now. Hail that the API does not give is said without data, never « non ».
+   */
+  fun calm(p: PointNow, now: Long): Calm? {
+    if (HomeBoard.nowcastStale(p, now)) return null
+    val soon = now + SOON_S
+    val until = now + 48 * 3600
+    val runs = runsOf(p, now, until)
+    val run = runs.firstOrNull()?.takeIf { !it.wet && tellsNow(p, it, now) } ?: return null
+    if (HomeBoard.nowcastFirst(p, now) == 0 || skyOverDry(p, now) != null) return null
+    val dry = minOf(run.to, knownTo(p, now, run.from))
+    val likely = HomeBoard.likelyRain(p, now, now, dry)
+    val end = likely?.from ?: dry
+    if (end < soon) return null
+    val st = p.shortTerm
+    if ((st?.hailLevel ?: "none") != "none" || stormRankIn(p.storms.orEmpty(), now, soon) > 0) return null
+
+    val m = (st?.intervalMinutes ?: 15) * 60L
+    val steps = st?.steps.orEmpty().filter { it.timeUtc + m > now && it.gustKmh != null }.take(20)
+    val hours = HomeBoard.currentHours(p, now)
+    val near = hours.filter { it.timeUtc < soon && it.gustKmh != null }
+    val gusts = (steps.map { it.gustKmh } + near.map { it.gustKmh } + p.gustKmh).filterNotNull()
+    if ((steps.isEmpty() && near.isEmpty()) || gusts.max() >= Words.STRONG_GUST_KMH) return null
+
+    // The gust said is that of the quarter hours, as their curve writes it; without them, that of the hours.
+    val fine = steps.size >= 2
+    val peak = if (fine) steps.maxOf { it.gustKmh!! } else near.maxOf { it.gustKmh!! }
+    val to = HomeBoard.hm(if (fine) steps.last().timeUtc + m else near.last().timeUtc + 3600, p.utcOffsetS)
+    val speed = Units.speed(peak)
+    val gust =
+      if (WindScale.step(peak) == 0) Lang.pick("Jusqu’à $to, rafales calmes ($speed)", "Until $to, light gusts ($speed)")
+      else Lang.pick("Jusqu’à $to, rafales de $speed au plus", "Until $to, gusts up to $speed")
+    val hail = if (st?.hailLevel == null) Lang.pick("grêle$NBSP: pas de donnée", "hail: no data") else Lang.pick("grêle$NBSP: non", "hail: none")
+    val visibility = st?.visibilityLevel?.let { v -> Lang.pick(VISIBILITY, VISIBILITY_EN)[v]?.let { Lang.pick("visibilité $it", "$it visibility") } }
+
+    val at = HomeBoard.dayWord(end, now, p.utcOffsetS, true)
+    val after = runs.getOrNull(1)?.takeIf { it.wet && it.from == end }
+    val nothing = if (after?.kind in SNOW_KINDS) Lang.pick("Ni pluie ni neige", "No rain or snow") else Lang.pick("Pas de pluie prévue", "No rain expected")
+    val rain =
+      when {
+        likely == null && dry >= until -> Lang.pick("$nothing d’ici 48${NBSP}h", "$nothing for 48${NBSP}h")
+        likely != null || after != null -> Lang.pick("$nothing avant $at", "$nothing before $at")
+        else -> Lang.pick("$nothing jusqu’à $at", "$nothing until $at")
+      }
+    return Calm(rain + Words.strongGusts(hours.filter { it.timeUtc < now + 12 * 3600 }, p.utcOffsetS), listOfNotNull(gust, hail, visibility).joinToString(" · "))
+  }
+
+  private val SNOW_KINDS = setOf("snow", "wet_snow", "rain_snow", "snow_pellets")
 
   // ----------------------------------------------------------------------------------------------- within the hour
 
@@ -619,17 +688,15 @@ object DetailsBoard {
     val rows =
       Lang.pick(ROWS, ROWS_EN).filter { r -> win.any { it.pct[r.key] != null } && (r.always || win.any { (it.pct[r.key] ?: 0.0) > 0 }) }
         .map { r -> ChanceRow(r.label, r.tone, win.map { it.pct[r.key] }) }
-    val source =
-      if (pr.members != null) Lang.pick("${pr.members} scénarios PE-AROME · fin du créneau", "${pr.members} PE-AROME scenarios · end of window")
-      else Lang.pick("PE-AROME · fin du créneau", "PE-AROME · end of window")
-    return Chances(Lang.pick("Chances par ${pr.windowHours ?: 3}${NBSP}h", "Chances per ${pr.windowHours ?: 3}${NBSP}h"), source, lab, win.map { HomeBoard.hourOnly(it.toUtc, p.utcOffsetS) }, rows, chancesArea())
+    val title = Lang.pick("Risque à 25${NBSP}km · par ${pr.windowHours ?: 3}${NBSP}h", "Risk within 25${NBSP}km · per ${pr.windowHours ?: 3}${NBSP}h")
+    return Chances(title, Lang.pick("fin du créneau · %", "end of window · %"), lab, win.map { HomeBoard.hourOnly(it.toUtc, p.utcOffsetS) }, rows, chancesArea())
   }
 
   /** What the chances are the chances of, under them. */
   private fun chancesArea(): String =
     Lang.pick(
-      "Chances à 25${NBSP}km à la ronde, pas pour ce lieu seul.",
-      "Chances for 25${NBSP}km around, not for this place alone.",
+      "Chances dans un rayon de 25${NBSP}km, pas pour ce lieu seul.",
+      "Chances within 25${NBSP}km, not for this place alone.",
     )
 
   /** The alpha of a cell of the chances: 0.08 at 0 %, 0.9 at 100 %. */
@@ -656,10 +723,17 @@ object DetailsBoard {
     return Lang.pick("Nuages$NBSP: «$NBSP$notice$NBSP» ($terms)", "Clouds: $notice ($terms)")
   }
 
-  /** The foot of the page: who the values are from, and the models (« Données : Météo-France, … (PIAF, AROME-PI de 13 h) · … »). */
-  fun credits(p: PointNow): String? {
+  /** Who the values are from, in the folded line of the foot of the page (« Données : Météo-France, Open-Meteo »); null when no name is known. */
+  fun providers(p: PointNow): String? = providerNames(p).ifEmpty { null }?.joinToString(", ")?.let { Lang.pick("Données$NBSP: $it", "Data: $it") }
+
+  private fun providerNames(p: PointNow): List<String> {
     val text = listOfNotNull(p.rainSoon?.attribution, p.shortTerm?.attribution, p.probabilities?.attribution, p.weatherAttribution).joinToString(" ")
-    val names = PROVIDERS.filter { text.contains(it) }
+    return PROVIDERS.filter { text.contains(it) }
+  }
+
+  /** The foot of the page unfolded: who the values are from, and the models (« Données : Météo-France, … (PIAF, AROME-PI de 13 h) · … »). */
+  fun credits(p: PointNow): String? {
+    val names = providerNames(p)
     val models =
       listOfNotNull(
         Lang.pick("radar prolongé par Vigie", "radar extended by Vigie").takeIf { p.rainSoon?.halfHour == true },
@@ -691,7 +765,7 @@ object DetailsBoard {
   fun hailBellLabel(on: Boolean): String = if (on) Lang.pick("Grêle : alerte réglée", "Hail: alert set") else Lang.pick("Me prévenir de la grêle", "Alert me for hail")
   fun visibilitySuffix(v: String): String = Lang.pick("· visibilité$NBSP: $v", "· visibility: $v")
   fun skyLegend(): String = Lang.pick("nuages hauts · moyens · bas", "clouds high · mid · low")
-  fun boltsLegend(): String = Lang.pick("⚡ éclairs AROME", "⚡ AROME lightning")
+  fun boltsLegend(): String = Lang.pick("⚡ éclairs", "⚡ lightning")
   fun sunDaysTitle(): String = Lang.pick("Soleil · heures par jour", "Sun · hours per day")
   fun chanceLabel(): String = Lang.pick("chance", "chance")
 }

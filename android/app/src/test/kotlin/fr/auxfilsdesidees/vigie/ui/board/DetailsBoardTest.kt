@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.ChanceWindow
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
@@ -12,9 +13,9 @@ import fr.auxfilsdesidees.vigie.data.StormHour
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 /**
@@ -279,19 +280,130 @@ class DetailsBoardTest {
           )
         }
     val c = DetailsBoard.chances(point(probabilities = Probabilities(35, 3, windows, null)), now, w)!!
-    assertEquals("Chances par 3${nb}h", c.title)
-    assertEquals("35 scénarios PE-AROME · fin du créneau", c.source)
+    // the title says it is the risk around, not that of the place, whose own chance is the curve of the 48 hours
+    assertEquals("Risque à 25${nb}km · par 3${nb}h", c.title)
+    assertEquals("fin du créneau · %", c.source)
     // Météo-France spreads them over some 25 km: at Gourette, 80 % of gusts of 56 from the ridges, over a curve at 38.
-    assertEquals("Chances à 25${nb}km à la ronde, pas pour ce lieu seul.", c.area)
+    assertEquals("Chances dans un rayon de 25${nb}km, pas pour ce lieu seul.", c.area)
     assertEquals(7, c.hours.size) // (355 − 84) / 34
     assertEquals("15${nb}h", c.hours[0])
     assertEquals(listOf("Pluie ≥${nb}1${nb}mm", "Rafales ≥${nb}56", "Orage", "Neige ≥${nb}1${nb}mm"), c.rows.map { it.label })
     assertEquals(10.0, c.rows[0].values[0]!!, 0.0)
     assertEquals(4, DetailsBoard.chances(point(probabilities = Probabilities(null, null, windows, null)), now, 200f)!!.hours.size)
-    assertEquals("PE-AROME · fin du créneau", DetailsBoard.chances(point(probabilities = Probabilities(null, null, windows, null)), now, w)!!.source)
     assertNull(DetailsBoard.chances(point(probabilities = Probabilities(35, 3, windows.take(1), null)), now, w))
     assertEquals(0.08f, DetailsBoard.chanceAlpha(0.0), 1e-6f)
     assertEquals(0.9f, DetailsBoard.chanceAlpha(100.0), 1e-6f)
+  }
+
+  // --------------------------------------------------------------------------------------------------- a calm place
+
+  /** A dry place without wind: the radar, 20 quarter hours of AROME-PI and 30 hours, dry but for the hours of [rain]. */
+  private fun calmPoint(rain: (Int) -> Double = { 0.0 }) =
+    point(
+      hours = hours(rain).map { it.copy(gustKmh = 15.0) },
+      rain = RainNowcast(5, List(12) { 0.0 }, rate5mMmH = List(12) { 0.0 }, startUtc = now),
+      shortTerm = ShortTerm(15, (0 until 20).map { ShortStep(hour + 900 + it * 900L, 9.0, "none") }, hailLevel = "none", visibilityLevel = "reduced"),
+    ).copy(gustKmh = 12.0, storms = emptyList())
+
+  private fun ShortTerm.with(i: Int, change: (ShortStep) -> ShortStep) = copy(steps = steps.mapIndexed { k, s -> if (k == i) change(s) else s })
+
+  @Test
+  fun `a calm place has one card, until when no rain is expected and what the wind, the hail and the sight are`() {
+    LangRes.french()
+    // rain in the hour that starts at 19 h at the place, more than 6 hours away; at 18 h, the whole page is back
+    val c = DetailsBoard.calm(calmPoint { if (it == 7) 1.0 else 0.0 }, now)!!
+    assertEquals("Pas de pluie prévue avant 19${nb}h", c.title)
+    assertEquals("Jusqu’à 17${nb}h${nb}15, rafales calmes (9${nb}km/h) · grêle$nb: non · visibilité réduite", c.line)
+    assertNull(DetailsBoard.calm(calmPoint { if (it == 6) 1.0 else 0.0 }, now))
+    // the hour it says is that of the first change of the periods the whole page would show
+    assertEquals(DetailsBoard.chips(calmPoint { if (it == 7) 1.0 else 0.0 }, now)!!.chips[0], DetailsBoard.Chip(false, "Sec", "19${nb}h"))
+    assertEquals("Pas de pluie prévue avant demain 3${nb}h", DetailsBoard.calm(calmPoint { if (it == 15) 1.0 else 0.0 }, now)!!.title)
+    // the end of what is known is no rain: « jusqu'à », and nothing said of the 48 hours without them
+    assertEquals("Pas de pluie prévue jusqu’à demain 17${nb}h", DetailsBoard.calm(calmPoint(), now)!!.title)
+    val long = calmPoint().let { p -> p.copy(hours = (-1 until 60).map { i -> p.hours[1].copy(timeUtc = hour + i * 3600L) }) }
+    assertEquals("Pas de pluie prévue d’ici 48${nb}h", DetailsBoard.calm(long, now)!!.title)
+    // snow is no rain: it is said to come too
+    val snow = calmPoint { if (it == 8) 1.0 else 0.0 }.let { p -> p.copy(hours = p.hours.map { if ((it.rainMm ?: 0.0) > 0) it.copy(weatherCode = 73) else it }) }
+    assertEquals("Ni pluie ni neige avant 20${nb}h", DetailsBoard.calm(snow, now)!!.title)
+    // rain likely without an amount ends the calm too, at its hour
+    val likely = calmPoint().let { p -> p.copy(hours = p.hours.map { if (it.timeUtc == hour + 9 * 3600) it.copy(rainProbabilityPct = 80.0) else it }) }
+    assertEquals("Pas de pluie prévue avant 21${nb}h", DetailsBoard.calm(likely, now)!!.title)
+    // strong gusts further on: the card says them, as the sentence it replaces did
+    val windy = calmPoint().let { p -> p.copy(hours = p.hours.map { if (it.timeUtc == hour + 9 * 3600) it.copy(gustKmh = 70.0) else it }) }
+    assertEquals("Pas de pluie prévue jusqu’à demain 17${nb}h, rafales fortes vers 21${nb}h", DetailsBoard.calm(windy, now)!!.title)
+    // a wind that is no longer light, but not strong
+    val breeze = calmPoint().let { p -> p.copy(shortTerm = p.shortTerm!!.with(4) { it.copy(gustKmh = 35.0) }) }
+    assertTrue(DetailsBoard.calm(breeze, now)!!.line.startsWith("Jusqu’à 17${nb}h${nb}15, rafales de 35${nb}km/h au plus · "))
+    LangRes.english()
+    assertEquals(
+      DetailsBoard.Calm("No rain expected before 19:00", "Until 17:15, light gusts (9${nb}km/h) · hail: none · reduced visibility"),
+      DetailsBoard.calm(calmPoint { if (it == 7) 1.0 else 0.0 }, now),
+    )
+    LangRes.french()
+  }
+
+  @Test
+  fun `a rain that comes brings back the whole page, by the radar, by the quarter hours or by the hours`() {
+    val calm = calmPoint()
+    assertNotNull(DetailsBoard.calm(calm, now))
+    // the radar sees it in 40 minutes, or over the place now
+    val radar = calm.rainSoon!!
+    assertNull(DetailsBoard.calm(calm.copy(rainSoon = radar.copy(rate5mMmH = List(12) { if (it >= 8) 1.2 else 0.0 })), now))
+    assertNull(DetailsBoard.calm(calm.copy(rainSoon = radar.copy(wetNow = true, radarMmH = 0.6, wetNowSource = "radar", radarUtc = now - 120)), now))
+    // AROME-PI has it in 4 hours, rain, drizzle or snow
+    for (kind in listOf("rain", "drizzle", "snow")) assertNull(kind, DetailsBoard.calm(calm.copy(shortTerm = calm.shortTerm!!.with(16) { it.copy(precipitation = kind) }), now))
+    // the hours have it, once AROME-PI is over but within 6 hours
+    assertNull(DetailsBoard.calm(calm.copy(shortTerm = null, hours = hours { if (it == 5) 0.4 else 0.0 }.map { it.copy(gustKmh = 15.0) }), now))
+    // likely, without an amount
+    assertNull(DetailsBoard.calm(calm.copy(hours = calm.hours.map { if (it.timeUtc == hour + 3 * 3600) it.copy(rainProbabilityPct = 80.0) else it }), now))
+    // it snows now, which the radar misses
+    assertNull(DetailsBoard.calm(calm.copy(weatherCode = 73), now))
+    // and what then comes back has something to show
+    val back = calm.copy(rainSoon = radar.copy(rate5mMmH = List(12) { if (it >= 8) 1.2 else 0.0 }))
+    assertTrue(DetailsBoard.minutes(back, now)!!.bars.any { it.r > 0 })
+    assertTrue(DetailsBoard.chips(back, now)!!.chips.any { it.wet })
+    assertNotNull(DetailsBoard.quarter(back, now, w))
+  }
+
+  @Test
+  fun `hail or lightning that comes brings back the whole page`() {
+    val calm = calmPoint()
+    for (level in listOf("small_hail", "hail")) {
+      val p = calm.copy(shortTerm = calm.shortTerm!!.copy(hailLevel = level))
+      assertNull(level, DetailsBoard.calm(p, now))
+      assertTrue(DetailsBoard.quarter(p, now, w)!!.hailSeen)
+    }
+    assertNull(DetailsBoard.calm(calm.copy(storms = listOf(StormHour(hour + 4 * 3600, 1.0, "possible"))), now))
+    // over, or further than 6 hours: not yet
+    assertNotNull(DetailsBoard.calm(calm.copy(storms = listOf(StormHour(hour, 1.0, "strong"), StormHour(hour + 9 * 3600, 1.0, "strong"))), now))
+  }
+
+  @Test
+  fun `a strong gust that comes brings back the whole page, by the quarter hours, by the hours or now`() {
+    val calm = calmPoint()
+    val steps = calm.shortTerm!!
+    assertNotNull(DetailsBoard.calm(calm.copy(shortTerm = steps.with(10) { it.copy(gustKmh = 49.9) }), now))
+    val blown = calm.copy(shortTerm = steps.with(10) { it.copy(gustKmh = 50.0) })
+    assertNull(DetailsBoard.calm(blown, now))
+    assertEquals(50.0, DetailsBoard.quarter(blown, now, w)!!.gusts!!.peak.v, 0.0)
+    assertNull(DetailsBoard.calm(calm.copy(hours = calm.hours.map { if (it.timeUtc == hour + 5 * 3600) it.copy(gustKmh = 62.0) else it }), now))
+    assertNull(DetailsBoard.calm(calm.copy(gustKmh = 55.0), now))
+  }
+
+  @Test
+  fun `what is not known is never said calm`() {
+    val calm = calmPoint()
+    // a copy of 31 minutes, a page without network
+    assertNotNull(DetailsBoard.calm(calm, now + 1700))
+    assertNull(DetailsBoard.calm(calm, now + 1900))
+    // no rain given from the third hour on, or none at all
+    assertNull(DetailsBoard.calm(calm.copy(shortTerm = null, hours = calm.hours.map { if (it.timeUtc >= hour + 3 * 3600) it.copy(rainMm = null) else it }), now))
+    assertNull(DetailsBoard.calm(calm.copy(shortTerm = null, rainSoon = null, hours = emptyList()), now))
+    // no gust given for the hours to come
+    val still = calm.copy(shortTerm = calm.shortTerm!!.copy(steps = calm.shortTerm!!.steps.map { it.copy(gustKmh = null) }), hours = calm.hours.map { it.copy(gustKmh = null) })
+    assertNull(DetailsBoard.calm(still, now))
+    // without AROME-PI, the hail is said without data and the gusts are those of the hours of the next 6 hours; without a visibility, nothing of it
+    assertEquals("Jusqu’à 19${nb}h, rafales calmes (15${nb}km/h) · grêle$nb: pas de donnée", DetailsBoard.calm(calm.copy(shortTerm = null), now)!!.line)
   }
 
   // -------------------------------------------------------------------------------------------------------- credits
@@ -322,6 +434,9 @@ class DetailsBoardTest {
       )
     assertEquals("Données$nb: Météo-France, Open-Meteo, Copernicus (PIAF, AROME-PI, PE-AROME) · relayées par Vigie", DetailsBoard.credits(p))
     assertNull(DetailsBoard.credits(point()))
+    // the line of the foot, folded: every provider by its name, the models once it is open
+    assertEquals("Données$nb: Météo-France, Open-Meteo, Copernicus", DetailsBoard.providers(p))
+    assertNull(DetailsBoard.providers(point()))
     // The run of AROME-PI, when the API gives it: the licence asks for the date of the data.
     val dated = point(shortTerm = steps(20.0 to "none").copy(runUtc = hour))
     assertEquals("(AROME-PI de ${HomeBoard.hm(hour, dated.utcOffsetS)})", DetailsBoard.credits(dated))

@@ -94,40 +94,72 @@ fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
 }
 
 /**
- * The Details page of the Home Assistant card, drawn natively: the rain until noon in a few periods, the hour to come by 5
+ * The Details page of the Home Assistant card, drawn natively. While nothing comes ([DetailsBoard.calm]), one card with [rainPill], then
+ * the 48 hours, the sunshine and the risk around; as soon as rain, hail or a strong gust does, everything: the rain until noon in a few periods, the hour to come by 5
  * minutes, AROME-PI by quarter hour (gusts, the rain of each quarter hour, hail, visibility), the next 48 hours with the sky by
  * level and the lightning of AROME, the hours of sunshine of the days, the chances of the ensembles, and who the values are
  * from. On a wide page (a phone in landscape, [DetailsBoard.wide]) the card's two columns: the hour and the quarter hours on
  * the left, the 48 hours, the sunshine and the chances on the right, under the rain until noon. The logic is `DetailsBoard`'s;
  * the sizes are the card's px in dp, the texts keep their size whatever the phone's font scale (as `HomeBoardView`).
  * [rainAlert]: the app's button of a rain alert (D2, « Me prévenir avant la pluie »), under the rain until noon and the hour by
- * 5 minutes; [gustBells]: the app's bells of the gusts and of the hail (G2), in the block by quarter hour; none in the card.
+ * 5 minutes ([rainPill] is the same, small, for the card of a calm place); [gustBells]: the app's bells of the gusts and of the hail (G2), in the block by quarter hour; none in the card.
  */
 @Composable
-fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, rainAlert: (@Composable () -> Unit)? = null, gustBells: GustBells? = null) {
+fun DetailsBoardView(
+  p: PointNow,
+  now: Long,
+  modifier: Modifier = Modifier,
+  rainAlert: (@Composable () -> Unit)? = null,
+  rainPill: (@Composable () -> Unit)? = null,
+  gustBells: GustBells? = null,
+) {
   val pal = BoardPalette.current
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
     val wide = DetailsBoard.wide(w)
     Column {
       Column(verticalArrangement = Arrangement.spacedBy(gapDp(14))) {
-        PageSentence(PageWords.nextHours(p, now))
-        DetailsBoard.chips(p, now)?.let { ChipsBlock(it, pal) }
-        if (wide) {
+        val calm = DetailsBoard.calm(p, now)
+        if (calm != null) CalmCard(calm, pal, rainPill)
+        else {
+          PageSentence(PageWords.nextHours(p, now))
+          DetailsBoard.chips(p, now)?.let { ChipsBlock(it, pal) }
+        }
+        if (wide && calm != null) {
+          val half = DetailsBoard.half(w)
+          Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.width(half.dp)) { DetailsBoard.hours48(p, now, half)?.let { Hours48Block(it, half, pal) } }
+            Column(Modifier.width(half.dp), verticalArrangement = Arrangement.spacedBy(gapDp(14))) { DaysAndRisk(p, now, half, true, pal) }
+          }
+        } else if (wide) {
           val half = DetailsBoard.half(w)
           Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.width(half.dp), verticalArrangement = Arrangement.spacedBy(gapDp(14))) { HourBlocks(p, now, half, pal, rainAlert, gustBells) }
             Column(Modifier.width(half.dp), verticalArrangement = Arrangement.spacedBy(gapDp(14))) { DayBlocks(p, now, half, true, pal) }
           }
         } else {
-          HourBlocks(p, now, w, pal, rainAlert, gustBells)
+          if (calm == null) HourBlocks(p, now, w, pal, rainAlert, gustBells)
           DayBlocks(p, now, w, false, pal)
         }
       }
-      DetailsBoard.credits(p)?.let {
-        Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
-      }
-      AlertSources(pal)
+      Spacer(Modifier.height(8.dp))
+      AlertSources(pal, DetailsBoard.providers(p), DetailsBoard.credits(p))
+    }
+  }
+}
+
+/** The card of a calm place: until when no rain is expected, the gusts, the hail and the visibility until then, and the button of the rain alert. */
+@Composable
+private fun CalmCard(c: DetailsBoard.Calm, pal: BoardPalette, pill: (@Composable () -> Unit)?) {
+  val shape = RoundedCornerShape(12.dp)
+  Column(
+    Modifier.fillMaxWidth().background(pal.rain.copy(alpha = 0.1f), shape).border(1.dp, pal.rain.copy(alpha = 0.45f), shape).padding(horizontal = 12.dp, vertical = 10.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Text(c.title, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, lineHeight = 1.2.em)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      Text(c.line, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.3.em, modifier = Modifier.weight(1f))
+      pill?.invoke()
     }
   }
 }
@@ -144,6 +176,12 @@ private fun HourBlocks(p: PointNow, now: Long, w: Float, pal: BoardPalette, rain
 @Composable
 private fun DayBlocks(p: PointNow, now: Long, w: Float, wide: Boolean, pal: BoardPalette) {
   DetailsBoard.hours48(p, now, w)?.let { Hours48Block(it, w, pal) }
+  DaysAndRisk(p, now, w, wide, pal)
+}
+
+/** The sunshine of the days, then the chances. */
+@Composable
+private fun DaysAndRisk(p: PointNow, now: Long, w: Float, wide: Boolean, pal: BoardPalette) {
   DetailsBoard.sunDays(p, now, w)?.let { SunDaysBlock(it, pal) }
   DetailsBoard.chances(p, now, w, wide)?.let { ChancesBlock(it, pal) }
 }

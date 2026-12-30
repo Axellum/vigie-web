@@ -64,7 +64,7 @@ class EnglishBoardsTest {
     assertEquals("Alert me for hail", DetailsBoard.hailBellLabel(false))
     assertEquals("· visibility: 10 km", DetailsBoard.visibilitySuffix("10 km"))
     assertEquals("clouds high · mid · low", DetailsBoard.skyLegend())
-    assertEquals("⚡ AROME lightning", DetailsBoard.boltsLegend())
+    assertEquals("⚡ lightning", DetailsBoard.boltsLegend())
     assertEquals("Sun · hours per day", DetailsBoard.sunDaysTitle())
     assertEquals("chance", DetailsBoard.chanceLabel())
     val baseHour = 1_795_860_000L // 28/11/2026 11:00 in Paris (UTC+1)
@@ -102,7 +102,7 @@ class EnglishBoardsTest {
     assertEquals("Me prévenir de la grêle", DetailsBoard.hailBellLabel(false))
     assertEquals("· visibilité$nb: 10 km", DetailsBoard.visibilitySuffix("10 km"))
     assertEquals("nuages hauts · moyens · bas", DetailsBoard.skyLegend())
-    assertEquals("⚡ éclairs AROME", DetailsBoard.boltsLegend())
+    assertEquals("⚡ éclairs", DetailsBoard.boltsLegend())
     assertEquals("Soleil · heures par jour", DetailsBoard.sunDaysTitle())
   }
 

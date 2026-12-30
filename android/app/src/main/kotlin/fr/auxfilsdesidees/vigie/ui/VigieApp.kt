@@ -800,7 +800,7 @@ internal fun Credits(text: String) {
  * and the chances of the ensembles. As in the card, the rain tile opens the Détails; no swipe between the two (a swipe changes
  * the place). The clock is the phone's: a copy read without network shows its hours from now on. [journey] is the card of a
  * journey of « Ici » ([TravelCardView]), above the board. The rain of [place] has the button of its rain alert, on the rain
- * tile (D1) and under the rain of the Détails (D2); its gusts and its hail have their bells in the block by quarter hour
+ * tile (D1), on the card of a calm place in the Détails and under their rain (D2); its gusts and its hail have their bells in the block by quarter hour
  * of the Détails (G2). The blocks are those chosen for the place, or for every place ([lookAt]); [onSelect] makes it the place shown before
  * a page that follows it opens.
  */
@@ -903,7 +903,7 @@ private fun HomeTab(
         Text(stringResource(R.string.routes_home_card_open), color = VigieColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
       }
     }
-    if (!board) DetailsBoardView(p, now, rainAlert = button, gustBells = gusts)
+    if (!board) DetailsBoardView(p, now, rainAlert = button, rainPill = pill, gustBells = gusts)
     else
       CompositionLocalProvider(LocalOpenWords provides if (settings.tapStrip == Tap.Details && hasDetails) R.string.details_open else R.string.day_open) {
         HomeBoardView(p, now, onRain = onRain, rainAlert = pill, look = look, onDay = onDay, place = place.place, extras = more?.first, then = then, onTemperature = onTemperature)

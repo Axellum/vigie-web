@@ -650,12 +650,15 @@ object Words {
 
   private fun String.lowercaseFirst(): String = replaceFirstChar { it.lowercase() }
 
+  /** From what speed the sentences call a gust strong (km/h). */
+  const val STRONG_GUST_KMH = 50.0
+
   /** « , rafales fortes vers 21 h »: the gusts of 50 km/h or more of [h], after a sentence; empty without. */
   fun strongGusts(h: List<fr.auxfilsdesidees.vigie.data.HourWeather>, offsetS: Int): String {
-    val last = h.indexOfLast { (it.gustKmh ?: 0.0) >= 50.0 }
+    val last = h.indexOfLast { (it.gustKmh ?: 0.0) >= STRONG_GUST_KMH }
     return when {
       last < 0 -> ""
-      (h[0].gustKmh ?: 0.0) >= 50.0 -> hour(h[last].timeUtc + 3600, offsetS).let { Lang.pick(", rafales fortes jusqu'à $it", ", strong gusts until $it") }
+      (h[0].gustKmh ?: 0.0) >= STRONG_GUST_KMH -> hour(h[last].timeUtc + 3600, offsetS).let { Lang.pick(", rafales fortes jusqu'à $it", ", strong gusts until $it") }
       else -> hour(h[last].timeUtc, offsetS).let { Lang.pick(", rafales fortes vers $it", ", strong gusts around $it") }
     }
   }

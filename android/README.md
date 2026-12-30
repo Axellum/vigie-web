@@ -100,10 +100,14 @@ The user chooses the places and their spots; two home screen widgets show one of
   area kept or nearest. They read what the Mer and Pistes pages read, only when shown; a block with nothing to say at a
   place leaves its room, and the settings say why.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
-  swipe still changes the place). The rain until the first noon 12 hours ahead in a few periods
+  swipe still changes the place). While neither rain, hail, lightning nor a gust of 50 km/h comes within 6 hours, one calm card
+  (« Pas de pluie prévue avant 18 h », the gusts, the hail and the visibility, « Me prévenir ») stands for the sentence, the periods, the
+  bars by 5 minutes and the quarter hours; they come back by themselves, all of them, as soon as one does, or when it is not known
+  (`DetailsBoard.calm`). Then, or first: the rain until the first noon 12 hours ahead in a few periods
   (« Sec → 14 h 50 », « Pluie faible », « Accalmie »), the hour to come by 5 minutes, AROME-PI by quarter hour (gusts and
   their peak, periods of precipitation, hail and visibility), 48 hours hour by hour (sky, rain, its chance, wind) and the
-  chances of the ensembles PE-AROME by window of 3 hours, then who the values are from (`ui/board/DetailsBoard*.kt`).
+  chances of the ensembles PE-AROME within 25 km by window of 3 hours, then, in one line, who the values are from, unfolded with the models, the
+  date of their run and the credits (`ui/board/DetailsBoard*.kt`).
 - Mer, as the Sea page of the Home Assistant card (`pageSea` of `vigie-card.js`, the sketch chosen on 2026-11-27), in
   the card under its head: a tab per followed spot of the place (« Corsaires », « Côte des Basques »), then for the
   beach shown its name, whether the sea rises or falls, the next high or low water and the coefficient, the water; the
@@ -290,8 +294,8 @@ The user chooses the places and their spots; two home screen widgets show one of
 - Rain alerts, without an account (sketches B1, C1, D1 and D2 chosen on 2026-11-30): the site warns before the rain
   starts at a saved place, from the API's nowcast (Météo-France's PIAF in metropolitan France and Corsica, its radar
   extended by Vigie in Martinique and Guadeloupe), once per shower, nothing from 22:00 to 07:00, 6 at most a day. The
-  rain tile of the Accueil has « Me prévenir » (« Prévenu · 15 min » once set) and the Détails « Me prévenir avant la
-  pluie », under the rain: both open the sheet of the place (5, 10, 15, 20 or 30 minutes before, 15 by default). The
+  rain tile of the Accueil has « Me prévenir » (« Prévenu · 15 min » once set), as has the calm card of the Détails, and the Détails « Me prévenir avant la
+  pluie », under the rain: they open the sheet of the place (5, 10, 15, 20 or 30 minutes before, 15 by default). The
   bell of the head of the card, with the number of alerts on, opens « Mes alertes »: each alert with its state as the
   site sees it (active and when the rain was read, paused when it could not be read, outside the nowcast, waiting for
   its first reading, switched off), a switch, « + Nouvelle alerte » (what, where, how long before; the other kinds of
