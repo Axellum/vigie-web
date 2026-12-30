@@ -281,11 +281,23 @@ class VigieRepository private constructor(
       val townsJob = async {
         VigieParser.places(fetchWithFresh("$siteUrl/data/places.json?q=${URLEncoder.encode(q, "UTF-8")}&first=fr", false))
       }
-      val skiJob = async { searchSkiAreas(q) }
+      var skiError: Exception? = null
+      val skiJob = async {
+        try {
+          searchSkiAreas(q)
+        } catch (err: CancellationException) {
+          throw err
+        } catch (err: Exception) {
+          skiError = err
+          emptyList<PlaceHit>() to null
+        }
+      }
       val (towns, placesCredit) = townsJob.await()
       val (areas, skiCredit) = skiJob.await()
       val skiHits = areas.filterNot { insideAWord(it.name, q) }
       val merged = mergePlaceAndSkiHits(towns, skiHits)
+      // Nothing among the towns, and the areas were not looked for: that is not « nothing found ».
+      if (merged.isEmpty()) skiError?.let { throw it }
       val credit =
         when {
           skiHits.isEmpty() || skiCredit.isNullOrBlank() -> placesCredit
@@ -298,10 +310,10 @@ class VigieRepository private constructor(
 
   /** Searches `/v1/ski/areas?q=`; retries common French numeral/word spellings (`2` ↔ `deux`, `3` ↔ `trois`) when empty. */
   private suspend fun searchSkiAreas(q: String): Pair<List<PlaceHit>, String?> {
-    val first = orNull { VigieParser.skiAreaHits(fetchWithFresh(skiSearchUrl(q), false)) }
-    if (first != null && first.first.isNotEmpty()) return first
-    val alt = skiQueryVariant(q) ?: return first ?: (emptyList<PlaceHit>() to null)
-    return orNull { VigieParser.skiAreaHits(fetchWithFresh(skiSearchUrl(alt), false)) } ?: (emptyList<PlaceHit>() to null)
+    val first = VigieParser.skiAreaHits(fetchWithFresh(skiSearchUrl(q), false))
+    if (first.first.isNotEmpty()) return first
+    val alt = skiQueryVariant(q) ?: return first
+    return VigieParser.skiAreaHits(fetchWithFresh(skiSearchUrl(alt), false))
   }
 
   private fun skiSearchUrl(q: String): String = "$baseUrl/v1/ski/areas?q=${URLEncoder.encode(q, "UTF-8")}&limit=20"

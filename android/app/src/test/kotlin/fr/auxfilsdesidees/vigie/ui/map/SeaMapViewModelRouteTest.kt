@@ -19,6 +19,7 @@ import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.notify.Answer
+import fr.auxfilsdesidees.vigie.ui.ErrorWords
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -817,27 +818,37 @@ class SeaMapViewModelRouteTest {
   @Test
   fun `a stop no service could look for is not said to be found nowhere`() = runTest {
     var site = true
-    var routes = true
-    val repo = RouteRepository("https://vigie.test") { _, _, _, _ -> if (routes) Answer(200, """{"results":[]}""") else throw IOException("offline") }
+    var routes: Answer? = Answer(200, """{"results":[]}""")
+    val asked = mutableListOf<String>()
+    val repo = RouteRepository("https://vigie.test") { _, _, _, body -> asked += body.orEmpty(); routes ?: throw IOException("offline") }
     val vm =
       SeaMapViewModel(
         reader = SeaMapReader("https://api.test", "https://site.test") { "" },
-        searchPlaces = { q -> if (!site) throw IOException("offline") else if (q == "Limoges") listOf(PlaceHit("Limoges", "Haute-Vienne", "FR", 45.83, 1.26, null)) else emptyList() },
+        searchPlaces = { q -> if (!site) throw IOException("no town") else if (q == "Limoges") listOf(PlaceHit("Limoges", "Haute-Vienne", "FR", 45.83, 1.26, null)) else emptyList() },
         routeRepository = repo,
       )
+    suspend fun error(q: String) = vm.searchRouteLocations(q).error?.let(ErrorWords::of)
+    val offline = ErrorWords(R.string.error_network)
     assertEquals(RouteStopSearch(emptyList()), vm.searchRouteLocations("Zzyzx"))
     // One of the two services is enough for a stop it finds, not to say that there is none.
-    routes = false
+    routes = null
     assertEquals(listOf("Limoges"), vm.searchRouteLocations("Limoges").hits.map { it.label.substringBefore(" (") })
-    assertFalse(vm.searchRouteLocations("Limoges").unread)
-    assertTrue(vm.searchRouteLocations("Zzyzx").unread)
+    assertNull(error("Limoges"))
+    assertEquals(offline, error("Zzyzx"))
     // An address is asked of the routes alone.
-    assertTrue(vm.searchRouteLocations("12 rue de la Paix").unread)
+    assertEquals(offline, error("12 rue de la Paix"))
     site = false
-    assertEquals(RouteStopSearch(emptyList(), unread = true), vm.searchRouteLocations("Limoges"))
-    routes = true
-    assertTrue(vm.searchRouteLocations("Limoges").unread)
-    assertFalse(vm.searchRouteLocations("12 rue de la Paix").unread)
-    assertFalse(vm.searchRouteLocations("L").unread)
+    assertEquals(offline, error("Limoges"))
+    routes = Answer(200, """{"results":[]}""")
+    assertEquals(offline, error("Limoges"))
+    assertNull(error("12 rue de la Paix"))
+    // The server answered: its error, not the phone's connection.
+    routes = Answer(502, """{"error":"upstream"}""")
+    assertEquals(ErrorWords(R.string.error_server_status, 502), error("12 rue de la Paix"))
+    // IGN refuses « 12 » and « #12 », which the site answers with an error: not asked, on the way to an address.
+    site = true
+    asked.clear()
+    listOf("L", "12", "zz", "(12 rue", "#12").forEach { assertNull(it, error(it)) }
+    assertEquals(emptyList<String>(), asked)
   }
 }

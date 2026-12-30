@@ -183,6 +183,22 @@ class SkiResortSearchTest {
   }
 
   @Test
+  fun `searchPlaces does not say that nothing is found when the ski areas could not be looked for`() = runTest {
+    var ski: Int? = 502
+    val repo =
+      VigieRepository.forTest(baseUrl = "https://api.test", siteUrl = "https://site.test", io = UnconfinedTestDispatcher(testScheduler)) { url, _ ->
+        when {
+          url.contains("/data/places.json") -> """{"places":[],"attribution":"GeoNames"}"""
+          url.contains("/v1/ski/areas") -> ski?.let { throw ApiException(it) } ?: """{"count":0,"areas":[],"attribution":"OSM"}"""
+          else -> error("unexpected $url")
+        }
+      }
+    assertEquals(502, runCatching { repo.searchPlaces("Valmeinier") }.exceptionOrNull().let { (it as ApiException).status })
+    ski = null
+    assertEquals(emptyList<PlaceHit>(), repo.searchPlaces("Valmeinier").first)
+  }
+
+  @Test
   fun `KeptNearby keep and unkeep are idempotent`() {
     val kept = KeptNearby(MemoryPrefs())
     assertEquals(listOf("ski-a"), kept.keep("ski-a"))

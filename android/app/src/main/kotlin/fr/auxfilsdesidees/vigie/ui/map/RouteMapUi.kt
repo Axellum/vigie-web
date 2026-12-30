@@ -93,6 +93,7 @@ import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.chosenEdge
 import fr.auxfilsdesidees.vigie.ui.chosenWords
+import fr.auxfilsdesidees.vigie.ui.errorText
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.time.Instant
 import java.time.ZoneId
@@ -528,7 +529,7 @@ private fun WaypointSearchBox(
       },
       modifier = Modifier.fillMaxWidth().focusRequester(field).padding(vertical = 4.dp),
     )
-    if (found.unread) Text(stringResource(R.string.error_network), color = VigieColors.Warning, fontSize = 12.5.sp)
+    found.error?.let { Text(errorText(it), color = VigieColors.Warning, fontSize = 12.5.sp) }
     found.hits.forEach { hit ->
       Text(
         hit.label,

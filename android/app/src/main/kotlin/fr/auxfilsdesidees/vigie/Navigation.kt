@@ -19,7 +19,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
-import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
@@ -38,6 +37,7 @@ import fr.auxfilsdesidees.vigie.ui.AlertsScreen
 import fr.auxfilsdesidees.vigie.ui.AppColorsScreen
 import fr.auxfilsdesidees.vigie.ui.BellLink
 import fr.auxfilsdesidees.vigie.ui.DayScreen
+import fr.auxfilsdesidees.vigie.ui.ErrorWords
 import fr.auxfilsdesidees.vigie.ui.GoTripViewModel
 import fr.auxfilsdesidees.vigie.ui.HomeLookScreen
 import fr.auxfilsdesidees.vigie.ui.HomeViewModel
@@ -54,7 +54,6 @@ import fr.auxfilsdesidees.vigie.ui.WarningsScreen
 import fr.auxfilsdesidees.vigie.ui.map.SeaMapScreen
 import fr.auxfilsdesidees.vigie.ui.map.SeaMapViewModel
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
-import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -108,13 +107,7 @@ fun MainNavigation(
       onPlaceRemoved = { key -> PhoneAccount.session(context).noteRemoved(key) },
       // The blocks a place has for itself are kept by its point.
       onPlacesMoved = { keys -> HomeLookStore.of(context).moved(keys) },
-      describeError = { err ->
-        when (err) {
-          is ApiException -> context.getString(R.string.error_server_status, err.status)
-          is IOException -> context.getString(R.string.error_network)
-          else -> context.getString(R.string.error_unreadable)
-        }
-      },
+      describeError = { err -> ErrorWords.of(err).let { e -> if (e.status != null) context.getString(e.text, e.status) else context.getString(e.text) } },
     )
   }
   LifecycleStartEffect(viewModel) {

@@ -444,8 +444,8 @@ class SeaMapViewModel(
     val skiArea: SkiArea? = null,
   )
 
-  /** [unread]: the site's search did not answer, so [hits] are the spots of the map alone and no town is said to be missing. */
-  data class Search(val query: String = "", val hits: List<Hit> = emptyList(), val busy: Boolean = false, val done: Boolean = false, val unread: Boolean = false)
+  /** [error]: why the towns could not be looked for; [hits] are then the spots of the map alone, and no town is said to be missing. */
+  data class Search(val query: String = "", val hits: List<Hit> = emptyList(), val busy: Boolean = false, val done: Boolean = false, val error: Exception? = null)
 
   private val _ui = MutableStateFlow(MapBackground.of(kept?.read(BACKGROUND_KEY)).let { Ui(background = it, chosen = it) })
   val ui: StateFlow<Ui> = _ui.asStateFlow()
@@ -740,7 +740,7 @@ class SeaMapViewModel(
             .filter { fold(it.name).contains(words) || fold(it.place.orEmpty()).contains(words) }
             .take(SPOTS_SHOWN)
             .map { Hit(it.name, it.place, it.lat, it.lon, spot = true, id = it.id) }
-        var unread = false
+        var error: Exception? = null
         val towns =
           try {
             searchPlaces(query).take(TOWNS_SHOWN).map { hit ->
@@ -753,10 +753,10 @@ class SeaMapViewModel(
           } catch (err: CancellationException) {
             throw err
           } catch (err: Exception) {
-            unread = true
+            error = err
             emptyList()
           }
-        _search.value = Search(query, spots + towns, busy = false, done = true, unread = unread)
+        _search.value = Search(query, spots + towns, busy = false, done = true, error = error)
       }
   }
 
@@ -857,14 +857,25 @@ class SeaMapViewModel(
     val q = query.trim()
     if (q.length < 2) return RouteStopSearch(emptyList())
     val hasAddressHint = q.contains(',') || q.any { it.isDigit() }
-    val places = if (!hasAddressHint) orNull { searchPlaces(q) } else emptyList()
-    val geocoded = orNull { routeRepository.geocode(q) }
-    val fromPlaces = places.orEmpty().take(4).map { h ->
+    var error: Exception? = null
+    suspend fun <T> found(read: suspend () -> List<T>): List<T> =
+      try {
+        read()
+      } catch (err: CancellationException) {
+        throw err
+      } catch (err: Exception) {
+        error = error ?: err
+        emptyList()
+      }
+    val places = if (hasAddressHint) emptyList() else found { searchPlaces(q) }
+    // IGN's service refuses what is shorter or starts otherwise, and the site then answers an error: « 12 », on the way to an address.
+    val geocoded = if (q.length < 3 || !q.first().isLetterOrDigit()) emptyList() else found { routeRepository.geocode(q) }
+    val fromPlaces = places.take(4).map { h ->
       val where = Words.hitWhere(h).ifEmpty { null }
       RouteGeocodeHit(label = if (where != null) "${h.name} ($where)" else h.name, lat = h.lat, lon = h.lon, kind = "place")
     }
-    val hits = (geocoded.orEmpty() + fromPlaces).distinctBy { "${RouteMath.snapToGrid(it.lat, it.lon, 0.01)}:${it.label}" }.take(6)
-    return RouteStopSearch(hits, unread = hits.isEmpty() && (places == null || geocoded == null))
+    val hits = (geocoded + fromPlaces).distinctBy { "${RouteMath.snapToGrid(it.lat, it.lon, 0.01)}:${it.label}" }.take(6)
+    return RouteStopSearch(hits, error.takeIf { hits.isEmpty() })
   }
 
   /** Prepares a local GPX/KML/GeoJSON trace confirmation sheet before computing weather. */
