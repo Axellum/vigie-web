@@ -743,6 +743,9 @@
     <string name="order_move">Move %1$s</string>
     <string name="order_up">Move up</string>
     <string name="order_down">Move down</string>
+    <string name="look_details_title">Details page</string>
+    <string name="look_details_full">Keep everything in calm weather</string>
+    <string name="look_details_full_hint">Without rain, hail, storm or strong gust within 6 hours, one card stands for the coming hours on the Details page. When on, all of it stays: the rain until noon, the hour by 5 minutes and the quarter hours.</string>
     <string name="tap_title">What a touch opens</string>
     <string name="tap_strip">On an hour or a day</string>
     <string name="tap_rain">On the rain</string>
