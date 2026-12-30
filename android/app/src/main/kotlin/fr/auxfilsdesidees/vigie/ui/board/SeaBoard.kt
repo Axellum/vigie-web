@@ -615,7 +615,7 @@ internal object SeaBoard {
     val tides = hours.map { sea[it]?.tideM }
     val swells = hours.map { sea[it]?.swellM }
     val winds = hours.map { sea[it]?.windKmh }
-    val gustsV = hours.map { t -> sea[t]?.let { h -> SeaScene.gustAt(b, t).takeIf { h.windKmh != null || h.gustKmh != null } } }
+    val gustsV = hours.map { sea[it]?.gustKmh }
     val hasTide = tides.count { it != null } >= 6
     val hasSwell = swells.any { it != null }
     val hasWind = winds.any { it != null } || gustsV.any { it != null }
