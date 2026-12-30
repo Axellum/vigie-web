@@ -377,6 +377,23 @@ class MountainSectionTest {
   }
 
   @Test
+  fun `under a drawing, the isotherm is said beside what falls while the section is folded`() {
+    val h = MountainSection.hours(top, foot, now)[0]
+    val iso = MountainSection.isoLabel(h.iso!!)
+    val falls = MountainSection.phase(h)!!
+    assertEquals("$iso · $falls", MountainSection.underDrawing(h, false, null))
+    // open, the section writes it on its line
+    assertEquals(falls, MountainSection.underDrawing(h, true, null))
+    // an end not read yet: which one, in place of what falls
+    assertEquals("$iso · En attente du pied.", MountainSection.underDrawing(h, false, "En attente du pied."))
+    // nothing falls, or no isotherm: the other alone, or nothing at all
+    val dry = h.copy(topMm = 0.0, footMm = 0.0, mm = 0.0, topCode = 3, footCode = 3)
+    assertEquals(iso, MountainSection.underDrawing(dry, false, null))
+    assertEquals(falls, MountainSection.underDrawing(h.copy(iso = null), false, null))
+    assertEquals("", MountainSection.underDrawing(dry.copy(iso = null), false, null))
+  }
+
+  @Test
   fun `the isotherm of now has its tile only where the section does not say it`() {
     // both ends read, or one: the section draws it
     val both = MountainSection.hours(top, foot, now)

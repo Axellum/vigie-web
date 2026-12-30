@@ -143,7 +143,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   France), its 24 hours and its 7 days with the UV. Pistes: a chip per area kept (else the nearest) and the next one,
   « + n autour » for the list; an area shows its lifts and heights, a sentence (the top and the foot now, the avalanche
   level at its heights, the snow to come), the mountain in section with the ribbon of its 72 hours, moved by a finger (no button plays
-  them: a player stays on the map) and a line of the wind and the feels-like, which it does not draw, the snow on the ground, the bulletin (the
+  them: a player stays on the map) and a line of the wind and the feels-like, which it does not draw, never folded, the snow on the ground, the bulletin (the
   levels by height with the area's top and foot, the slopes of each problem, two highlights, the trend, a link to the
   whole bulletin), 24 hours at the top and at the foot with the 0 °C, 7 days at the top with the fresh snow; the two
   blocks of the top and the foot, and the tile of the 0 °C, stay only where no section can say them

@@ -809,7 +809,7 @@ private fun Rose(aspects: List<String>, colour: Color, pal: BoardPalette) {
 }
 
 /**
- * The line under the value of a tile of a beach kept or of a ski area: the feels-like written there in the colour of its temperature,
+ * The line under the value of a tile of a beach kept: the feels-like written there in the colour of its temperature,
  * as the card writes it (`tempSpan`), the gust in the one of its step ([Step.Gust]); the words around, and a gust under the first
  * step, in the ink of the line.
  */

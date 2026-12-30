@@ -51,6 +51,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -184,38 +185,39 @@ internal fun MountainSectionView(
   // Its own layer: an hour that changes (by a finger) draws again the section, its words and its ribbon, not the whole sheet around
   // it.
   Column(Modifier.graphicsLayer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    val falls = MountainSection.phase(h, whole)
-    val hours: @Composable () -> Unit = { SectionRibbon(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, off), pal, choose) }
+    val moved: @Composable () -> Unit = { SectionRibbon(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, off), pal, choose) }
     if (drawing != null) {
       drawing(h, MountainSection.whenLabel(h, now, off))
-      hours()
-      // What falls at the top and at the base is said nowhere else: it stays with the ribbon, or why it is not said yet. So does the
-      // isotherm while the section that draws it is folded.
-      val said = listOfNotNull(h.iso?.takeIf { !open }?.let(MountainSection::isoLabel), falls ?: waiting)
-      Text(said.joinToString(" · "), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.heightIn(min = if (icy) 34.dp else 18.dp))
+      moved()
+      Text(MountainSection.underDrawing(h, open, waiting), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.heightIn(min = if (icy) 34.dp else 18.dp))
+      UndrawnView(h, pal)
+      // Why the isotherm said above is not the model's, while the notes of the section are folded with it.
+      MountainSection.isoNote(h.iso)?.takeIf { whole && !open }?.let { SectionNotes(it, pal) }
       FoldTitle(MountainSection.sectionTitle(), open, pal) { opened = !opened }
     } else {
       SectionHeader(MountainSection.sectionTitle(), pal) {}
-      // The hour, then what falls: on the same line where both fit, the words on the next one otherwise (never cut).
-      FlowRow(Modifier.fillMaxWidth().heightIn(min = if (icy) 34.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+      // The hour, then what falls: on the same line where both fit, the words on the next one otherwise (never cut). Over the ribbon: where
+      // an hour needs two lines, each has the room of two.
+      val measurer = rememberTextMeasurer()
+      val dens = LocalDensity.current
+      val size = fs(13f)
+      val two = remember(hours, whole, w, dens, now, off, Lang.en) {
+        fun wide(s: String, weight: FontWeight) = measurer.measure(s, TextStyle(fontSize = size, fontWeight = weight), softWrap = false, maxLines = 1).size.width / dens.density
+        val said = hours.mapNotNull { x -> MountainSection.phase(x, whole)?.let { MountainSection.whenLabel(x, now, off) to it } }
+        said.isNotEmpty() && said.map { it.first }.sortedByDescending { it.length }.take(3).maxOf { wide(it, FontWeight.Bold) } + 8f + said.map { it.second }.distinct().maxOf { wide(it, FontWeight.Medium) } > w
+      }
+      FlowRow(Modifier.fillMaxWidth().heightIn(min = if (icy || two) 34.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Text(MountainSection.whenLabel(h, now, off), color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
-        falls?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
+        MountainSection.phase(h, whole)?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
       }
     }
     if (open) SectionPane(h, footM, topM, span, ground, dated, bands, now, off, w, pal, runs, whole, gate::refresh) { seen = it }
     if (drawing == null) {
       Spacer(Modifier.height(2.dp))
-      hours()
+      moved()
+      UndrawnView(h, pal)
     }
     if (open) {
-      // What the section does not draw: the wind and the feels-like of the hour, under the ribbon so that nothing moves under the
-      // finger that slides over the hours.
-      val undrawn = MountainSection.undrawn(h)
-      if (undrawn.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-          undrawn.forEach { Text(parts(it, pal), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
-        }
-      }
       // First, the end not read yet ([MountainSection.waiting]), where it is not said above: the section is drawn without it,
       // completed when it comes. The notes that speak of both ends wait for both.
       val notes =
@@ -225,9 +227,28 @@ internal fun MountainSectionView(
           MountainSection.isoNote(h.iso).takeIf { whole },
           MountainSection.phaseNote().takeIf { whole && MountainSection.falls(h) != null },
         )
-      if (notes.isNotEmpty()) Text(notes.joinToString(" "), color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = fs(14.5f))
+      if (notes.isNotEmpty()) SectionNotes(notes.joinToString(" "), pal)
     }
   }
+}
+
+/**
+ * What neither the section nor a drawing shows at the hour [h], the wind and the feels-like ([MountainSection.undrawn]): under the ribbon, so
+ * that nothing moves under the finger that slides over the hours, and never folded.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UndrawnView(h: MountainSection.Hour, pal: BoardPalette) {
+  val undrawn = MountainSection.undrawn(h)
+  if (undrawn.isEmpty()) return
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    undrawn.forEach { Text(parts(it, pal), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
+  }
+}
+
+@Composable
+private fun SectionNotes(text: String, pal: BoardPalette) {
+  Text(text, color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = fs(14.5f))
 }
 
 /** Whether a part of a page is open, as a screen reader says it. */

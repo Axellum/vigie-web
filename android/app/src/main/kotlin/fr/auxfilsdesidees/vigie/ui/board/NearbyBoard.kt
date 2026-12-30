@@ -733,9 +733,10 @@ object NearbyBoard {
       out += Part(
         if (max != null && max > level && above != null)
           Lang.pick(" sur ce domaine, $max au-dessus de ${metres(above)}. ", " on this area, $max above ${metres(above)}. ")
-        // Split at the treeline, which has no height here: the higher level is said all the same. One of a part of the day has its lines.
+        // Split at the treeline, which has no height here: the higher level is said all the same, but not where, since an area that climbs
+        // over the trees may well have it. One of a part of the day has its lines.
         else if (max != null && max > level && !changesInTheDay(ratingBands(b)))
-          Lang.pick(" sur ce domaine, jusqu’à $max dans le massif. ", " on this area, up to $max in the massif. ")
+          Lang.pick(" sur ce domaine, jusqu’à $max selon le bulletin. ", " on this area, up to $max in the bulletin. ")
         else Lang.pick(" sur ce domaine. ", " on this area. ")
       )
     }

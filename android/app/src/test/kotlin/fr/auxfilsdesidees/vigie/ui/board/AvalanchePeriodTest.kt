@@ -352,7 +352,7 @@ class AvalanchePeriodTest {
     LangRes.french()
     assertEquals("3 plus haut", NearbyBoard.levelNote(2, b))
     assertEquals(
-      "Avalanches${nb}: 2 limité sur ce domaine, jusqu’à 3 dans le massif.",
+      "Avalanches${nb}: 2 limité sur ce domaine, jusqu’à 3 selon le bulletin.",
       NearbyBoard.areaSentence(area, null, null, b, now, 3600).joinToString("") { it.text }.trim(),
     )
     assertEquals(emptyList<RatingBand>(), NearbyBoard.ratingBands(b))

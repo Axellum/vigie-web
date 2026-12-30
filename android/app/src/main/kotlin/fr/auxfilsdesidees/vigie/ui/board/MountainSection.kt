@@ -23,8 +23,8 @@ import kotlin.math.sqrt
  * the hour checked against the temperatures ([NearbyBoard.isoOf], never the model's level as it comes), what falls above it and
  * under it as the model says at the top and at the foot, the snow on the ground at the top and at the foot, the bands of the
  * avalanche bulletin at their heights; under it a ribbon of the 72 hours (the precipitation of each hour, the nights) whose one
- * cursor moves the whole section, and three tiles at the hour chosen (the top, the foot, the 10 m wind). Pure: the view only
- * draws what this says.
+ * cursor moves the whole section, and in a line what it does not draw at the hour chosen (the 10 m wind, the feels-like). Pure: the
+ * view only draws what this says.
  *
  * No request of its own: the points of the top and of the foot, the bulletin and the snow on the ground the sheet already reads.
  * The wind is the model's 10 m above the ground of its cell, never the summit's or the ridge's (the study of 2026-12-21), and is
@@ -231,6 +231,13 @@ internal object MountainSection {
         Lang.pick("Iso 0 d’après les températures du pied et du haut, celle du modèle les contredisant.", "0°C level from the temperatures of the base and of the top, the model’s contradicting them.")
       else -> null
     }
+
+  /**
+   * The line under the ribbon of a drawn mountain at the hour: the isotherm while the section that draws it is folded ([open] false), then
+   * what falls at the top and at the base, said nowhere else, or why it is not said yet ([waiting]).
+   */
+  fun underDrawing(h: Hour, open: Boolean, waiting: String?): String =
+    listOfNotNull(h.iso?.takeIf { !open }?.let(::isoLabel), phase(h, waiting == null) ?: waiting).joinToString(" · ")
 
   /** How snow and rain are told apart in the section, said under it when something falls. */
   fun phaseNote(): String =
