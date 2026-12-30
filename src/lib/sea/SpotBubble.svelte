@@ -53,6 +53,7 @@
 	import { placesText } from './places-text.js';
 	import SpotFrieze from './SpotFrieze.svelte';
 	import { spotDetailUrl, spotSitesUrl, spotWeatherUrl } from './spotRequests.js';
+	import { withWeatherWind } from './spotWind.js';
 	import { seaText } from './text.js';
 	import { KMH_PER_KN, windText as windInUnit } from './units.js';
 
@@ -155,7 +156,12 @@
 		untrack(() => tide.follow(at));
 	});
 
-	const forecast = $derived(detail.status === 'ok' ? detail.forecast : null);
+	// The wind and the gusts of the sea, those of the weather of its grid point where it has none (`spotWind.ts`).
+	const air = $derived(weather.status === 'ok' ? weather.value.hourly : null);
+	const said = $derived(detail.status === 'ok' ? withWeatherWind(detail.forecast.hours, air) : null);
+	const forecast = $derived<SurfForecast | null>(
+		detail.status === 'ok' && said ? { ...detail.forecast, hours: said.hours } : null
+	);
 	const verdicts = $derived(detail.status === 'ok' ? detail.verdicts : null);
 	const facing = $derived(forecast?.spot.facing ?? surf?.facing ?? null);
 	// The figures of the current hour: the hour of the pin (the surf overview's) when the forecast has it, so that the card and the
@@ -177,7 +183,8 @@
 		const at = Date.now() / 1000;
 		const h = o ? hours.find((x) => x.t === o.t) : ([...hours].reverse().find((x) => x.t <= at) ?? hours[0]);
 		if (h) return { ...h };
-		return o ? { ...o, secondary: null, angle: null, power: null, sheltered: null } : null;
+		const [alone] = o ? withWeatherWind([o], air).hours : [];
+		return alone ? { ...alone, secondary: null, angle: null, power: null, sheltered: null } : null;
 	});
 	const swellFrom = $derived(hour?.swell.from ?? surf?.now?.swell.from ?? null);
 	const windFrom = $derived(hour?.wind.from ?? surf?.now?.wind.from ?? null);

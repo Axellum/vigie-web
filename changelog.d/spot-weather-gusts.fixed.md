@@ -1,0 +1,1 @@
+- Sea: the page of a spot and its card on the map show the wind and the gusts of the weather there where the forecast of the sea has none, as the app and the Home Assistant card do. The way the wind blows on the beach, the rating and the verdicts stay those of the sea.

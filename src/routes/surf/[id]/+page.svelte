@@ -15,6 +15,8 @@
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
 	import { apiSentence } from '#lib/sea/text.js';
 	import PlaceAnswer from '#lib/sea/PlaceAnswer.svelte';
+	import { spotWeatherUrl } from '#lib/sea/spotRequests.js';
+	import { lacksWind, withWeatherWind } from '#lib/sea/spotWind.js';
 	import {
 		compass,
 		criterionValue,
@@ -29,10 +31,30 @@
 		type SurfHour,
 		type SurfRating
 	} from '#lib/surf.js';
+	import type { PointWeather } from '#lib/types.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
-	const f = $derived(data.forecast);
+	// Where the sea gives no wind or no gusts, those of the weather at the spot (`spotWind.ts`): asked by the browser, and only then,
+	// so that the page costs the weather's share of the day nothing. Without an answer the hours stay as the sea gave them.
+	let weather = $state.raw<{ id: string; value: PointWeather } | null>(null);
+	$effect(() => {
+		const { id, forecast } = data;
+		if (!forecast || !lacksWind(forecast.hours)) return;
+		const leaving = new AbortController();
+		void (async () => {
+			try {
+				const response = await fetch(spotWeatherUrl(forecast.spot), { signal: leaving.signal });
+				if (response.ok) weather = { id, value: (await response.json()) as PointWeather };
+			} catch {
+				// Offline, or the visitor left.
+			}
+		})();
+		return () => leaving.abort();
+	});
+	const air = $derived(weather?.id === data.id ? weather.value : null);
+	const said = $derived(data.forecast ? withWeatherWind(data.forecast.hours, air?.hourly) : null);
+	const f = $derived(data.forecast && said ? { ...data.forecast, hours: said.hours } : null);
 	let night = $state(false);
 	// The activity and the wind unit the visitor chose on the sea pages, kept in this browser only: read once the page is up.
 	let choice = $state<SeaChoice>(DEFAULT_CHOICE);
@@ -243,6 +265,7 @@
 		{lang}
 		credits={[
 			f?.attribution,
+			said?.borrowed ? air?.attribution : null,
 			data.verdicts?.attribution,
 			data.buoy ? data.buoyAttribution : null,
 			data.station?.attribution,

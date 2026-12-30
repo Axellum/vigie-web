@@ -1617,8 +1617,23 @@ const cutInTheMiddle = (res) => {
 // A spot whose sources the API has not read for a while: `<id>--slow-<anything>` answers its forecast and its verdicts as `<id>`,
 // 2.5 s late, as the public API did on a quiet morning (1 to 9 s). The tag after `--slow-` makes a new spot for the site's cache.
 const SLOW = /^\/v1\/(?:surf\/spots|activities)\/([a-z0-9-]+?)--slow-[a-z0-9-]+$/;
+// A spot whose sea gives a wind without its gusts: `<id>--no-gusts` answers as `<id>`, the gusts of its hours unknown.
+const NO_GUSTS = /^\/v1\/(?:surf\/spots|activities)\/[a-z0-9-]+?--no-gusts(?:\/|$)/;
+const withoutGusts = (res) => {
+	const end = res.end.bind(res);
+	res.end = (chunk, ...rest) => {
+		const body = chunk ? JSON.parse(chunk) : null;
+		if (!Array.isArray(body?.hours)) return end(chunk, ...rest);
+		for (const h of body.hours) if (h.wind) h.wind.gust_kmh = null;
+		return end(JSON.stringify(body), ...rest);
+	};
+};
 createServer((req, res) => {
 	if (CUT) cutInTheMiddle(res);
+	if (NO_GUSTS.test(new URL(req.url, 'http://mock').pathname)) {
+		req.url = req.url.replace('--no-gusts', '');
+		withoutGusts(res);
+	}
 	const slow = SLOW.exec(new URL(req.url, 'http://mock').pathname);
 	if (!slow) return answer(req, res);
 	req.url = req.url.replace(/\/[a-z0-9-]+--slow-[a-z0-9-]+/, `/${slow[1]}`);
