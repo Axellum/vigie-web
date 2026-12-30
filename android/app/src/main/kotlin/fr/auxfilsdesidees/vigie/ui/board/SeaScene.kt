@@ -36,13 +36,22 @@ object SeaScene {
   /** The hour of the weather at the beach at [t]. */
   internal fun airAt(b: Beach, t: Long): BeachAirHour? = hourOf(hourFrom(t)).let { h -> b.weather?.hours?.firstOrNull { hourOf(it.timeUtc) == h } }
 
+  /** The wind at [t]: that of the spot's forecast, else that of the weather at the beach. */
+  internal fun windAt(b: Beach, t: Long): Double? = windOf(seaAt(b, t), airAt(b, t))
+
+  private fun windOf(sea: SeaHour?, air: BeachAirHour?): Double? = sea?.windKmh ?: air?.windKmh
+
   /**
-   * The gust at [t], one for the whole page: that of the spot's forecast, else that of the weather at the beach (the sea may give a wind without
-   * its gusts), but never one under the wind it is said next to.
+   * The gust at [t], one wherever the page writes it: that of the spot's forecast, else that of the weather at the beach (the sea may give a
+   * wind without its gusts). One that does not come with the wind said next to it ([windAt]) is left out when it is under that wind. The ribbon
+   * alone draws that of the spot and no other, as the card's.
    */
   internal fun gustAt(b: Beach, t: Long): Double? = gustOf(seaAt(b, t), airAt(b, t))
 
-  private fun gustOf(sea: SeaHour?, air: BeachAirHour?): Double? = sea?.gustKmh ?: air?.gustKmh?.takeIf { it >= (sea?.windKmh ?: 0.0) }
+  private fun gustOf(sea: SeaHour?, air: BeachAirHour?): Double? {
+    val wind = windOf(sea, air) ?: 0.0
+    return sea?.gustKmh?.takeIf { sea.windKmh != null || it >= wind } ?: air?.gustKmh?.takeIf { it >= wind }
+  }
 
   /** Whether an hour is one of the night, for the scene and for its words: one of the two answers is enough to say it. */
   private fun night(air: BeachAirHour?, sea: SeaHour?): Boolean = air?.isDay == false || sea?.daylight == false
@@ -175,7 +184,7 @@ object SeaScene {
     val level =
       if (tide == null || heights.size < 2) 0.5f
       else ((tide - heights.min()) / max(heights.max() - heights.min(), 0.5)).coerceIn(0.0, 1.0).toFloat()
-    val wind = sea?.windKmh ?: air?.windKmh ?: 0.0
+    val wind = windOf(sea, air) ?: 0.0
     val code = air?.weatherCode
     return Moment(
       tideM = tide,
@@ -183,7 +192,7 @@ object SeaScene {
       wavesM = sea?.waveM,
       periodS = sea?.wavePeriodS?.takeIf { it >= 2 },
       windKmh = wind,
-      gustKmh = max(wind, sea?.gustKmh ?: air?.gustKmh ?: wind),
+      gustKmh = max(wind, gustOf(sea, air) ?: wind),
       windWay = windWay(sea?.windRelative),
       rainMm = air?.precipMm ?: 0.0,
       night = night(air, sea),
@@ -261,7 +270,7 @@ object SeaScene {
     val sky = sky(b, at, future)
     val felt = felt(b, at, future)
     val tide = tideAt(b, at)?.takeIf { drawn }?.let { Lang.pick("marée ${water(it)}", "tide ${water(it)}") }
-    val wind = air?.windKmh?.takeIf { sea?.windKmh == null }?.let { windWords(it, air.gustKmh, null).replaceFirstChar(Char::uppercase) }
+    val wind = air?.windKmh?.takeIf { sea?.windKmh == null }?.let { windWords(it, gustAt(b, at), null).replaceFirstChar(Char::uppercase) }
     if (sky.isEmpty() && felt.isEmpty() && tide == null && wind == null) return null
     return Line(HomeBoard.wmoKind(codeAt(b, at, future))?.let { HomeBoard.atNight(it, !night(air, sea)) }, sky, felt, tide, wind)
   }
@@ -288,7 +297,7 @@ object SeaScene {
       sea?.waveM?.let { Units.sea(it) },
       sea?.wavePeriodS?.let { "${HomeBoard.fmt(it, 1)}${NBSP}s" },
     ).joinToString(" · ").replaceFirstChar(Char::uppercase)
-    val fourth = windWords(sea?.windKmh ?: air?.windKmh, gustAt(b, at), relWord(sea?.windRelative))
+    val fourth = windWords(windAt(b, at), gustAt(b, at), relWord(sea?.windRelative))
     return listOf(sky(b, at, future), felt(b, at, future), listOf(Span(third)), listOf(Span(fourth))).filter { l -> l.any { it.text.isNotBlank() } }
   }
 
@@ -337,7 +346,7 @@ object SeaScene {
       listOf(
         Row(Lang.pick("Air", "Air"), Units.tempUnit()) { _, a, t -> (if (t == now) b.weather?.tempC ?: a?.tempC else a?.tempC)?.let { Cell(HomeBoard.fmt(Units.temp.of(it)), "temp", it) } },
         Row(Lang.pick("Pluie", "Rain"), "mm") { _, _, t -> rainAt(b, t, t != now)?.let { Cell(one(it, 1)!!, "rain", Math.round(it * 10) / 10.0) } },
-        Row(Lang.pick("Vent", "Wind"), Units.windUnit()) { s, a, _ -> (s?.windKmh ?: a?.windKmh)?.let { Cell(Units.windFigure(it), "wind", it) } },
+        Row(Lang.pick("Vent", "Wind"), Units.windUnit()) { s, a, _ -> windOf(s, a)?.let { Cell(Units.windFigure(it), "wind", it) } },
         Row(Lang.pick("Rafales", "Gusts"), Units.windUnit()) { s, a, _ -> gustOf(s, a)?.let { Cell(Units.windFigure(it), "gust", it) } },
         Row(Lang.pick("Vagues", "Waves"), Units.seaUnit()) { s, _, _ -> s?.waveM?.let { Cell(Units.seaFigure(it), "waves", it) } },
         Row(Lang.pick("Marée", "Tide"), Units.seaUnit()) { _, _, t -> tideAt(b, t)?.let { Cell(Units.seaFigure(it, 2)) } },
