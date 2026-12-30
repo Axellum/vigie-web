@@ -68,7 +68,8 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
  * « Accueil », in the settings and under the Accueil itself: the place shown, drawn small over its settings ([LookPreview]) and
  * following them at once. First its blocks ([BlocksChoice]), then the settings of the Home Assistant card (vigie-api #275), the same for
  * every place: the drawing of the hours and of the days and how many of each; with the drawn sky, its rain, its wind and its motion;
- * what the Détails keep at a calm place; what a touch opens. [onPlaces] opens « Mes lieux », where the beaches of a place are followed.
+ * what the Détails keep at a calm place; the table of the Mer page; what a touch opens. [onPlaces] opens « Mes lieux », where the beaches of a
+ * place are followed.
  */
 @Composable
 internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, onPlaces: () -> Unit, onBack: () -> Unit) {
@@ -111,6 +112,10 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby:
       BlockTitle(stringResource(R.string.look_details_title))
       Glass(padding = 8.dp) { SwitchRow(stringResource(R.string.look_details_full), app.detailsFull, enabled = true) { appStore.set(app.copy(detailsFull = it)) } }
       Text(stringResource(R.string.look_details_full_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+
+      BlockTitle(stringResource(R.string.look_sea_title))
+      Glass(padding = 8.dp) { SwitchRow(stringResource(R.string.look_sea_table), app.seaTable, enabled = true) { appStore.set(app.copy(seaTable = it)) } }
+      Text(stringResource(R.string.look_sea_table_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
 
       BlockTitle(stringResource(R.string.tap_title))
       Glass {

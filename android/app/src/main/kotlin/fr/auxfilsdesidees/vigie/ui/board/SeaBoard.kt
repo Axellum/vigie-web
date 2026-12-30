@@ -240,7 +240,7 @@ internal object SeaBoard {
       val key = if (away) listOf(Part(Lang.pick("Vent à la plage", "Beach wind"))) else listOfNotNull(Part(if (way != null) "$wWord " else wWord), way)
       val detail = mutableListOf<Part>()
       if (away && way != null) detail += way
-      h0.gustKmh?.let {
+      SeaScene.gustAt(b, now)?.let {
         if (detail.isNotEmpty()) detail += Part(" · ")
         detail += if (away && tight) listOf(Part("${HomeBoard.gustsAbbr()} "), gustParts(it).last()) else gustParts(it)
       }
@@ -560,6 +560,7 @@ internal object SeaBoard {
   fun ribbonBainesKey(): String = Lang.pick("baïnes en orange", "rip currents in orange")
   fun ribbonTitle(): String = Lang.pick("Les 72 heures", "The 72 hours")
   fun ribbonRight(): String = Lang.pick("tuiles à l’heure choisie", "tiles at the chosen hour")
+  fun ribbonMore(): String = Lang.pick("72${NBSP}h · suite dans Heures ›", "72${NBSP}h · more in Hours ›")
   fun ribbonAria(): String = Lang.pick("Marée, houle et vent · 72 h", "Tide, swell and wind · 72 h")
   fun ribbonNow(): String = Lang.pick("Maintenant", "Now")
   fun ribbonPrev(): String = Lang.pick("Heure précédente", "Previous hour")
@@ -805,14 +806,19 @@ internal object SeaBoard {
    * « Données : Open-Meteo, Copernicus, EOT20… · relayées par Vigie »; null when no credit reads. With [floor] (the Surf tab,
    * which draws the sea floor), the survey's too.
    */
-  fun credits(b: Beach, floor: Boolean = false): String? {
+  fun credits(b: Beach, floor: Boolean = false): String? =
+    names(b, floor).ifEmpty { null }?.joinToString(", ")?.let { Lang.pick("Données${NBSP}: $it · relayées par Vigie", "Data: $it · relayed by Vigie") }
+
+  /** The first of them, in the folded line of the foot of the Plage tab (« Données : Open-Meteo, Copernicus, FES2022… »): [credits] has them all. */
+  fun providers(b: Beach): String? =
+    names(b, false).ifEmpty { null }?.let { n -> n.take(3).joinToString(", ") + if (n.size > 3) "…" else "" }?.let { Lang.pick("Données${NBSP}: $it", "Data: $it") }
+
+  private fun names(b: Beach, floor: Boolean): List<String> {
     val all = listOfNotNull(b.forecastCredit, b.activitiesCredit, b.waterCredit).joinToString(" ")
     val spot = listOfNotNull(b.forecastCredit, b.activitiesCredit).joinToString(" ")
     val survey = if (floor) b.seabed?.credit.orEmpty() else ""
-    val names =
-      (PROVIDERS.filter { it in all } + SEA_PROVIDERS.filter { it in spot } + FLOOR_PROVIDERS.filter { it in survey }).distinct() +
+    return (PROVIDERS.filter { it in all } + SEA_PROVIDERS.filter { it in spot } + FLOOR_PROVIDERS.filter { it in survey }).distinct() +
         listOfNotNull(if (b.bathing?.quality in QUALITY) Lang.pick("ministère de la Santé (data.gouv.fr)", "French Ministry of Health (data.gouv.fr)") else null)
-    return if (names.isEmpty()) null else Lang.pick("Données${NBSP}: ${names.joinToString(", ")} · relayées par Vigie", "Data: ${names.joinToString(", ")} · relayed by Vigie")
   }
 
   /** Pure view words for [SeaBoardView] (tested on the JVM). */

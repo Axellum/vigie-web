@@ -998,6 +998,7 @@ private fun SeaTab(
   val shownName = names[i] ?: SeaBoard.beachN(i)
   val unstarred = stringResource(R.string.map_unstarred, shownName)
   val star = BeachStar(on = true, label = stringResource(R.string.map_unstar, shownName)) { onUnstar(unstarred, id) }
+  val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
   CardHead(state, tab, onTab, null, onSettings, onWarnings) {
     SeaBoardView(
       tabs = names.mapIndexed { j, n -> SeaBoard.shortName(n) ?: SeaBoard.beachN(j) },
@@ -1011,6 +1012,8 @@ private fun SeaTab(
       offsetS = snap.point.utcOffsetS,
       bells = bells,
       star = star,
+      table = settings.seaTable,
+      onHours = if (settings.shows(AppPage.Hours)) ({ onTab(Tab.Hours) }) else null,
     )
   }
   AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), LocalOpenPlaces.current)

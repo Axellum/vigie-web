@@ -44,7 +44,7 @@ class AppSettingsTest {
     val s =
       AppSettings(
         order = moved(AppPage.entries, 3, 0), hidden = setOf(AppPage.Place), start = AppPage.Sea, icons = IconStyle.Badge,
-        tapStrip = Tap.Nothing, tapRain = Tap.Day, idle = Idle.Cycle, idleMinutes = 5,
+        tapStrip = Tap.Nothing, tapRain = Tap.Day, idle = Idle.Cycle, idleMinutes = 5, seaTable = true,
         detailsFull = true,
       )
     assertEquals(s, AppSettings.decode(AppSettings.encode(s)))
@@ -58,6 +58,15 @@ class AppSettingsTest {
     assertFalse("details_full" in AppSettings.encode(AppSettings.DEFAULT))
     assertTrue(AppSettings.decode(AppSettings.encode(AppSettings(detailsFull = true))).detailsFull)
     assertFalse(AppSettings.decode("""{"details_full":"maybe"}""").detailsFull)
+  }
+
+  @Test
+  fun `the table of the Mer page is off until asked for, for who comes from an older version too, and stays once chosen`() {
+    assertFalse(AppSettings.DEFAULT.seaTable)
+    assertFalse(AppSettings.decode("""{"icons":"badge","tap_rain":"day"}""").seaTable)
+    assertFalse("sea_table" in AppSettings.encode(AppSettings.DEFAULT))
+    assertTrue(AppSettings.decode(AppSettings.encode(AppSettings(seaTable = true))).seaTable)
+    assertFalse(AppSettings.decode("""{"sea_table":"maybe"}""").seaTable)
   }
 
   @Test

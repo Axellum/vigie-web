@@ -139,6 +139,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.BundledMap
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
@@ -1468,6 +1469,7 @@ private fun SpotBody(spot: CatalogueSpot, viewModel: SeaMapViewModel) {
       b.failed -> stringResource(R.string.sea_unread)
       else -> stringResource(R.string.sea_loading)
     }
+  val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
   SeaBoardView(
     tabs = listOf(SeaBoard.shortName(spot.name) ?: spot.name),
     selected = 0,
@@ -1480,6 +1482,7 @@ private fun SpotBody(spot: CatalogueSpot, viewModel: SeaMapViewModel) {
     offsetS = TimeZone.getDefault().getOffset(now * 1000) / 1000,
     // The sheet's head says the beach's name already.
     named = false,
+    table = settings.seaTable,
     under = ui.pins.firstOrNull { it.id == spot.id }?.judged?.let { j -> { PillLine(j, b.beach?.let { SeaSurf.dayVerdictAt(it, j.activity, now) }, now) } },
   )
   if (b.failed && !b.reading) TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
