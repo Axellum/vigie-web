@@ -308,9 +308,9 @@ fun MainNavigation(
               // Two touches at once open one page.
               onDay = { place, day, hour -> if (backStack.lastOrNull() == Main) backStack.add(DayPage(place, day, hour)) },
               routeStore = routeStore,
-              onOpenRoute = { saved, dir ->
+              onOpenRoute = { saved, dir, leavesUtc ->
                 backStack.add(MapPage)
-                seaMap.openSavedRoute(saved, dir)
+                seaMap.openSavedRoute(saved, dir, leavesUtc = leavesUtc)
               },
               onSpot = {
                 seaMap.setRouteMode(false)

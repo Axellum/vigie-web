@@ -45,6 +45,7 @@ import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RouteDirection
+import fr.auxfilsdesidees.vigie.data.RouteSchedule
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilances
@@ -64,7 +65,8 @@ internal object GoBlock {
   /**
    * One answer to draw: of the [trip], else of a beach, that of the place or one [followed] from afar. [beach]: its day; null, nothing of
    * it was read. [still]: the beach as it is drawn, at the hour of the answer; null, it is not. [offsetS]: the hours of a followed beach
-   * are its own. [night]: it is dark at the place, for the picture of the road.
+   * and of a schedule are their own. [night]: it is dark at the place, for the picture of the road. [leavesUtc]: the departure to come
+   * the trip is answered for; null, it leaves now.
    */
   data class Card(
     val name: String,
@@ -75,6 +77,7 @@ internal object GoBlock {
     val followed: FollowedBeach? = null,
     val offsetS: Int? = null,
     val still: Still? = null,
+    val leavesUtc: Long? = null,
   ) {
     val tomorrow: Boolean
       get() = beach?.tomorrow == true
@@ -170,8 +173,9 @@ internal object GoBlock {
   }
 
   /**
-   * The answer of a trip that leaves now, from its last read; null while nothing came nor failed. An answer that could not be read again
-   * no longer vouches for the warnings: a danger it held is still said, a « Plutôt oui » is not.
+   * The answer of a trip from its last read; null while nothing came nor failed. It is that of the departure the read was made for, and
+   * tells its hour; once that hour is gone by, or without one, that of a trip that leaves now. An answer that could not be read again no
+   * longer vouches for the warnings: a danger it held is still said, a « Plutôt oui » is not.
    */
   fun trip(read: GoTripRead?, snap: Snapshot, wallNowUtc: Long): Card? {
     if (read == null || (read.weather == null && !read.failed)) return null
@@ -179,12 +183,14 @@ internal object GoBlock {
     // A read that came since the clock of the page was last set is one of now: the trip leaves then, not before the rain it was told.
     val wall = if (read.askedUtc - wallNowUtc in 0..CLOCK_STEP_S) read.askedUtc else wallNowUtc
     val now = nowUtc(snap, wall)
+    val leaves = read.leaves?.takeIf { it.utc >= now }
+    val at = leaves?.utc ?: now
     val w = read.weather
-    val window = w?.let { GoOrNot.window(trip.samples, trip.profile, it, now) }
+    val window = w?.let { GoOrNot.window(trip.samples, trip.profile, it, at) }
     val old = wall - read.askedUtc !in 0..GoOrNot.TRIP_MAX_AGE_S
     val answer = GoOrNot.trip(window, w?.warnings.orEmpty().map(::GoWarning), w?.warningsRead == true && !read.failed, trip.profile, trip.nominalDurationS, old)
-    val dark = snap.point.hours.lastOrNull { it.timeUtc <= now }?.isDay == false
-    return Card(trip.name.ifBlank { trip.waypoints.mapNotNull { it.label }.joinToString(" → ") }, answer, trip = trip, night = dark)
+    val dark = snap.point.hours.lastOrNull { it.timeUtc <= at }?.isDay == false
+    return Card(trip.name.ifBlank { trip.waypoints.mapNotNull { it.label }.joinToString(" → ") }, answer, trip = trip, night = dark, offsetS = leaves?.offsetS, leavesUtc = leaves?.utc)
   }
 
   /** The way a trip is answered for, as on the site: the one it was saved in. A touch opens it that way too. */
@@ -197,10 +203,12 @@ internal object GoBlock {
   fun told(trip: SavedRoute?, road: Card?, signedIn: Boolean): SavedRoute? = road?.trip ?: trip?.takeIf { signedIn }
 
   /**
-   * Whether the small card « Trajet à venir » of [saved] would only repeat the block that tells of [told]: the same trip, the same way,
-   * and no time of [departure] to add. It then leaves its room, from the opening on: it does not come up only to go when the answer does.
+   * The trip of the small card « Trajet à venir » among those [coming], each with its schedule when it leaves soon: the first one the
+   * block does not tell of already ([told]). The same trip the same way is told there, its hour of departure too: the card then leaves
+   * its room, from the opening on, rather than come up only to go when the answer does. It stays for the way back and for another trip.
    */
-  fun repeats(told: SavedRoute?, saved: SavedRoute, direction: RouteDirection, departure: String?): Boolean = told?.id == saved.id && direction == WAY && departure == null
+  fun small(told: SavedRoute?, coming: List<Pair<SavedRoute, RouteSchedule?>>): Pair<SavedRoute, RouteSchedule?>? =
+    coming.firstOrNull { (saved, schedule) -> told?.id != saved.id || (schedule?.direction ?: WAY) != WAY }
 }
 
 /** The [cards] of « J'y vais ou pas ? », one under the other, side by side where the page is wide; a touch opens what one tells of ([open]). */
@@ -221,7 +229,7 @@ internal fun GoBlockView(cards: List<GoBlock.Card>, offsetS: Int, modifier: Modi
 private fun GoCardView(card: GoBlock.Card, offsetS: Int, width: Dp, modifier: Modifier, open: ((GoBlock.Card) -> Unit)?) {
   val pal = BoardPalette.current
   val shape = RoundedCornerShape(12.dp)
-  val words = GoWords.of(card.answer, card.offsetS ?: offsetS)
+  val words = GoWords.of(card.answer, card.offsetS ?: offsetS, card.leavesUtc)
   val spoken = words.spoken(card.trip == null, card.name, card.tomorrow)
   val beside = maxOf(96.dp, width / 3)
   val stacked = width - beside - 28.dp < 110.dp * LocalDensity.current.fontScale

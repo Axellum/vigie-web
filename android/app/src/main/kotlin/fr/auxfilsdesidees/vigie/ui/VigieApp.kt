@@ -99,6 +99,7 @@ import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.Idle
 import fr.auxfilsdesidees.vigie.data.PlaceAsks
 import fr.auxfilsdesidees.vigie.data.RouteDirection
+import fr.auxfilsdesidees.vigie.data.RouteSchedule
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.Snapshot
@@ -162,7 +163,7 @@ fun VigieApp(
   onMap: () -> Unit,
   onAlerts: () -> Unit = {},
   routeStore: RouteStore? = null,
-  onOpenRoute: (SavedRoute, RouteDirection) -> Unit = { _, _ -> },
+  onOpenRoute: (SavedRoute, RouteDirection, leavesUtc: Long?) -> Unit = { _, _, _ -> },
   onDay: (String, Long, Long?) -> Unit = { _, _, _ -> },
   onSpot: (CatalogueSpot) -> Unit = {},
 ) {
@@ -233,8 +234,7 @@ fun VigieApp(
   var gustSheet by remember { mutableStateOf<GustAsk?>(null) }
   val openGust: ((GustAsk) -> Unit)? = if (canNotify) ({ gustSheet = it }) else null
   val savedRoutes = routeStore?.routes?.collectAsStateWithLifecycle()?.value.orEmpty()
-  val activeRoute: (Long) -> Pair<SavedRoute, fr.auxfilsdesidees.vigie.data.RouteSchedule?>? =
-    remember(savedRoutes, routeStore) { { now -> if (savedRoutes.isEmpty()) null else routeStore?.activePreDeparture(now)?.let { (r, s) -> r to s } ?: (savedRoutes.first() to null) } }
+  val comingRoutes: (Long) -> List<Pair<SavedRoute, RouteSchedule?>> = remember(savedRoutes) { { now -> RouteStore.leavingSoon(savedRoutes, now) + savedRoutes.take(1).map { it to null } } }
   CompositionLocalProvider(
     LocalOpenMap provides onMap,
     LocalPlacesMenu provides PlacesMenuLink(app, viewModel::select, onMap, onPlaces),
@@ -256,7 +256,7 @@ fun VigieApp(
     LocalSettings provides settings,
     LocalSpotAlerts provides spots,
     LocalOpenGust provides openGust,
-    LocalActiveRoute provides activeRoute,
+    LocalComingRoutes provides comingRoutes,
     LocalOpenSavedRoute provides onOpenRoute,
   ) {
     LeftAlone(settings, tab, first, onTab, { t -> Tab.of(settings.next(t.page, has)) }, asked, busy = rainSheet != null || spotSheet != null || gustSheet != null) {
@@ -361,9 +361,11 @@ private val LocalOpenMap = staticCompositionLocalOf<(() -> Unit)?> { null }
 /** What the fourth tab is at the place shown (« Mer », « Plages », « Pistes »): its name in the bar of every tab. */
 private val LocalFourth = staticCompositionLocalOf { NearbyBoard.Fourth.Sea }
 
-/** The trip of the small card « Trajet à venir » at a time: the one that leaves soon, with its schedule, else the first one saved; null without any. */
-private val LocalActiveRoute = staticCompositionLocalOf<(nowUtc: Long) -> Pair<SavedRoute, fr.auxfilsdesidees.vigie.data.RouteSchedule?>?> { { null } }
-private val LocalOpenSavedRoute = staticCompositionLocalOf<(SavedRoute, RouteDirection) -> Unit> { { _, _ -> } }
+/** The trips the small card « Trajet à venir » may tell of at a time: those that leave soon, with their schedule, then the first one saved. */
+private val LocalComingRoutes = staticCompositionLocalOf<(nowUtc: Long) -> List<Pair<SavedRoute, RouteSchedule?>>> { { emptyList() } }
+
+/** Opens a saved trip on the map, for its departure when it leaves soon. */
+private val LocalOpenSavedRoute = staticCompositionLocalOf<(SavedRoute, RouteDirection, leavesUtc: Long?) -> Unit> { { _, _, _ -> } }
 
 @Composable
 private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
@@ -833,7 +835,7 @@ private fun HomeTab(
   val button: (@Composable () -> Unit)? = openRain?.let { open -> { RainButton(lead) { open(place.key) } } }
   // G2: the bells of the gusts and of the hail in the block by quarter hour.
   val gusts = LocalOpenGust.current?.let { gustBells(place, it) }
-  val activeRoute = if (tab == Tab.Home) LocalActiveRoute.current(now) else null
+  val comingRoutes = if (tab == Tab.Home) LocalComingRoutes.current(vigilNow) else emptyList()
   val openSavedRoute = LocalOpenSavedRoute.current
   // A touch on an hour, a day or the title of a strip: the page of that day.
   val openDay by rememberUpdatedState(LocalOpenDay.current)
@@ -873,24 +875,25 @@ private fun HomeTab(
         onTab(Tab.Sea)
       },
       places = openPlaces,
-      trip = { openSavedRoute(it, GoBlock.WAY) },
+      trip = { trip, leavesUtc -> openSavedRoute(trip, GoBlock.WAY, leavesUtc) },
       beach = LocalOpenBeach.current,
     )
   val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, choices, then?.at) else null
   CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = board && DetailsBoard.inFrance(p), then = then?.at, onNow = { chosen.choose(null, null) }, onBeachWarning = opens.hours) {
     journey?.invoke()
-    activeRoute?.takeUnless { (saved, sched) -> GoBlock.repeats(more?.first?.toldTrip, saved, sched?.direction ?: RouteDirection.OUTBOUND, sched?.departureLocalTime) }?.let { (saved, sched) ->
+    GoBlock.small(more?.first?.toldTrip, comingRoutes)?.let { (saved, sched) ->
       val dir = sched?.direction ?: RouteDirection.OUTBOUND
       val dirText = stringResource(if (dir == RouteDirection.OUTBOUND) R.string.route_outbound else R.string.route_return)
+      val leaves = sched?.let { RouteStore.departure(it, vigilNow) }
       val sub =
-        if (sched != null) stringResource(R.string.routes_home_card_sub, dirText, sched.departureLocalTime)
+        if (sched != null) stringResource(R.string.routes_home_card_sub, dirText, leaves?.let { GoWords.time(it.utc, it.offsetS) } ?: sched.departureLocalTime)
         else dirText
       Row(
         Modifier.fillMaxWidth()
           .clip(RoundedCornerShape(12.dp))
           .background(VigieColors.Ink.copy(alpha = 0.06f))
           .border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(12.dp))
-          .clickable { openSavedRoute(saved, dir) }
+          .clickable { openSavedRoute(saved, dir, leaves?.utc) }
           .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {

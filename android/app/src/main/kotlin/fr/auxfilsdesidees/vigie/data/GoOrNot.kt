@@ -65,7 +65,7 @@ data class TripSlot(
   val gustUnread: Boolean = false,
 )
 
-/** The departures of the half hour to come; [byFiveMinutes]: their rain is told by steps of 5 minutes all along. */
+/** The departures of half an hour, from the one looked at; [byFiveMinutes]: their rain is told by steps of 5 minutes all along. */
 data class TripWindow(val slots: List<TripSlot>, val byFiveMinutes: Boolean)
 
 /**
@@ -263,7 +263,8 @@ object GoOrNot {
   }
 
   /**
-   * The answer of a trip that leaves now, from its departures of the half hour to come ([window], null when nothing was read).
+   * The answer of a trip that leaves now, or at the hour of its schedule, from its departures of the half hour from then on ([window],
+   * null when nothing was read).
    * [warningsRead]: every source of warnings along the way was read; [old]: read more than [TRIP_MAX_AGE_S] ago.
    */
   fun trip(window: TripWindow?, warnings: List<GoWarning>, warningsRead: Boolean, profile: RouteProfile, durationS: Int, old: Boolean): GoAnswer {

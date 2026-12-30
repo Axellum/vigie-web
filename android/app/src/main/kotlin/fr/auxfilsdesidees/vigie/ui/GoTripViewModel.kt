@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.ViewModel
+import fr.auxfilsdesidees.vigie.data.RouteDeparture
 import fr.auxfilsdesidees.vigie.data.RouteWeatherResponse
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import kotlinx.coroutines.CancellationException
@@ -12,8 +13,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** The weather along [trip]: the last one that came ([weather]), asked at [askedUtc] by the phone's clock; [failed]: the last ask brought none. */
-data class GoTripRead(val trip: SavedRoute, val weather: RouteWeatherResponse? = null, val askedUtc: Long = 0, val failed: Boolean = false)
+/**
+ * The weather along [trip]: the last one that came ([weather]), asked at [askedUtc] by the phone's clock; [failed]: the last ask brought
+ * none. [leaves]: the departure it was asked for, null when it was for a trip that leaves now.
+ */
+data class GoTripRead(val trip: SavedRoute, val weather: RouteWeatherResponse? = null, val askedUtc: Long = 0, val failed: Boolean = false, val leaves: RouteDeparture? = null)
 
 /**
  * What « J'y vais ou pas ? » reads for a saved trip: the weather along it ([ask]), at the pace of the site and for as long as the
@@ -35,12 +39,15 @@ class GoTripViewModel(
 
   /**
    * Reads the weather along [trip], again every [EVERY_S], a minute after a read that failed, until it is cancelled (the block goes, the
-   * app leaves the front). Taken up again, it waits for what is left of that time only. [aheadS]: how far the server's clock is ahead of
-   * the phone's, for a phone that is not on time.
+   * app leaves the front). Taken up again, it waits for what is left of that time only. [leaves]: the departure of its schedule when it
+   * leaves soon, for the server gives the weather and the warnings of the departure it is asked for; null, now. [aheadS]: how far the
+   * server's clock is ahead of the phone's, for a phone that is not on time.
    */
-  suspend fun follow(trip: SavedRoute, aheadS: () -> Long = { 0 }): Unit =
+  suspend fun follow(trip: SavedRoute, leaves: RouteDeparture? = null, aheadS: () -> Long = { 0 }): Unit =
     one.withLock {
       if (_read.value?.trip != trip) forget()
+      // Another departure is asked for at once; meanwhile the last answer goes on being that of its own.
+      if (_read.value?.leaves != leaves) triedUtc = null
       while (signedIn()) {
         val now = clock()
         val every = if (_read.value?.failed == true) RETRY_S else EVERY_S
@@ -52,11 +59,12 @@ class GoTripViewModel(
         }
         _read.value =
           try {
-            GoTripRead(trip, ask(trip, now + aheadS()), now)
+            GoTripRead(trip, ask(trip, maxOf(leaves?.utc ?: 0, now + aheadS())), now, leaves = leaves)
           } catch (err: CancellationException) {
             throw err
           } catch (err: Exception) {
-            (_read.value ?: GoTripRead(trip)).copy(failed = true)
+            // A danger read for another departure is looked for at this one; an answer that failed vouches for nothing else.
+            (_read.value ?: GoTripRead(trip)).copy(failed = true, leaves = leaves)
           }
         triedUtc = now
       }

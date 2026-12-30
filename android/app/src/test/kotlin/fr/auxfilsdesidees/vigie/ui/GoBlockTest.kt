@@ -8,7 +8,9 @@ import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RouteDeparture
 import fr.auxfilsdesidees.vigie.data.RouteDirection
+import fr.auxfilsdesidees.vigie.data.RouteSchedule
 import fr.auxfilsdesidees.vigie.data.RouteGustHailSeries
 import fr.auxfilsdesidees.vigie.data.RouteHourlyPoint
 import fr.auxfilsdesidees.vigie.data.RouteProfile
@@ -354,10 +356,77 @@ class GoBlockTest {
     assertTrue(trip(read(at(9), rain = 3.0), at(16))?.answer is GoAnswer.Unknown)
   }
 
+  /** Asked at 8:15 for a departure at 9:00; the rain is there until 8:55, or from then on. */
+  private fun readFor(leaves: RouteDeparture, wetBefore: Double, wetFrom: Double): GoTripRead {
+    val r = read(at(8, 15))
+    val steps = List(24) { if (at(8, 15) + it * 300L < at(8, 55)) wetBefore else wetFrom }
+    return r.copy(weather = r.weather!!.copy(rainSoonByCell = mapOf("43.7,-1.05" to RouteRainSeries("ok", at(8, 15), 5, steps))), leaves = leaves)
+  }
+
+  @Test
+  fun `a trip with a departure to come is answered for that departure, not for now`() {
+    val nine = RouteDeparture(at(9), 7200)
+    val wetNow = trip(readFor(nine, wetBefore = 1.0, wetFrom = 0.0), at(8, 15))!!
+    assertEquals(GoAnswer.Dry, wetNow.answer)
+    assertEquals(at(9), wetNow.leavesUtc)
+    assertEquals(7200, wetNow.offsetS)
+    assertEquals(GoAnswer.Wet, trip(readFor(nine, wetBefore = 0.0, wetFrom = 1.0), at(8, 15))?.answer)
+    // The same weather, for a trip that leaves now.
+    assertEquals(GoAnswer.Wet, trip(readFor(nine, wetBefore = 1.0, wetFrom = 0.0).copy(leaves = null), at(8, 15))?.answer)
+  }
+
+  @Test
+  fun `a warning counts when it is in force at the departure`() {
+    fun storm(from: Long, to: Long) = RouteWarning("w", "ORANGE", "thunderstorm", null, null, null, from, to, null, null, null)
+    fun answer(w: RouteWarning) = trip(read(at(8, 15), w).copy(leaves = RouteDeparture(at(9), 7200)), at(8, 15))?.answer
+    assertEquals(GoAnswer.Dry, answer(storm(at(7), at(8, 45))))
+    assertTrue(answer(storm(at(9, 5), at(12))) is GoAnswer.Warned)
+  }
+
+  @Test
+  fun `a danger read before the departure was the one to tell is kept when its own read fails`() {
+    val red = RouteWarning("w", "RED", "thunderstorm", null, null, null, at(7), at(18), null, null, null)
+    val over = RouteWarning("w", "RED", "thunderstorm", null, null, null, at(7), at(8, 30), null, null, null)
+    fun failed(w: RouteWarning) = trip(read(at(8, 14), w).copy(failed = true, leaves = RouteDeparture(at(9), 7200)), at(8, 15))!!
+    assertTrue(failed(red).answer is GoAnswer.Warned)
+    assertEquals(at(9), failed(red).leavesUtc)
+    // Over by then; what was read vouches for nothing.
+    assertEquals(unread, failed(over).answer)
+  }
+
+  @Test
+  fun `the departure is told up to its minute, then the trip leaves now`() {
+    val r = readFor(RouteDeparture(at(9), 7200), wetBefore = 0.0, wetFrom = 0.0).copy(askedUtc = at(8, 55))
+    assertEquals(at(9), trip(r, at(9))?.leavesUtc)
+    val after = trip(r, at(9, 1))!!
+    assertNull(after.leavesUtc)
+    assertNull(after.offsetS)
+    assertEquals(GoAnswer.Dry, after.answer)
+  }
+
+  @Test
+  fun `the departure is told whatever the answer is`() {
+    val nine = RouteDeparture(at(9), 7200)
+    val orange = RouteWarning("w", "ORANGE", "wind", null, null, null, at(8), at(18), null, null, null)
+    val reads = listOf(read(at(8, 15)), read(at(8, 15), rain = 3.0), read(at(8, 15), orange), read(at(8, 15)).copy(failed = true), GoTripRead(route, failed = true)).map { it.copy(leaves = nine) }
+    val cards = reads.map { trip(it, at(8, 15))!! }
+    assertEquals(listOf("Dry", "Wet", "Warned", "Unknown", "Unknown"), cards.map { it.answer.javaClass.simpleName })
+    for (c in cards) assertEquals("Départ 9 h", GoWords.of(c.answer, c.offsetS!!, c.leavesUtc).more?.replace('\u00A0', ' '))
+  }
+
+  @Test
+  fun `the road is drawn at the hour of the departure`() {
+    // 20:00, still light; the trip leaves at 23:00.
+    assertEquals(R.drawable.go_road_clear, trip(read(at(20)), at(20))?.picture)
+    assertEquals(R.drawable.go_road_night, trip(read(at(20)).copy(leaves = RouteDeparture(at(23), 7200)), at(20))?.picture)
+  }
+
   // ------------------------------------------------------------------------------- the small card « Trajet à venir »
 
+  private fun leaving(direction: RouteDirection = RouteDirection.OUTBOUND) = RouteSchedule(direction = direction, departureLocalTime = "17:30")
+
   /** Whether the small card of [saved] gives way to a block that tells of [told]. */
-  private fun hidden(told: SavedRoute?, saved: SavedRoute = route, direction: RouteDirection = RouteDirection.OUTBOUND, departure: String? = null) = GoBlock.repeats(told, saved, direction, departure)
+  private fun hidden(told: SavedRoute?, saved: SavedRoute = route, schedule: RouteSchedule? = null) = GoBlock.small(told, listOf(saved to schedule)) == null
 
   @Test
   fun `the small card gives way to the answer of the same trip, the same way, whatever it is`() {
@@ -371,11 +440,23 @@ class GoBlockTest {
   }
 
   @Test
-  fun `the small card stays for another trip, for the way back and for a departure to tell`() {
+  fun `the small card stays for another trip and for the way back, not for a departure the answer tells`() {
     assertFalse(hidden(route, route.copy(id = "other")))
-    assertFalse(hidden(route, direction = RouteDirection.RETURN))
-    assertFalse(hidden(route, departure = "17:30"))
-    assertFalse(hidden(route, direction = RouteDirection.RETURN, departure = "17:30"))
+    assertFalse(hidden(route, route.copy(id = "other"), leaving()))
+    assertFalse(hidden(route, schedule = leaving(RouteDirection.RETURN)))
+    assertTrue(hidden(route, schedule = leaving()))
+  }
+
+  @Test
+  fun `the trip the answer tells of does not hide another one that leaves soon`() {
+    val other = route.copy(id = "other")
+    val coming = listOf(route to leaving(), other to leaving(), route to null)
+    assertEquals(other to leaving(), GoBlock.small(route, coming))
+    // Without the block, the first that leaves; with nothing that leaves, the first one saved.
+    assertEquals(route to leaving(), GoBlock.small(null, coming))
+    assertEquals(other to null, GoBlock.small(route, listOf(other to null)))
+    assertNull(GoBlock.small(route, listOf(route to leaving(), route to null)))
+    assertNull(GoBlock.small(null, emptyList()))
   }
 
   @Test
