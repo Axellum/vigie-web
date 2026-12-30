@@ -246,6 +246,7 @@ internal fun AroundBoardView(
   onStar: (NearBeach) -> Unit,
   now: Long,
   waves: SpotWaves = SpotWaves.None,
+  notes: List<String> = emptyList(),
 ) {
   val pal = BoardPalette.current
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
@@ -259,6 +260,7 @@ internal fun AroundBoardView(
         Title(NearbyBoard.seaHereTitle(sea), around?.let { NearbyBoard.readNote(nearName, it.serverUtc, it.utcOffsetS, sea) } ?: "", pal)
         if (here == null) Status(aroundStatus, pal)
         else {
+          ReadNotesLines(notes, pal)
           PageSentence(PageWords.sea(here.marine?.waveM, here.windKmh) ?: PageWords.nextHours(here, now))
           calm?.let { Text(NearbyBoard.calmNote(beaches, it, drawn?.let { d -> DrawnScenes.listed(d, beaches) }?.takeIf(NearBeach::tellsSea)), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em) }
           drawn?.let { BeachDrawing(it, here, waves, now, w, pal, undraw) }
@@ -330,6 +332,7 @@ internal fun BeachBoardView(
   quality: String?,
   now: Long,
   waves: SpotWaves = SpotWaves.None,
+  notes: List<String> = emptyList(),
 ) {
   val pal = BoardPalette.current
   val (drawn, undraw) = rememberDrawn(DrawnScenes.beachListed(beach.lat, beach.lon))
@@ -349,6 +352,7 @@ internal fun BeachBoardView(
         }
         if (here == null) Status(status, pal)
         else {
+          ReadNotesLines(notes, pal)
           PageSentence(PageWords.sea(here.marine?.waveM, here.windKmh))
           drawn?.let { BeachDrawing(it, here, waves, now, w, pal, undraw) }
           Tiles(NearbyBoard.beachTiles(here, now, tide, quality), pal)
@@ -360,6 +364,15 @@ internal fun BeachBoardView(
         }
       }
     }
+  }
+}
+
+/** The reads that failed, under the title, in the grey of the note of the Mer tab ([ReadNotes]). */
+@Composable
+internal fun ReadNotesLines(notes: List<String>, pal: BoardPalette) {
+  if (notes.isEmpty()) return
+  Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    notes.forEach { Text(it, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em) }
   }
 }
 
@@ -497,6 +510,7 @@ fun SkiBoardView(
   topFailed: Boolean = false,
   footFailed: Boolean = false,
   snowWaiting: Boolean = false,
+  notes: List<String> = emptyList(),
 ) {
   val pal = BoardPalette.current
   val any = top ?: foot
@@ -515,6 +529,7 @@ fun SkiBoardView(
           Status(status, pal)
           snowAlert?.let { SnowAlertButton(it) }
         } else {
+          ReadNotesLines(notes, pal)
           SkiBody(area, top, foot, any, bulletin, onBulletin, now, w, pal, snowAlert, snow, snowBelow, topFailed, footFailed, snowWaiting)
         }
       }

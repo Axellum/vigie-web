@@ -68,7 +68,7 @@ object AppData {
 
   /** The reads of the Plages and Pistes tab, in a folder of their own (each kept two days at most). */
   fun nearby(context: Context, baseUrl: String = VigieRepository.BASE_URL): NearbyReader =
-    NearbyReader(baseUrl, FolderShelf(File(context.applicationContext.noBackupFilesDir, NEARBY)))
+    NearbyReader(baseUrl, FolderShelf(File(context.applicationContext.noBackupFilesDir, NEARBY)), fetchAgain = { VigieRepository.httpGet(it, forceNetwork = true) })
 }
 
 /** The app's private preferences on the phone (never shared with another app). */
