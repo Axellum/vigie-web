@@ -104,7 +104,8 @@ import kotlin.math.roundToInt
  * written, its sheet on the sea map already says it. [star]: the star of the beach shown, in its tab (the tabs show then even
  * for one beach). A spot on a beach the app draws has its drawing first, the ribbon under it. The tiles of the waves and the
  * swell open what the sea is made of in place of the activities, at their height. [under]: a line under the sentence of the beach, what
- * its pill says on the sea map.
+ * its pill says on the sea map. The Plage tab has the table of the hours only with [table], a setting; [onHours] opens the Heures page from
+ * the title of its ribbon.
  */
 @Composable
 fun SeaBoardView(
@@ -122,6 +123,8 @@ fun SeaBoardView(
   bells: SlotBells? = null,
   star: BeachStar? = null,
   under: (@Composable () -> Unit)? = null,
+  table: Boolean = false,
+  onHours: (() -> Unit)? = null,
 ) {
   val pal = BoardPalette.current
   var tab by rememberSaveable { mutableStateOf("plage") }
@@ -158,20 +161,17 @@ fun SeaBoardView(
             val (drawn, undraw) = rememberDrawn(if (tab == "plage") DrawnScenes.beachOf(beach.spot) else null)
             if (drawn != null) {
               SpotDrawing(drawn, beach, at, label ?: HomeBoard.hm(now, offsetS), now, offsetS, w, pal, undraw)
-              // Right under the drawing: the finger that slides over the hours does not hide it.
-              if (ribbon != null && label != null) RibbonView(ribbon, index, label, wide, pal, choose)
+            } else if (tab == "plage") {
+              // The living scene at the hour chosen.
+              val words = remember(beach, at, Lang.en) { SeaScene.words(beach, at, at != now) }
+              SceneView(remember(beach, at) { SeaScene.moment(beach, at) }, SeaScene.tideWord(SeaScene.tideAt(beach, at)), SeaScene.aria(words), w, at)
             }
+            // Right under the picture: the finger that slides over the hours does not hide it.
+            if (ribbon != null && label != null) RibbonView(ribbon, index, label, wide, pal, onHours.takeIf { tab == "plage" }, choose)
             if (tab == "plage") {
-              // The living scene at the hour chosen, its words under it. A beach that has its drawing keeps the words alone.
-              val future = at != now
-              val words = remember(beach, at, drawn != null, Lang.en) { SeaScene.words(beach, at, future, drawn != null) }
-              if (drawn == null) SceneView(remember(beach, at) { SeaScene.moment(beach, at) }, SeaScene.tideWord(SeaScene.tideAt(beach, at)), SeaScene.aria(words), w, at)
-              if (words.isNotEmpty()) SceneWordsView(words, pal)
-            }
-            if (ribbon != null && label != null) {
-              if (drawn == null) RibbonView(ribbon, index, label, wide, pal, choose)
-              // The hours around the hour chosen, the card's table; a touch on one chooses it.
-              if (tab == "plage") SeaScene.table(beach, ribbon.hours, index, w, offsetS, wide)?.let { HoursTableView(it, pal, choose) }
+              remember(beach, at, drawn != null, Lang.en) { SeaScene.line(beach, at, at != now, drawn != null) }?.let { SeaLineView(it, wide, pal) }
+              // The hours around the hour chosen, the card's table, for who asked for it; a touch on one chooses it.
+              if (table && ribbon != null) SeaScene.table(beach, ribbon.hours, index, w, offsetS, now, wide)?.let { HoursTableView(it, pal, choose) }
             }
             val activities: @Composable () -> Unit = {
               SeaBoard.activities(beach, now, offsetS).takeIf { it.isNotEmpty() }?.let { ActivitiesView(it, SeaBoard.ticks(now, offsetS), w, pal, bells) }
@@ -200,10 +200,12 @@ fun SeaBoardView(
             }
           }
         }
-        listOfNotNull(beach?.let { SeaBoard.credits(it, floor = tab == "surf") }, DetailsBoard.cloudCredit(beach?.weather?.credit)).forEach {
+        // On the Plage tab, who the values are from is one line that unfolds.
+        val folded = beach?.takeIf { tab == "plage" }
+        listOfNotNull(beach?.takeIf { folded == null }?.let { SeaBoard.credits(it, floor = tab == "surf") }, DetailsBoard.cloudCredit(beach?.weather?.credit)).forEach {
           Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
         }
-        AlertSources(pal)
+        AlertSources(pal, folded?.let(SeaBoard::providers), folded?.let { SeaBoard.credits(it) })
       }
     }
   }
@@ -505,7 +507,7 @@ internal fun ribbonGrounds(pal: BoardPalette, layers: List<SeaBoard.Layer>): Lis
  * ([onIndex]). For a screen reader it is a slider of the hours, its value the words of the pill.
  */
 @Composable
-private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Boolean, pal: BoardPalette, onIndex: (Int) -> Unit) {
+private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Boolean, pal: BoardPalette, onHours: (() -> Unit)?, onIndex: (Int) -> Unit) {
   val measurer = rememberTextMeasurer()
   val dens = LocalDensity.current
   val inks = remember(r, pal) { r.words.map { ribbonInk(pal, it) } }
@@ -533,7 +535,8 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
   val n = r.hours.size
   Column {
     SectionHeader(SeaBoard.ribbonTitle(), pal) {
-      Text(SeaBoard.ribbonRight(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      if (onHours == null) Text(SeaBoard.ribbonRight(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      else Text(SeaBoard.ribbonMore(), color = pal.accent, fontSize = fs(11f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable(role = Role.Button, onClick = onHours))
     }
     Spacer(Modifier.height(6.dp))
     // Above the title in the order of the touches (`zIndex`): the touch of an arrow reaches up over it, never onto the ribbon.

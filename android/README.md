@@ -114,16 +114,18 @@ The user chooses the places and their spots; two home screen widgets show one of
   card's living scene of the beach (`seaPanorama`, sketch B chosen by the author on 2026-12-20) at the hour chosen, its
   crests at the period and the height of the waves, the water on the sand with the tide, the wind, the clouds, the rain,
   the night and the gauge of the tide, standing still out of sight, in the background or with the phone's animations off
-  (`ui/board/SeaScene*.kt`; where the beach is drawn, below, that drawing takes its place), and the words of that hour under it; the ribbon of its 72 hours, as the card's Sea page
+  (`ui/board/SeaScene*.kt`; where the beach is drawn, below, that drawing takes its place); the ribbon of its 72 hours, whose title opens the Heures page, as the card's Sea page
   (`marineRibbon`, sketch C chosen by the author on 2026-12-20): the tide with its high and low waters, its coefficients
   and the baïnes in orange, the swell an hour a bar in the colour of the note of Vigie (pale at night), the wind and its
   gusts, the nights; one cursor, moved by a finger, the arrows of its pill or « Maintenant », and the tiles read the
-  hour it is on; under it the card's table of the hours (`marineTable`: air, rain, wind, gusts, waves, tide) centred on
+  hour it is on; under it one line of that hour, the sky, the air, what it feels like, the rain and, where the beach is
+  drawn, the height of the water (chosen by the author on 2026-12-30); for who asks for it in « Accueil » of the settings
+  (« Page Mer »), the card's table of the hours (`marineTable`: air, rain, wind, gusts, waves, tide) centred on
   that hour, a touch on a column choosing it; six tiles (waves and the state of the sea, swell, wind and whether it
   blows from the sea or the land, the baïnes from three hours before to three hours after low water on the coast from
   Charente-Maritime to the Basque Country, the class of the water of its monitored bathing site, its lifeguards, else
   the sun), shorter words when one would be cut; the four activities with their verdict, their best slot or why, and
-  their 24 hours; then who the values are from (`ui/board/SeaBoard*.kt`). The card's three tabs of the beach, Plage,
+  their 24 hours; then, in one line that unfolds, who the values are from (`ui/board/SeaBoard*.kt`). The card's three tabs of the beach, Plage,
   Surf and Vent, share the ribbon. Surf (`pageSurf`, the third piece of sketch B): the round of the beach with the swell
   and the wind turned to where they come from, the note of Vigie of the hour, the swell's angle and the wind against the
   shore, four tiles, the beach in section from its survey with the water at the tide of the hour and where the waves

@@ -743,6 +743,9 @@
     <string name="order_move">Move %1$s</string>
     <string name="order_up">Move up</string>
     <string name="order_down">Move down</string>
+    <string name="look_sea_title">Sea page</string>
+    <string name="look_sea_table">Table hour by hour</string>
+    <string name="look_sea_table_hint">The air, the rain, the wind, the gusts, the waves and the tide in figures, under the ribbon of the 72 hours of the Beach tab. It follows the hour chosen on the ribbon.</string>
     <string name="tap_title">What a touch opens</string>
     <string name="tap_strip">On an hour or a day</string>
     <string name="tap_rain">On the rain</string>

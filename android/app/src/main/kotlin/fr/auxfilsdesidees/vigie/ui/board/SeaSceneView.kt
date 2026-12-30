@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +60,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -323,18 +326,36 @@ private fun DrawScope.drawScene(m: SeaScene.Moment, phase: Float, p: ScenePaths)
   if (m.night) drawRect(Color(0xFF051D44).copy(alpha = 0.45f), Offset.Zero, Size(SW, SH))
 }
 
-/** The words under the scene: the first line larger, each temperature in its colour (readable on the board's grounds). */
+/** A run of words, each temperature in its colour (readable on the board's grounds). */
+private fun spans(line: List<SeaScene.Span>, pal: BoardPalette) = buildAnnotatedString {
+  line.forEach { s ->
+    if (s.tempC == null) append(s.text)
+    else withStyle(SpanStyle(color = pal.temperature(s.tempC))) { append(s.text) }
+  }
+}
+
+/**
+ * The one line of the air and of the tide under the ribbon ([SeaScene.line]), in the frame of a tile: the sky on the left, the rest on the
+ * right, on one line where the page is [wide], else on two. Its height holds two lines, so that the tiles under it do not move while the finger slides
+ * over the hours.
+ */
 @Composable
-internal fun SceneWordsView(lines: List<List<SeaScene.Span>>, pal: BoardPalette) {
-  Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-    lines.forEachIndexed { i, line ->
-      val text = buildAnnotatedString {
-        line.forEach { s ->
-          if (s.tempC == null) append(s.text)
-          else withStyle(SpanStyle(color = pal.temperature(s.tempC))) { append(s.text) }
-        }
-      }
-      Text(text, color = pal.text, fontSize = fs(if (i == 0) 18f else 13f), fontWeight = if (i == 0) FontWeight.Bold else FontWeight.SemiBold, lineHeight = 1.25.em)
+internal fun SeaLineView(l: SeaScene.Line, wide: Boolean, pal: BoardPalette) {
+  Row(
+    Modifier.fillMaxWidth().border(1.dp, pal.rule, RoundedCornerShape(10.dp)).heightIn(min = 50.dp).padding(horizontal = 10.dp, vertical = 6.dp).semantics(mergeDescendants = true) {},
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    if (l.kind != null) FamilyIcon(l.kind, 26.dp, pal)
+    Text(spans(l.sky, pal), color = pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold, lineHeight = 1.15.em, modifier = Modifier.weight(1f))
+    val style = @Composable { t: AnnotatedString -> Text(t, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, lineHeight = 1.25.em) }
+    if (wide) style(buildAnnotatedString {
+      append(spans(l.felt, pal))
+      l.more?.let { append(if (l.felt.isEmpty()) it else " · $it") }
+    })
+    else Column(horizontalAlignment = Alignment.End) {
+      if (l.felt.isNotEmpty()) style(spans(l.felt, pal))
+      l.more?.let { style(AnnotatedString(it)) }
     }
   }
 }

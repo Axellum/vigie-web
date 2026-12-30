@@ -267,6 +267,16 @@ class SeaBoardTest {
   }
 
   @Test
+  fun `the folded line of the foot names the first of the credits, which keep them all`() {
+    val line = SeaBoard.providers(beach)!!
+    assertTrue(line, line.startsWith("Données${nb}: ") && line.endsWith("…"))
+    val named = line.removePrefix("Données${nb}: ").removeSuffix("…").split(", ")
+    assertEquals(3, named.size)
+    assertTrue(SeaBoard.credits(beach)!!.startsWith("Données${nb}: ${named.joinToString(", ")}, "))
+    assertNull(SeaBoard.providers(beach.copy(forecastCredit = null, activitiesCredit = null, waterCredit = null, bathing = null)))
+  }
+
+  @Test
   fun `a direction in words is the card's eighth of the compass`() {
     assertEquals(0, SeaBoard.sector(10.0))
     assertEquals(1, SeaBoard.sector(22.5))
