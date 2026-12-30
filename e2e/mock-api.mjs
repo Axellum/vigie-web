@@ -1617,8 +1617,28 @@ const cutInTheMiddle = (res) => {
 // A spot whose sources the API has not read for a while: `<id>--slow-<anything>` answers its forecast and its verdicts as `<id>`,
 // 2.5 s late, as the public API did on a quiet morning (1 to 9 s). The tag after `--slow-` makes a new spot for the site's cache.
 const SLOW = /^\/v1\/(?:surf\/spots|activities)\/([a-z0-9-]+?)--slow-[a-z0-9-]+$/;
+// A spot whose sea gives a wind without its gusts, or no wind at all: `<id>--no-gusts` and `<id>--no-wind` answer as `<id>` without.
+const LESS_WIND = /^\/v1\/(?:surf\/spots|activities)\/[a-z0-9-]+?--no-(gusts|wind)(?:\/|$)/;
+const withLessWind = (res, lost) => {
+	const end = res.end.bind(res);
+	res.end = (chunk, ...rest) => {
+		const body = chunk ? JSON.parse(chunk) : null;
+		if (!Array.isArray(body?.hours)) return end(chunk, ...rest);
+		for (const h of body.hours)
+			h.wind =
+				lost === 'gusts'
+					? { ...h.wind, gust_kmh: null }
+					: { speed_kmh: null, gust_kmh: null, from_deg: null, relative: null };
+		return end(JSON.stringify(body), ...rest);
+	};
+};
 createServer((req, res) => {
 	if (CUT) cutInTheMiddle(res);
+	const less = LESS_WIND.exec(new URL(req.url, 'http://mock').pathname);
+	if (less) {
+		req.url = req.url.replace(`--no-${less[1]}`, '');
+		withLessWind(res, less[1]);
+	}
 	const slow = SLOW.exec(new URL(req.url, 'http://mock').pathname);
 	if (!slow) return answer(req, res);
 	req.url = req.url.replace(/\/[a-z0-9-]+--slow-[a-z0-9-]+/, `/${slow[1]}`);
