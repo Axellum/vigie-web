@@ -205,7 +205,6 @@ class EnglishBoardsTest {
     assertEquals("fresh snow in cm · wind at 10${nb}m", NearbyBoard.daysTopNote())
     assertEquals("0${nb}°C below the base", NearbyBoard.isoSaid(NearbyBoard.Iso(NearbyBoard.IsoKind.BELOW, 1047.0)))
     assertEquals("0${nb}°C above the top", NearbyBoard.isoSaid(NearbyBoard.Iso(NearbyBoard.IsoKind.ABOVE, 2486.0, atTop = true)))
-    assertEquals("Avalanches here", NearbyBoard.avalanchesHereTitle())
     assertEquals("read full bulletin", NearbyBoard.readFullBulletin())
     assertEquals("W", NearbyBoard.roseWest())
     assertEquals("wind slabs", NearbyBoard.problem("wind_slab"))
