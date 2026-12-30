@@ -139,7 +139,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
-import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.BundledMap
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
@@ -199,6 +198,8 @@ import fr.auxfilsdesidees.vigie.ui.board.SkiBoardView
 import fr.auxfilsdesidees.vigie.ui.chosenEdge
 import fr.auxfilsdesidees.vigie.ui.chosenWords
 import fr.auxfilsdesidees.vigie.ui.coordsText
+import fr.auxfilsdesidees.vigie.ui.dangerNow
+import fr.auxfilsdesidees.vigie.ui.dangerOver
 import fr.auxfilsdesidees.vigie.ui.of
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.rememberWallNowUtc
@@ -1384,18 +1385,18 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
   val footAsk = area.footM?.takeIf { area.topM != null && it < area.topM }?.let { NearbyReader.height(base, area, it) }
   val avAsk = NearbyReader.avalanches(base, area)
   val snowAsk = area.footM?.let { f -> area.topM?.takeIf { f in 0 until it }?.let { t -> PlaceAsks.snow(base, area, f, t) } }
+  val now = rememberWallNowUtc()
   // The map is not pulled down and its place is not read here: asked when the sheet opens, then while it stays open.
   AskAgain(area.id, 0L, nearby) {
     // The top and the foot in one read of `/v1/points`, as the Pistes page asks them.
     nearby.askEnds(area, 15 * 60L)
-    nearby.ask(avAsk, 30 * 60L, NearbyParser::bulletin)
+    nearby.ask(avAsk, 30 * 60L, NearbyParser::bulletin, pulled = dangerOver(reads[avAsk.first], now))
     snowAsk?.let { nearby.ask(it, 60 * 60L, PlaceParser::snow) }
   }
   val snow = snowAsk?.let { reads[it.first].of<SnowDepth>() }
   val belowAsk = snowBelowAsk(base, area, snow)
   AskAgain(belowAsk?.first, 0L, nearby) { belowAsk?.let { nearby.ask(it, 60 * 60L, PlaceParser::snow) } }
   val status = if (reads[topAsk.first]?.failed == true) stringResource(R.string.sea_unread) else stringResource(R.string.sea_loading)
-  val now = rememberWallNowUtc()
   val top = reads[topAsk.first].of<PointNow>()
   val foot = footAsk?.let { reads[it.first].of<PointNow>() }
   SkiBoardView(
@@ -1405,7 +1406,7 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
     top = top,
     foot = foot,
     status = status,
-    bulletin = reads[avAsk.first].of<AvalancheBulletin>(),
+    bulletin = dangerNow(reads[avAsk.first], now),
     onBulletin = { url -> openExternalUri(context, url) },
     now = now,
     snow = snow,
@@ -1435,7 +1436,7 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
   LaunchedEffect(beach.id, tideAsk != null) {
     nearby.ask(pointAsk, 15 * 60L, VigieParser::point)
     tideAsk?.let { nearby.ask(it, 30 * 60L, NearbyParser::tide) }
-    bathAsk?.let { nearby.ask(it, 24 * 60 * 60L) { text -> NearbyParser.bathingQuality(text, place.lat, place.lon) } }
+    bathAsk?.let { nearby.ask(it, 24 * 60 * 60L, { text -> NearbyParser.bathingQuality(text, place.lat, place.lon) }) }
   }
   val read = reads[pointAsk.first]
   val point = read.of<PointNow>()?.let { NearbyBoard.beachNow(it, read?.readUtc ?: 0, now) } ?: return

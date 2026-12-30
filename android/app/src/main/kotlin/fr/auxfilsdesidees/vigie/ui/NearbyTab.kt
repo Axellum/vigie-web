@@ -106,7 +106,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
         ) { i -> selected = if (i == 0) null else chipBeaches[i - 1].id }
         if (opened == null) {
           val ask = NearbyReader.placeSea(base, place.lat, place.lon)
-          AskAgain(ask.first, placeReadUtc, nearby) { pulled -> nearby.ask(ask, ageAsked(15 * MIN, pulled), VigieParser::point) }
+          AskAgain(ask.first, placeReadUtc, nearby) { pulled -> nearby.ask(ask, 15 * MIN, VigieParser::point, pulled) }
           val calm = NearbyBoard.calmBeach(items, place.lat, place.lon)
           val around = point(ask.first)?.let { NearbyBoard.withSea(it, calm == null) }
           AroundBoardView(
@@ -134,11 +134,11 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
           val hasTide = b.tellsSea && b.lat in 41.0..51.5 && b.lon in -5.5..9.8
           val bathing = NearbyParser.hasBathingSites(b.lat, b.lon)
           AskAgain(ask.first, placeReadUtc, nearby) { pulled ->
-            nearby.ask(ask, ageAsked(10 * MIN, pulled), VigieParser::point)
+            nearby.ask(ask, 10 * MIN, VigieParser::point, pulled)
             // The tide: Vigie has it in mainland France only (the sketch's rule), on the open sea. The bathing water: mainland France and the
             // five overseas departments, where the API lists the monitored bathing sites.
-            if (hasTide) nearby.ask(tideAsk, ageAsked(30 * MIN, pulled), NearbyParser::tide)
-            if (bathing) nearby.ask(bathAsk, 24 * 60 * MIN) { NearbyParser.bathingQuality(it, b.lat, b.lon) }
+            if (hasTide) nearby.ask(tideAsk, 30 * MIN, NearbyParser::tide, pulled)
+            if (bathing) nearby.ask(bathAsk, 24 * 60 * MIN, { NearbyParser.bathingQuality(it, b.lat, b.lon) })
           }
           BeachBoardView(
             beach = b,
@@ -186,7 +186,7 @@ internal fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, placeReadUtc: L
   val spots = reads[spotsAsk.first]
   val spot = spots.of<List<CatalogueSpot>>()?.let { DrawnScenes.spotOfWaves(it, beach) }
   val ask = spot?.let { NearbyReader.spotHours(nearby.baseUrl, it.id) }
-  AskAgain(ask?.first, placeReadUtc, nearby) { pulled -> ask?.let { nearby.ask(it, ageAsked(10 * MIN, pulled), BeachParser::spotHours) } }
+  AskAgain(ask?.first, placeReadUtc, nearby) { pulled -> ask?.let { nearby.ask(it, 10 * MIN, BeachParser::spotHours, pulled) } }
   val read = if (ask == null) spots else reads[ask.first]
   return when {
     read.waiting -> SpotWaves.Reading
@@ -262,13 +262,13 @@ private fun SkiPage(
           val link = LocalSpotAlerts.current
           AskAgain(a.id, placeReadUtc, nearby) { pulled ->
             // The top and the foot in one read of `/v1/points` (the two reads of `/v1/point` with a server that cannot).
-            nearby.askEnds(a, ageAsked(15 * MIN, pulled))
-            nearby.ask(avAsk, ageAsked(30 * MIN, pulled), NearbyParser::bulletin)
-            snowAsk?.let { nearby.ask(it, ageAsked(60 * MIN, pulled), PlaceParser::snow) }
+            nearby.askEnds(a, 15 * MIN, pulled)
+            nearby.ask(avAsk, 30 * MIN, NearbyParser::bulletin, pulled || dangerOver(reads[avAsk.first], now))
+            snowAsk?.let { nearby.ask(it, 60 * MIN, PlaceParser::snow, pulled) }
           }
           val snow = snowAsk?.let { reads[it.first].of<SnowDepth>() }
           val belowAsk = snowBelowAsk(base, a, snow)
-          AskAgain(belowAsk?.first, placeReadUtc, nearby) { pulled -> belowAsk?.let { nearby.ask(it, ageAsked(60 * MIN, pulled), PlaceParser::snow) } }
+          AskAgain(belowAsk?.first, placeReadUtc, nearby) { pulled -> belowAsk?.let { nearby.ask(it, 60 * MIN, PlaceParser::snow, pulled) } }
           val top = point(topAsk.first)
           val foot = footAsk?.let { point(it.first) }
           SkiBoardView(
@@ -278,7 +278,7 @@ private fun SkiPage(
             top = top,
             foot = foot,
             status = status(topAsk.first),
-            bulletin = reads[avAsk.first].of<AvalancheBulletin>(),
+            bulletin = dangerNow(reads[avAsk.first], now),
             onBulletin = { url -> openHttpsUri(uri, url) },
             now = now,
             snowAlert = link?.let { snowButton(it, a) },
@@ -293,14 +293,24 @@ private fun SkiPage(
 }
 
 /**
+ * The bulletin of an area while it holds. Past its validity (a phone without a network since yesterday, or Météo-France silent in the
+ * evening), its level is not the danger of now, and the Accueil does not show it either.
+ */
+internal fun dangerNow(read: NearbyRead?, now: Long): AvalancheBulletin? = read.of<AvalancheBulletin>()?.takeIf { it.inForce(now) }
+
+/** Whether the bulletin known is past its validity: the next one is then asked for every five minutes, as after a pull, rather than thirty. */
+internal fun dangerOver(read: NearbyRead?, now: Long): Boolean = read.of<AvalancheBulletin>()?.inForce(now) == false
+
+/**
  * What the page and the map's sheet of an area say of the reads that failed: its weather and its avalanches when their copy is old, its
- * avalanches and its snow when there is none. The snow says the day of its model beside it.
+ * avalanches and its snow when there is none, a bulletin past its validity being none ([dangerNow]). The snow says the day of its model
+ * beside it.
  */
 internal fun skiNotes(top: NearbyRead?, foot: NearbyRead?, avalanches: NearbyRead?, snow: NearbyRead?, now: Long, offsetS: Int): List<String> =
   ReadNotes.of(
     listOf(
       ReadNotes.Source(ReadNotes.weather(), ReadNotes.worst(top, foot), missed = false),
-      ReadNotes.Source(ReadNotes.avalanches(), avalanches),
+      ReadNotes.Source(ReadNotes.avalanches(), avalanches?.let { if (dangerOver(it, now)) it.copy(value = null) else it }),
       ReadNotes.Source(ReadNotes.snow(), snow, dated = false),
     ),
     now,

@@ -54,10 +54,10 @@ internal fun PlacePage(state: HomeState.Ready, nearby: NearbyViewModel) {
   AskAgain(place.pointKey to normals.first, snap.point.serverUtc, nearby) { pulled ->
     nearby.ask(normals, DAY, PlaceParser::normals)
     nearby.ask(recent, sinceNoonUtc(System.currentTimeMillis() / 1000), PlaceParser::recent)
-    nearby.ask(water, ageAsked(15 * MIN, pulled), PlaceParser::water)
+    nearby.ask(water, 15 * MIN, PlaceParser::water, pulled)
     nearby.ask(risks, DAY, PlaceParser::risks)
-    nearby.ask(eclipses, 3 * 60 * MIN) { PlaceParser.nextEclipse(it, System.currentTimeMillis() / 1000) }
-    sargassum?.let { nearby.ask(it, ageAsked(60 * MIN, pulled), PlaceParser::sargassum) }
+    nearby.ask(eclipses, 3 * 60 * MIN, { PlaceParser.nextEclipse(it, System.currentTimeMillis() / 1000) })
+    sargassum?.let { nearby.ask(it, 60 * MIN, PlaceParser::sargassum, pulled) }
   }
   val eclipseId = reads[eclipses.first].of<String>()
   val eclipse = eclipseId?.let { PlaceAsks.eclipse(base, it, place.lat, place.lon) }

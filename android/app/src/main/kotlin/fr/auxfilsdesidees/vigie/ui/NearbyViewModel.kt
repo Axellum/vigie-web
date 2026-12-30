@@ -36,7 +36,8 @@ val NearbyRead?.waiting: Boolean
 /**
  * The reads of the Plages and Pistes tab, each asked only when the page shows it, as the Mer tab asks its beaches: its copy
  * on the phone first, at once, then the network when that copy is older than asked. A failed read keeps the copy and is tried
- * again [retryS] seconds later, or at once when the page is pulled down ([pulled]) or the network comes back ([networkBack]). The beaches and areas kept (the star) are on the phone too ([kept]). [work] parses the answers.
+ * again [retryS] seconds later, or at once when the page is pulled down ([pulled]) or the network comes back ([networkBack]). The
+ * beaches and areas kept (the star) are on the phone too ([kept]). [work] parses the answers.
  */
 class NearbyViewModel(
   private val reader: NearbyReader,
@@ -67,45 +68,57 @@ class NearbyViewModel(
   /** Counts what makes a failed read worth trying now rather than after its wait. */
   private val wakes = MutableStateFlow(0)
 
-  /** The page was pulled down: what it shows is asked again, and a failed read waiting for its next try is tried now. */
+  private var wokenAtMs: Long? = null
+
+  /**
+   * The page was pulled down: what it shows is asked again when it is older than a minute, and a failed read waiting for its next try
+   * is tried now, at most every twenty seconds, as the place itself is read again ([HomeViewModel.refresh]).
+   */
   fun pulled() {
-    wakes.update { it + 1 }
     _pulls.update { it + 1 }
+    val before = wokenAtMs
+    if (before != null && clock() - before < HomeViewModel.REFRESH_COOLDOWN_MS) return
+    wokenAtMs = clock()
+    wakes.update { it + 1 }
   }
 
   /** The phone has the Internet again: a failed read waiting for its next try is tried now, up to five minutes sooner. */
   fun networkBack() = wakes.update { it + 1 }
 
   /**
-   * [read] until it says true, waiting [retryS] between two tries. A try woken before its time ([wakes]) does not use up a wait: a
-   * page pulled down three times while the server restarts is still tried later on its own.
+   * [read] until it says true, waiting [retryS] between two tries. A try woken before its time ([wakes], during the read or the wait)
+   * does not use up a wait: a page pulled down three times while the server restarts is still tried later on its own. A page [pulled]
+   * down and every new try ask the server itself: the phone's HTTP cache would give the same answer again for up to ten minutes.
    */
-  private suspend fun tried(read: suspend () -> Boolean) {
+  private suspend fun tried(pulled: Boolean, read: suspend (again: Boolean) -> Boolean) {
     var waits = 0
-    while (!read()) {
-      if (waits == retryS.size) return
-      val asleep = wakes.value
-      if (withTimeoutOrNull(retryS[waits] * 1000) { wakes.first { it != asleep } } == null) waits++
+    var again = pulled
+    while (true) {
+      val seen = wakes.value
+      if (read(again) || waits == retryS.size) return
+      again = true
+      if (withTimeoutOrNull(retryS[waits] * 1000) { wakes.first { it != seen } } == null) waits++
     }
   }
 
   /**
    * Shows the read [ask] (its name and address, from [NearbyReader.Asks]): its copy, then a new read when it was read more
-   * than [maxAgeS] seconds ago. [parse] turns the text into what the page draws, off the screen's thread.
+   * than [maxAgeS] seconds ago, a minute once the page was [pulled] down. [parse] turns the text into what the page draws, off the
+   * screen's thread.
    */
-  fun ask(ask: Pair<String, String>, maxAgeS: Long, parse: (String) -> Any?) {
+  fun ask(ask: Pair<String, String>, maxAgeS: Long, parse: (String) -> Any?, pulled: Boolean = false) {
     val (name, url) = ask
     if (jobs[name]?.isActive == true) return
     jobs[name] = viewModelScope.launch {
       val at = shown(name, parse)
-      if (at != null && clock() / 1000 - at < maxAgeS) return@launch
+      if (at != null && clock() / 1000 - at < ageAsked(maxAgeS, pulled)) return@launch
       // A read that fails is tried again a little later, a few times: seen on 28/11/2026, the beaches of a place asked while the
       // API restarted never came, and the tab stayed « Mer » until the app was opened again. The copy, if any, stays meanwhile.
-      tried {
+      tried(pulled) { again ->
         set(name) { it.copy(reading = true) }
         try {
           var v: Pair<Any?, Unit>? = null
-          val got = reader.read(name, url) { v = parsed(it, parse) ?: throw IllegalStateException("unreadable answer") }
+          val got = reader.read(name, url, again) { v = parsed(it, parse) ?: throw IllegalStateException("unreadable answer") }
           set(name) { NearbyRead(v?.first, got.readUtc, known = true) }
           true
         } catch (err: CancellationException) {
@@ -123,13 +136,13 @@ class NearbyViewModel(
    * The weather of an area at its top and at its foot, which the Pistes page and the sheet of an area on the map draw in section:
    * one read of `/v1/points` at the two altitudes ([askHeights]) when the area has both, else the top alone ([ask]).
    */
-  fun askEnds(a: SkiArea, maxAgeS: Long) {
+  fun askEnds(a: SkiArea, maxAgeS: Long, pulled: Boolean = false) {
     val base = baseUrl
     val top = NearbyReader.height(base, a, a.topM)
     val t = a.topM
     val f = a.footM
-    if (t == null || f == null || f >= t) ask(top, maxAgeS, VigieParser::point)
-    else askHeights(top, NearbyReader.height(base, a, f), t, f, NearbyReader.heights(base, a, t, f), maxAgeS, VigieParser::point)
+    if (t == null || f == null || f >= t) ask(top, maxAgeS, VigieParser::point, pulled)
+    else askHeights(top, NearbyReader.height(base, a, f), t, f, NearbyReader.heights(base, a, t, f), maxAgeS, VigieParser::point, pulled)
   }
 
   /**
@@ -146,10 +159,11 @@ class NearbyViewModel(
     together: String,
     maxAgeS: Long,
     parse: (String) -> Any?,
+    pulled: Boolean = false,
   ) {
     if (!reader.readsHeightsTogether) {
-      ask(top, maxAgeS, parse)
-      ask(foot, maxAgeS, parse)
+      ask(top, maxAgeS, parse, pulled)
+      ask(foot, maxAgeS, parse, pulled)
       return
     }
     val names = listOf(top.first, foot.first)
@@ -157,16 +171,16 @@ class NearbyViewModel(
     if (jobs[key]?.isActive == true || names.any { jobs[it]?.isActive == true }) return
     jobs[key] = viewModelScope.launch {
       val ats = names.map { shown(it, parse) }
-      if (ats.all { at -> at != null && clock() / 1000 - at < maxAgeS }) return@launch
-      tried {
+      if (ats.all { at -> at != null && clock() / 1000 - at < ageAsked(maxAgeS, pulled) }) return@launch
+      tried(pulled) { again ->
         names.forEach { n -> set(n) { it.copy(reading = true) } }
         try {
           // On [work], as the answers are parsed: the read splits two places of 72 hours and 14 days and writes them again.
-          val got = withContext(work) { reader.readHeights(top, foot, topM, footM, together) }
+          val got = withContext(work) { reader.readHeights(top, foot, topM, footM, together, again) }
           if (got == null) {
             names.forEach { n -> set(n) { it.copy(reading = false) } }
-            ask(top, maxAgeS, parse)
-            ask(foot, maxAgeS, parse)
+            ask(top, maxAgeS, parse, pulled)
+            ask(foot, maxAgeS, parse, pulled)
             return@tried true
           }
           var both = true

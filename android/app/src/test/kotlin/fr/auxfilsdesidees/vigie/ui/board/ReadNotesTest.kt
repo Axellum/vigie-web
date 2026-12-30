@@ -1,11 +1,16 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.ui.NearbyRead
 import fr.auxfilsdesidees.vigie.ui.board.ReadNotes.Source
 import fr.auxfilsdesidees.vigie.ui.board.ReadNotes.Wait
+import fr.auxfilsdesidees.vigie.ui.dangerNow
+import fr.auxfilsdesidees.vigie.ui.dangerOver
 import fr.auxfilsdesidees.vigie.ui.skiNotes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReadNotesTest {
@@ -26,6 +31,21 @@ class ReadNotesTest {
       listOf("Avalanches\u00A0: données de 8 h 00, il y a 2 h".nb()),
       ski(read(60), read(60), read(2 * hour, failed = true), read(60)).map { it.nb() },
     )
+  }
+
+  @Test
+  fun `a bulletin past its validity is not the danger of now, and the page says that it has no other`() {
+    fun bulletin(untilUtc: Long?) = AvalancheBulletin("Aravis", 3, emptyList(), emptyList(), null, null, emptyList(), now - 20 * hour, untilUtc, null, null)
+    val over = read(4 * hour, failed = true, value = bulletin(now - hour))
+    assertNull(dangerNow(over, now))
+    assertTrue(dangerOver(over, now))
+    assertEquals(listOf("Avalanches : pas de réponse pour le moment"), ski(read(60), read(60), over, read(60)).map { it.nb() })
+    val holds = read(4 * hour, failed = true, value = bulletin(now + hour))
+    assertEquals(3, dangerNow(holds, now)?.maxLevel)
+    assertFalse(dangerOver(holds, now))
+    assertFalse(dangerOver(silent, now))
+    assertEquals(listOf("Avalanches : données de 6 h 00, il y a 4 h"), ski(read(60), read(60), holds, read(60)).map { it.nb() })
+    assertEquals(3, dangerNow(read(60, value = bulletin(null)), now)?.maxLevel)
   }
 
   @Test

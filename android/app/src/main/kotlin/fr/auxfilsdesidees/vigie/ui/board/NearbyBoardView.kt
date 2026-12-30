@@ -369,7 +369,7 @@ internal fun BeachBoardView(
 
 /** The reads that failed, under the title, in the grey of the note of the Mer tab ([ReadNotes]). */
 @Composable
-private fun ReadNotesLines(notes: List<String>, pal: BoardPalette) {
+internal fun ReadNotesLines(notes: List<String>, pal: BoardPalette) {
   if (notes.isEmpty()) return
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     notes.forEach { Text(it, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em) }

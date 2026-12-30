@@ -40,6 +40,10 @@ class AskAgainTest {
   private val clock = BroadcastFrameClock()
   private val nearby by lazy { NearbyViewModel(NearbyReader("https://api", fetch = { "{}" }), null, work = main) }
 
+  /** How many times the place itself was asked again by a pull. */
+  private var placeAsked = 0
+  private val pull by lazy { PagePull({ placeAsked++ }, nearby) }
+
   private var key by mutableStateOf("area-1")
   private var placeReadUtc by mutableLongStateOf(1_000L)
 
@@ -99,9 +103,10 @@ class AskAgainTest {
     assertEquals(listOf(false), asked)
     repeat(4) { n ->
       asked.clear()
-      nearby.pulled()
+      pull.all()
       settle()
       assertEquals("pull ${n + 1}", listOf(true), asked)
+      assertEquals(n + 1, placeAsked)
       // The place itself is then read again: the page asks at the pace of each read, which a copy just read does not need.
       placeReadUtc += 70
       settle()
@@ -132,13 +137,13 @@ class AskAgainTest {
 
   @Test
   fun `an area opened after a pull is asked for at its own pace`() = page {
-    nearby.pulled()
+    pull.all()
     settle()
     asked.clear()
     key = "area-2"
     settle()
     assertEquals(listOf(false), asked)
-    nearby.pulled()
+    pull.all()
     settle()
     assertEquals(listOf(false, true), asked)
   }

@@ -133,8 +133,8 @@ private fun BoardPalette.sargColour(level: Int): Color = if (level == 1) green.c
 /**
  * The tab: its chips, then the view chosen ([chosen], the first one when it has nothing to show). [status] is said while nothing
  * is read yet (« Chargement… », or that the server does not answer); while [waiting] it stays under a view that needs none of the
- * reads (a drought not known, an eclipse), so that neither hides that Vigie itself is still to answer. [notes], under the view: the
- * sources that did not answer, whose views are missing ([ReadNotes]). [onLink] opens the report of Géorisques.
+ * reads (a drought not known, an eclipse), so that neither hides that Vigie itself is still to answer. [notes], under the names of the
+ * views: the sources that did not answer, whose views are missing ([ReadNotes]). [onLink] opens the report of Géorisques.
  */
 @Composable
 fun PlaceBoardView(
@@ -167,6 +167,7 @@ fun PlaceBoardView(
   val at = views.indexOf(shown)
   Column(verticalArrangement = Arrangement.spacedBy(gapDp(12))) {
     NearbyChips(views.map { NearbyChip(it.label) }, at) { onChoose(views[it].name) }
+    ReadNotesLines(notes, pal)
     // A swipe left or right shows the next or the previous view, as the card's « glisser ».
     val swipe = Modifier.pointerInput(views, at) {
       var dx = 0f
@@ -191,7 +192,6 @@ fun PlaceBoardView(
       }
     }
     if (status != null && PlaceBoard.stillToRead(waiting, normals, water, risks, sargassum)) Note(status, pal, pal.t2)
-    notes.forEach { Note(it, pal, pal.t2) }
   }
 }
 

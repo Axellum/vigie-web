@@ -18,9 +18,20 @@ private const val AGAIN_MS = HomeViewModel.RAIN_REFRESH_MS
 internal fun ageAsked(normal: Long, pulled: Boolean): Long = if (pulled) minOf(normal, 60L) else normal
 
 /**
+ * A page pulled down, or « Réessayer »: the place shown is read again ([place]), and with it what Plages, Pistes and Lieu read of their
+ * own. The one thing a page of the app takes to be read again, so that none can be given the half of it.
+ */
+internal class PagePull(private val place: () -> Unit, private val nearby: NearbyViewModel) {
+  fun all() {
+    nearby.pulled()
+    place()
+  }
+}
+
+/**
  * Asks for what a page shows ([key]: which page, which beach, which area) when it opens, when the app comes back to the front, every
  * five minutes while it stays open and each time its place was read ([placeReadUtc]). Each read then keeps its own pace: a copy still
- * young is not asked for. A page pulled down asks at once, every time, with `pulled` true ([ageAsked]).
+ * young is not asked for. A page pulled down ([PagePull]) asks at once, every time, with `pulled` true ([ageAsked]).
  *
  * These pages asked again when the hour of their place was not the one they had opened with: true after its first new read, and true
  * from then on. The second pull read nothing more, and the avalanche danger of the morning stayed all day under a new hour.

@@ -341,6 +341,7 @@ class NearbyReader(
   private val gate: PointGate = PointGate(max = GATE),
   private val clock: () -> Long = System::currentTimeMillis,
   private val fetch: suspend (String) -> String = VigieRepository::httpGet,
+  private val fetchAgain: suspend (String) -> String = fetch,
 ) {
   /** The copy of [name] on the phone; null without one. */
   suspend fun saved(name: String): Stamped? = shelf?.let { s -> onDisk { s.read(name)?.let(::unwrap) } }
@@ -348,11 +349,11 @@ class NearbyReader(
   /**
    * Reads [url] (its turn at the gate for `/v1/point`) and keeps the answer under [name]; official warnings with those still known of a
    * source that gave the API nothing ([KeptWarnings]). [check] throws for an answer that tells nothing: the read fails, and the copy of
-   * the last good one stays on the phone.
+   * the last good one stays on the phone. [again]: asked of the server itself, whatever the phone's HTTP cache still holds ([fetchAgain]).
    */
-  suspend fun read(name: String, url: String, check: suspend (Stamped) -> Unit = {}): Stamped {
+  suspend fun read(name: String, url: String, again: Boolean = false, check: suspend (Stamped) -> Unit = {}): Stamped {
     if ("/v1/point?" in url) gate.take()
-    val answer = Stamped(fetch(url), clock() / 1000)
+    val answer = Stamped((if (again) fetchAgain else fetch)(url), clock() / 1000)
     val got = if ("/v1/vigilances?" in url) answer.copy(text = KeptWarnings.joined(answer.text) { saved(name)?.text }) else answer
     check(got)
     shelf?.let { s -> onDisk { s.write(name, wrap(got)) } }
@@ -377,11 +378,11 @@ class NearbyReader(
    * answers without them or without the hour by hour temperature, as before vigie-api #466): the caller reads each end with
    * `/v1/point`, and so do the next reads while the app runs.
    */
-  suspend fun readHeights(top: Pair<String, String>, foot: Pair<String, String>, topM: Int, footM: Int, together: String): Pair<Stamped?, Stamped?>? {
+  suspend fun readHeights(top: Pair<String, String>, foot: Pair<String, String>, topM: Int, footM: Int, together: String, again: Boolean = false): Pair<Stamped?, Stamped?>? {
     gate.take()
     val text =
       try {
-        fetch(together)
+        (if (again) fetchAgain else fetch)(together)
       } catch (err: ApiException) {
         if (err.status != 422) throw err
         null
