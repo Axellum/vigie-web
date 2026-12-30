@@ -404,11 +404,11 @@ internal object SeaBoard {
    * parts, and the height of the likely highest wave ([highest], null when the waves are unknown or next to nothing).
    */
   data class SeaParts(val title: String, val at: String, val facingDeg: Double?, val parts: List<SeaPart>, val highest: String?) {
-    /** The line under it; [white] when the line of the beach is drawn in a light ink. */
-    fun note(white: Boolean): String =
+    /** The line under it; [white] when the line of the beach is drawn in a light ink; without its [round], nothing of what is drawn on it. */
+    fun note(white: Boolean, round: Boolean = true): String =
       listOfNotNull(
-        facingDeg?.let { if (white) Lang.pick("Trait blanc : la plage.", "White line: the beach.") else Lang.pick("Trait noir : la plage.", "Black line: the beach.") },
-        if (parts.any { it.arrow != null }) Lang.pick("Flèche épaisse : vagues hautes.", "Thick arrow: high waves.") else null,
+        facingDeg?.takeIf { round }?.let { if (white) Lang.pick("Trait blanc : la plage.", "White line: the beach.") else Lang.pick("Trait noir : la plage.", "Black line: the beach.") },
+        if (round && parts.any { it.arrow != null }) Lang.pick("Flèche épaisse : vagues hautes.", "Thick arrow: high waves.") else null,
         highest?.let { Lang.pick("Une vague isolée peut atteindre $it.", "A single wave can reach $it.") },
       ).joinToString(" ")
   }

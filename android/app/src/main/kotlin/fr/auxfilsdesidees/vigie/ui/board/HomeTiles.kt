@@ -78,7 +78,7 @@ internal object HomeTiles {
     fun share(points: Double?, outOf: Double?) = if (points != null && outOf != null && outOf > 0) points / outOf else null
     val h = SeaBoard.hourAt(b, at)?.takeIf { it.daylight != false }
     val mine = share(h?.points, h?.outOf)
-    val best = SeaSurf.frieze(b, now, offsetS)?.let { f -> f.best?.let { f.hours[it].t } }?.let { t -> b.hours.firstOrNull { it.timeUtc == t } }
+    val best = SeaSurf.best(b, now)
     val top = share(best?.points, best?.outOf)
     if (mine == null && top == null) return null
     fun said(points: Double?, outOf: Double?) = "${HomeBoard.fmt(points)} ${SeaSurf.scoreOf(outOf ?: 0.0)}"

@@ -20,8 +20,9 @@ import kotlin.math.sin
 /**
  * The Surf tab of the Mer page (the card's `pageSurf`, the third piece of sketch B chosen by the author on 2026-12-20): the round
  * of the beach with the swell and the wind turned to where they come from, the note of Vigie of the hour, the swell's angle and
- * the wind against the shore, the tiles, the sea floor in section with where the waves break, what the profile says, the 72
- * hours of the surf and the days. Pure: [SeaSurfView] draws what this says, at the hour chosen on the ribbon.
+ * the wind against the shore, the tiles, the sea floor in section with where the waves break, what the profile says and the
+ * days. Its 72 hours are the ribbon of the page (the author, 30/12/2026). Pure: [SeaSurfView] draws what this says, at the hour
+ * chosen on that ribbon.
  */
 internal object SeaSurf {
   private const val NBSP = '\u00A0'
@@ -328,12 +329,6 @@ internal object SeaSurf {
     return if (a >= edge) a to b else edge to edge + wa + gap
   }
 
-  /** A bar of the frieze: the height of the swell ([swellM]), the tone of the note, daylight or night, the tide. */
-  data class FriezeHour(val t: Long, val swellM: Double?, val tone: String, val day: Boolean, val tideM: Double?)
-
-  /** The 72 hours of the surf (the card's `surfFrieze`): the bars, the best hour of the daylight ([best], its words). */
-  data class Frieze(val hours: List<FriezeHour>, val best: Int?, val bestWords: String?, val dayStarts: List<Pair<Int, String>>)
-
   /** A day to come: its name (today in the accent), the swell at its highest, the wind's range, its best hour of daylight. */
   data class Day(val name: String, val today: Boolean, val swell: String?, val wind: String?, val best: String?, val bestTone: String)
 
@@ -351,8 +346,9 @@ internal object SeaSurf {
     /** The sentence under the section ([fromEdge] of it in bold), or why there is none. */
     val cutWords: String?,
     val indicators: List<Pair<String, String>>,
-    val frieze: Frieze?,
     val days: List<Day>,
+    /** The best hour of the 72 when its day has none of the [days]' boxes ([bestBeyond]); null when a box says it. */
+    val best: String? = null,
     /** The years of the survey drawn (« 2020-2022 », from the API's `survey`); null without a survey or a year in it. */
     val surveyYears: String? = null,
     /** The survey's years, its attribution and licence, whole, and « not for navigation », under the detailed section; null without one. */
@@ -482,7 +478,8 @@ internal object SeaSurf {
     }
     val years = floor?.let { surveyYears(it.survey) }
     return Page(
-      facing, swellDeg, windDeg, keys, h?.points, h?.outOf, chips, tiles, profiles(b.seabed, floor), cut, cutWords, indicators, frieze(b, now, offsetS), days(b, now, offsetS),
+      facing, swellDeg, windDeg, keys, h?.points, h?.outOf, chips, tiles, profiles(b.seabed, floor), cut, cutWords, indicators, days(b, now, offsetS),
+      best = bestBeyond(b, now, offsetS),
       surveyYears = years,
       floorCredit = floor?.let { floorCredit(b.seabed, b.spot.bottom) },
       note = note(floor != null, years, estimated(cut)),
@@ -627,30 +624,27 @@ internal object SeaSurf {
     return if (list.size > 1) list else emptyList()
   }
 
-  /** The 72 hours of the surf from the hour under way at [now] (the card's `surfFrieze`); null under 6 hours. */
-  fun frieze(b: Beach, now: Long, offsetS: Int): Frieze? {
-    val from = hourFrom(now)
-    val hours = b.hours.filter { hourOf(it.timeUtc) >= from }.sortedBy { it.timeUtc }.take(72)
-    if (hours.size < 6) return null
-    var best = -1.0
-    var bi = -1
-    val list =
-      hours.mapIndexed { i, x ->
-        val day = x.daylight != false
-        val share = if (x.points != null && x.outOf != null && x.outOf > 0) x.points / x.outOf else -1.0
-        if (x.daylight == true && share > best) {
-          best = share
-          bi = i
-        }
-        FriezeHour(x.timeUtc, x.swellM, SeaBoard.pointsTone(x.points, x.outOf), day, x.tideM)
-      }
-    val starts =
-      hours.mapIndexedNotNull { i, x ->
-        val local = Math.floorMod(x.timeUtc + offsetS, 86_400L)
-        if (i == 0 || local < 3600) i to HomeBoard.dayName(HomeBoard.localDay(x.timeUtc, offsetS)) else null
-      }
-    val words = if (bi >= 0 && best >= 0) hours[bi].timeUtc.let { t -> Lang.pick("Meilleur : ", "Best: ") + "${HomeBoard.dayName(HomeBoard.localDay(t, offsetS))} ${HomeBoard.hourOnly(t, offsetS)}" } else null
-    return Frieze(list, bi.takeIf { it >= 0 && best >= 0 }, words, starts)
+  /** The 72 hours of the spot from the one under way at [now], in order. */
+  private fun comingHours(b: Beach, now: Long): List<SeaHour> = hourFrom(now).let { from -> b.hours.filter { hourOf(it.timeUtc) >= from }.sortedBy { it.timeUtc }.take(72) }
+
+  private fun share(h: SeaHour): Double? = if (h.daylight == true && h.points != null && h.outOf != null && h.outOf > 0) h.points / h.outOf else null
+
+  /** The hour of daylight the best rated for the surf in the 72 to come, the first of those as good; null without a rating, or under 6 hours. */
+  fun best(b: Beach, now: Long): SeaHour? = comingHours(b, now).takeIf { it.size >= 6 }?.filter { share(it) != null }?.maxByOrNull { share(it)!! }
+
+  /** The days with a box: the three first with a swell. */
+  private fun boxedDays(b: Beach, now: Long, offsetS: Int): List<Pair<Long, List<SeaHour>>> =
+    comingHours(b, now).groupBy { HomeBoard.localDay(it.timeUtc, offsetS) }.toList().filter { (_, v) -> v.any { it.swellM != null } }.take(3)
+
+  /**
+   * « Meilleur : Sam 10 h », beside the title of the days: the best hour of the 72 when it falls on a day without a box (in the evening the
+   * 72 hours reach a fourth day); null when a box says it already.
+   */
+  fun bestBeyond(b: Beach, now: Long, offsetS: Int): String? {
+    val t = best(b, now)?.timeUtc ?: return null
+    val day = HomeBoard.localDay(t, offsetS)
+    if (boxedDays(b, now, offsetS).any { it.first == day }) return null
+    return Lang.pick("Meilleur : ", "Best: ") + "${HomeBoard.dayName(day)} ${HomeBoard.hourOnly(t, offsetS)}"
   }
 
   /**
@@ -658,13 +652,11 @@ internal object SeaSurf {
    * daylight; the three first days with a swell. Today is the real day ([now]), not the day of the hour chosen.
    */
   fun days(b: Beach, now: Long, offsetS: Int): List<Day> {
-    val from = hourFrom(now)
-    val by = b.hours.filter { hourOf(it.timeUtc) >= from }.sortedBy { it.timeUtc }.take(72).groupBy { HomeBoard.localDay(it.timeUtc, offsetS) }
     val today = HomeBoard.localDay(now, offsetS)
-    return by.entries.filter { (_, v) -> v.any { it.swellM != null } }.take(3).map { (k, v) ->
+    return boxedDays(b, now, offsetS).map { (k, v) ->
       val top = v.filter { it.swellM != null }.maxByOrNull { it.swellM!! }
       val winds = v.mapNotNull { it.windKmh }
-      val best = v.filter { it.daylight == true && it.points != null && it.outOf != null && it.outOf > 0 }.maxByOrNull { it.points!! / it.outOf!! }
+      val best = v.filter { share(it) != null }.maxByOrNull { share(it)!! }
       Day(
         name = if (k == today) Lang.pick("Auj.", "Today") else HomeBoard.dayName(k),
         today = k == today,
@@ -690,21 +682,6 @@ internal object SeaSurf {
   fun worked(): String = Lang.pick("calculé", "worked out")
 
   fun indicatorsTitle(): String = Lang.pick("Ce que dit le profil", "What the profile says")
-
-  /**
-   * The names of the days under the 72 hours on [w] dp, at [fs] dp: the first gives way when it would touch the next (late in
-   * the evening, « Dim » and « Lun » side by side), as on the ribbon. The lines of the days stay.
-   */
-  fun friezeDays(f: Frieze, w: Float, fs: Float = 11f): List<Pair<Int, String>> {
-    val s = f.dayStarts
-    if (f.hours.isEmpty() || s.size < 2 || s[0].first != 0) return s
-    val bw = w / f.hours.size
-    return if (3 + s[0].second.length * fs * 0.6f + 4 > s[1].first * bw + 3) s.drop(1) else s
-  }
-
-  fun friezeTitle(): String = Lang.pick("Les prochaines heures", "The coming hours")
-
-  fun friezeRight(): String = Lang.pick("houle, note de Vigie, marée", "swell, Vigie’s rating, tide")
 
   fun daysTitle(): String = Lang.pick("Jour par jour", "Day by day")
 

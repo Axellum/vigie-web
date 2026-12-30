@@ -10,6 +10,7 @@ import fr.auxfilsdesidees.vigie.data.Seabed
 import fr.auxfilsdesidees.vigie.data.SeabedDerived
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import org.junit.After
@@ -398,14 +399,42 @@ class SeaSurfTest {
       listOf("Pente du haut de plage" to "2,2${nb}%", "Trait de côte (0 m IGN69)" to "à 10${nb}m du bord, côté terre", "Barre de sable" to "0,5${nb}m", "Profondeur à 300${nb}m du bord" to "4${nb}m"),
       p.indicators,
     )
-    // The frieze of the 72 hours and the three days.
-    val fr = p.frieze!!
-    assertEquals(72, fr.hours.size)
-    assertTrue(fr.bestWords!!.startsWith("Meilleur : "))
-    assertEquals("Dim", fr.dayStarts.first().second)
+    // The three days.
     assertEquals(3, p.days.size)
     assertEquals("Auj.", p.days[0].name)
     assertTrue(p.days[0].today)
+  }
+
+  @Test
+  fun `the best hour of the 72 is said once, in the box of its day or beside the title of the days`() {
+    // Rated 4 out of 8 by day everywhere, 7 at the hour given.
+    fun rated(at: Long) = beach.copy(hours = beach.hours.map { it.copy(points = if (it.timeUtc == at) 7.0 else 4.0, outOf = 8.0) })
+    val coming = beach.hours.filter { it.timeUtc >= now && it.timeUtc < now + 71 * 3600 && it.daylight == true }
+    val days = coming.groupBy { HomeBoard.localDay(it.timeUtc, offset) }
+    // Sunday evening: Sunday has no daylight left, the boxes are Sunday, Monday and Tuesday, and the 72 hours reach Wednesday.
+    assertEquals(listOf("Auj.", "Lun", "Mar"), SeaSurf.days(beach, now, offset).map { it.name })
+    assertEquals(listOf("Lun", "Mar", "Mer"), days.keys.map { HomeBoard.dayName(it) })
+    days.values.forEachIndexed { i, hours ->
+      val h = hours[hours.size / 2]
+      val b = rated(h.timeUtc)
+      val hour = HomeBoard.hourOnly(h.timeUtc, offset)
+      val p = SeaSurf.page(b, now, now, offset)
+      assertEquals(h.timeUtc, SeaSurf.best(b, now)!!.timeUtc)
+      if (i < 2) {
+        assertNull(p.best)
+        assertEquals("meilleur $hour · 7/8", p.days[i + 1].best)
+      } else {
+        assertEquals("Meilleur : Mer $hour", p.best)
+        assertTrue(p.days.none { "7/8" in it.best.orEmpty() })
+      }
+    }
+    // As good all along: the first hour of daylight. Never one of the night, nor one gone, nor without a rating.
+    assertEquals(coming.first().timeUtc, SeaSurf.best(rated(0), now)!!.timeUtc)
+    val night = beach.hours.first { it.timeUtc >= now && it.daylight == false }
+    assertEquals(coming.first().timeUtc, SeaSurf.best(rated(night.timeUtc), now)!!.timeUtc)
+    assertNull(SeaSurf.best(beach.copy(hours = beach.hours.map { it.copy(points = null) }), now))
+    assertNull(SeaSurf.page(beach.copy(hours = beach.hours.map { it.copy(points = null) }), now, now, offset).best)
+    assertNull(SeaSurf.best(beach.copy(hours = coming.take(5)), now))
   }
 
   @Test
@@ -472,47 +501,46 @@ class SeaSurfTest {
   }
 
   @Test
-  fun `the Wind tab, its tiles, its keys, 24 hours around the hour chosen, its table in km per hour or knots`() {
-    val p = SeaWind.page(beach, now, hours, 0, w, offset, knots = false)
+  fun `the Wind tab, its tiles, its keys, its table in km per hour or knots`() {
+    val p = SeaWind.page(beach, now, knots = false)
     assertEquals(listOf("Vent", "Rafales", "Écart des rafales", "Mer du vent"), p.tiles.map { t -> t.key.joinToString("") { it.text } })
     assertEquals(listOf("36${nb}km/h", "79${nb}km/h", "43${nb}km/h", "4${nb}m"), p.tiles.map { it.value })
     // Each speed in the colour of its step; the gusts were orange whatever they were.
     assertEquals(listOf("wind2", "wind6", "text", "text"), p.tiles.map { it.tone })
-    val light = SeaWind.page(beach.copy(hours = beach.hours.map { it.copy(windKmh = 8.0, gustKmh = 15.0) }), now, hours, 0, w, offset, knots = false)
+    val light = SeaWind.page(beach.copy(hours = beach.hours.map { it.copy(windKmh = 8.0, gustKmh = 15.0) }), now, knots = false)
     assertEquals(listOf("text", "text"), light.tiles.take(2).map { it.tone })
     assertEquals(listOf("Vent de NO · 298°", "Houle de NO · 300°", "La plage regarde vers NO · 296°"), p.keys.map { it.text })
-    val c = p.chart!!
-    assertEquals(24, c.hours.size)
-    assertEquals(0, c.chosen)
-    assertEquals(24, SeaWind.chart(beach, hours, 40, w, offset)!!.hours.size)
-    assertEquals(12, SeaWind.chart(beach, hours, 40, w, offset)!!.chosen)
-    assertEquals(23, SeaWind.chart(beach, hours, 71, w, offset)!!.chosen)
-    assertEquals(5, c.labels.size)
-    val t = p.table!!
+    val t = SeaWind.table(beach, hours, 0, w, offset, now, knots = false)!!
     assertEquals(listOf("Direction" to "°", "Vent" to "km/h", "Rafales" to "km/h", "Vagues" to "m", "Marée" to "m"), t.rows)
     assertEquals(4, t.columns.size)
     assertEquals(listOf("298", "36", "79", "7,6"), t.columns[0].cells.take(4).map { it!!.text })
-    val kn = SeaWind.page(beach, now, hours, 0, w, offset, knots = true)
+    val kn = SeaWind.page(beach, now, knots = true)
+    val inKnots = SeaWind.table(beach, hours, 0, w, offset, now, knots = true)!!
     assertEquals("20${nb}nd", kn.tiles[0].value)
-    assertEquals("nd", kn.table!!.rows[1].second)
-    assertEquals("20", kn.table.columns[0].cells[1]!!.text)
+    assertEquals("nd", inKnots.rows[1].second)
+    assertEquals("20", inKnots.columns[0].cells[1]!!.text)
     // The colour of a speed is the one of its km/h, whatever the unit.
     assertEquals(p.tiles.map { it.tone }, kn.tiles.map { it.tone })
-    assertEquals(36.2, kn.table.columns[0].cells[1]!!.v!!, 0.0)
+    assertEquals(36.2, inKnots.columns[0].cells[1]!!.v!!, 0.0)
   }
 
   @Test
-  fun `late in the evening the name of the day under way gives way to the next one under the 72 hours`() {
-    val hours = (0 until 72).map { SeaSurf.FriezeHour(it * 3600L, 1.0, "t2", true, 0.5) }
-    // 21 h: midnight three hours on, « Dim » would touch « Lun » (seen on the emulator); at 14 h, ten hours on, both fit.
-    val late = SeaSurf.Frieze(hours, null, null, listOf(0 to "Dim", 3 to "Lun", 27 to "Mar", 51 to "Mer"))
-    val early = SeaSurf.Frieze(hours, null, null, listOf(0 to "Dim", 10 to "Lun", 34 to "Mar", 58 to "Mer"))
-    for (w in listOf(296f, 328f, 360f, 412f)) {
-      assertEquals("$w", listOf("Lun", "Mar", "Mer"), SeaSurf.friezeDays(late, w).map { it.second })
-      assertEquals("$w", listOf("Dim", "Lun", "Mar", "Mer"), SeaSurf.friezeDays(early, w).map { it.second })
+  fun `the tables of the Plage and Vent tabs give the same figures at the same hour, the tide with them`() {
+    // The hour's own tide is off by a metre: only the high and low waters are read, on both tabs and in the tile of Surf.
+    val b = beach.copy(hours = beach.hours.map { it.copy(tideM = it.tideM?.plus(1.0)) })
+    var compared = 0
+    for (i in hours.indices step 3) {
+      val wind = SeaWind.table(b, hours, i, w, offset, now, knots = false)!!
+      val plage = SeaScene.table(b, hours, i, w, offset, now)!!
+      fun read(t: SeaScene.Table, row: String, index: Int) = t.columns.firstOrNull { it.index == index }?.let { c -> c.cells[t.rows.indexOfFirst { it.first == row }]?.text }
+      for (c in wind.columns.map { it.index }.intersect(plage.columns.map { it.index }.toSet())) for (row in listOf("Vent", "Rafales", "Vagues", "Marée")) {
+        assertEquals("$row $c", read(plage, row, c), read(wind, row, c))
+        compared++
+      }
+      val at = SeaBoard.ribbonTime(hours, i, now)
+      assertEquals(Units.seaFigure(SeaScene.tideAt(b, at)!!, 2), read(wind, "Marée", i))
     }
-    // On a wide page the first day has room again three hours before midnight.
-    assertEquals(listOf("Dim", "Lun", "Mar", "Mer"), SeaSurf.friezeDays(late, 900f).map { it.second })
+    assertTrue("$compared", compared > 200)
   }
 
   @Test
@@ -523,7 +551,7 @@ class SeaSurfTest {
       assertEquals(listOf("The beach faces NW · 296°", "Swell from NW", "Wind from NW"), p.keys.map { it.text })
       assertEquals(listOf("Not advised", "Swell head-on · 4°", "Wind onshore"), p.chips.map { c -> c.parts.joinToString("") { it.text } })
       assertEquals(listOf("Beach", "Surf", "Wind"), SeaSurf.tabs().map { it.second })
-      assertEquals("20${nb}kn", SeaWind.page(beach, now, hours, 0, w, offset, knots = true).tiles[0].value)
+      assertEquals("20${nb}kn", SeaWind.page(beach, now, knots = true).tiles[0].value)
       assertEquals("Survey of 2020-2022: the sand moves. Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022 · Licence Ouverte 2.0 (Etalab, April 2017) · not for navigation", p.floorCredit)
       assertEquals("The waves break farther out than the floor measured, more than 400${nb}m from the edge.", p.cutWords)
       assertEquals("The waves break about 125${nb}m from the edge, in 1.3${nb}m of water.", SeaSurf.page(swell(beach, 1.0), now, now, offset).cutWords)
@@ -541,14 +569,15 @@ class SeaSurfTest {
       for (i in hours.indices step 5) {
         val at = SeaBoard.ribbonTime(hours, i, now)
         val s = SeaSurf.page(b, at, now, offset)
-        val wd = SeaWind.page(b, at, hours, i, w, offset, false)
+        val wd = SeaWind.page(b, at, false)
+        val table = SeaWind.table(b, hours, i, w, offset, now, false)
         val texts =
           s.keys.map { it.text } + s.chips.flatMap { c -> c.parts.map { it.text } } + s.tiles.flatMap { t -> listOf(t.value) + (t.key + t.detail).map { it.text } } +
-            s.profiles.map { it.label } + listOfNotNull(s.cutWords, s.floorCredit, s.surveyYears, s.note) + s.indicators.flatMap { listOf(it.first, it.second) } + listOfNotNull(s.frieze?.bestWords) +
+            s.profiles.map { it.label } + listOfNotNull(s.cutWords, s.floorCredit, s.surveyYears, s.note) + s.indicators.flatMap { listOf(it.first, it.second) } + listOfNotNull(s.best) +
             s.days.flatMap { listOfNotNull(it.name, it.swell, it.best) } +
             s.cut?.let { c -> listOf(false, true).map { SeaSurf.Section(c, w, it) }.flatMap { d -> listOf(SeaSurf.simpleWords(d), SeaSurf.detailWords(d)) + d.depths.map { it.text } + d.axis.map { it.text } } }.orEmpty() +
             wd.tiles.flatMap { t -> listOf(t.value) + (t.key + t.detail).map { it.text } } + wd.keys.map { it.text } +
-            wd.table?.columns.orEmpty().flatMap { c -> c.cells.filterNotNull().map { it.text } }
+            table?.columns.orEmpty().flatMap { c -> c.cells.filterNotNull().map { it.text } }
         texts.forEach { x -> assertTrue("« $x »", dashes.none { x.contains(it) }) }
       }
     }

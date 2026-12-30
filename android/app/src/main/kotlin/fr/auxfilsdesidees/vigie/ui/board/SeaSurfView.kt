@@ -153,11 +153,12 @@ internal fun partInk(pal: BoardPalette, tone: String): Color = if (tone == "nigh
 
 /**
  * What the sea is made of (« D’où viennent les vagues »): the round of the Surf tab, an arrow a part from where it comes, side
- * by side and as thick as it is high, that of the wind's waves dashed; beside it, the parts in words. [onBack] on the Plage tab,
- * where it stands in for the activities, at their height at least ([minH] dp).
+ * by side and as thick as it is high, that of the wind's waves dashed; beside it, the parts in words, which say where each comes
+ * from. [round] false: the words alone, for the Surf tab, whose head has a round already. [onBack] on the Plage tab, where it
+ * stands in for the activities, at their height at least ([minH] dp).
  */
 @Composable
-internal fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, minH: Float = 0f, onBack: (() -> Unit)? = null) {
+internal fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, minH: Float = 0f, round: Boolean = true, onBack: (() -> Unit)? = null) {
   val measurer = rememberTextMeasurer()
   val dirs = remember(p) { listOf(0.0, 90.0, 180.0, 270.0).map { HomeBoard.sector(it) } }
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -176,7 +177,7 @@ internal fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, minH: Float = 0f
       }
     }
     Row(Modifier.fillMaxWidth().heightIn(min = minH.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      Canvas(Modifier.size(150.dp).semantics { contentDescription = p.title }) {
+      if (round) Canvas(Modifier.size(150.dp).semantics { contentDescription = p.title }) {
         // 4 around the 120 of the round: a thick arrow reaches past its circle.
         val k = size.width / 128f
         val c = Offset(64 * k, 64 * k)
@@ -208,7 +209,7 @@ internal fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, minH: Float = 0f
         }
       }
     }
-    val note = p.note(pal.text.luminance() > 0.5f)
+    val note = p.note(pal.text.luminance() > 0.5f, round)
     if (note.isNotEmpty()) Text(note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
   }
 }
@@ -283,9 +284,9 @@ private fun TileGrid(tiles: List<SeaBoard.Tile>, cols: Int, pal: BoardPalette) {
 
 /**
  * The Surf tab at the hour chosen: [parts] is what the sea is made of; the section is the simple one, or its [detail] once
- * asked for ([onDetail]), where [onProfile] chooses a profile of the floor. On a wide page ([wide]) the card's two columns: the
- * round, the chips, the tiles, the sea and the days on the left, the section, what the profile says and the 72 hours on the
- * right.
+ * asked for ([onDetail]), where [onProfile] chooses a profile of the floor. One round and one frieze, the ribbon of the page
+ * (the author, 30/12/2026). On a wide page ([wide]) the card's two columns: the round, the chips, the tiles and the sea on the
+ * left, the section, what the profile says and the days on the right.
  */
 @Composable
 internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean, pal: BoardPalette, detail: Boolean, onDetail: (Boolean) -> Unit, parts: @Composable () -> Unit, onProfile: (Int) -> Unit) {
@@ -316,18 +317,10 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
       }
     }
   }
-  val frieze: @Composable () -> Unit = {
-    p.frieze?.let { f ->
-      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionHeader(SeaSurf.friezeTitle(), pal) { Text(SeaSurf.friezeRight(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
-        FriezeView(f, if (wide) 150f else 128f, pal)
-      }
-    }
-  }
   val days: @Composable () -> Unit = {
     if (p.days.isNotEmpty()) {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionHeader(SeaSurf.daysTitle(), pal) {}
+        SectionHeader(SeaSurf.daysTitle(), pal) { p.best?.let { Text(it, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) } }
         // A box a day (the card's `.sfj`).
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           p.days.forEach { d ->
@@ -355,12 +348,11 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
           chips()
           tiles()
           parts()
-          days()
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
           cut()
           indicators()
-          frieze()
+          days()
         }
       }
     } else {
@@ -371,7 +363,6 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
       // What the sea is made of at the hour chosen (the card's `beachParts`), between the section and what the profile says.
       parts()
       indicators()
-      frieze()
       days()
     }
     if (p.note.isNotEmpty()) Text(p.note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
@@ -589,65 +580,17 @@ private fun DrawScope.haloText(text: Pair<TextLayoutResult, Offset>, ink: Color,
   drawText(layout, TempScale.readableOn(ink, listOf(halo)), at, drawStyle = Fill)
 }
 
-/**
- * The 72 hours of the surf (the card's `surfFrieze`): a bar an hour for the height of the swell, in the colour of the note of
- * Vigie (the daylight full, the night pale), the tide as a line, the days, the best hour of the daylight marked.
- */
-@Composable
-internal fun FriezeView(f: SeaSurf.Frieze, h: Float, pal: BoardPalette) {
-  val measurer = rememberTextMeasurer()
-  Canvas(Modifier.fillMaxWidth().height(h.dp).semantics { contentDescription = SeaSurf.friezeTitle() }) {
-    val k = density
-    val n = f.hours.size
-    val bw = size.width / n
-    val top = 30 * k
-    val bot = size.height - 20 * k
-    val hsMax = max(2.5, f.hours.maxOf { it.swellM ?: 0.0 }) * 1.08
-    val tides = f.hours.mapNotNull { it.tideM }
-    val tMin = min(tides.minOrNull() ?: -1.0, -1.0)
-    val tMax = max(tides.maxOrNull() ?: 1.0, 1.0)
-    f.dayStarts.forEach { (i, _) -> drawLine(pal.rule, Offset(i * bw, top - 6 * k), Offset(i * bw, bot + 3 * k), k) }
-    SeaSurf.friezeDays(f, size.width / k).forEach { (i, name) ->
-      val layout = measurer.measure(name, TextStyle(fontSize = 11.dp.toSp(), fontWeight = FontWeight.Bold))
-      drawText(layout, tileInk(pal, "t3"), Offset(i * bw + 3 * k, size.height - 5 * k - layout.size.height * 0.8f))
-    }
-    f.hours.forEachIndexed { i, x ->
-      val s = x.swellM ?: return@forEachIndexed
-      val bh = ((s / hsMax).coerceIn(0.03, 1.0) * (bot - top)).toFloat()
-      drawRoundRect(pal.of(x.tone).copy(alpha = if (x.day) 0.95f else 0.38f), Offset(i * bw + 0.6f * k, bot - bh), Size(max(bw - 1.2f * k, k), bh), CornerRadius(1.5f * k))
-    }
-    val tide = Path()
-    var open = false
-    f.hours.forEachIndexed { i, x ->
-      val t = x.tideM ?: run { open = false; return@forEachIndexed }
-      val px = i * bw + bw / 2
-      val py = (bot - (t - tMin) / (tMax - tMin) * (bot - top)).toFloat()
-      if (open) tide.lineTo(px, py) else tide.moveTo(px, py)
-      open = true
-    }
-    drawPath(tide, pal.t2.copy(alpha = 0.8f), style = Stroke(1.5f * k))
-    val bi = f.best
-    if (bi != null && f.bestWords != null) {
-      val bx = bi * bw + bw / 2
-      drawPath(Path().apply { moveTo(bx, top - 4 * k); lineTo(bx - 5 * k, top - 13 * k); lineTo(bx + 5 * k, top - 13 * k); close() }, pal.orange)
-      val layout = measurer.measure(f.bestWords, TextStyle(fontSize = 12.dp.toSp(), fontWeight = FontWeight.Bold))
-      val cx = bx.coerceIn(layout.size.width / 2f, size.width - layout.size.width / 2f)
-      drawText(layout, tileInk(pal, "orange"), Offset(cx - layout.size.width / 2f, top - 16 * k - layout.size.height * 0.8f))
-    }
-  }
-}
-
 // ------------------------------------------------------------------------------------------------------- the Wind page
 
-/** The Wind tab at the hour chosen: [knots] the unit, [onKnots] changes it; [onChoose] chooses an hour of the table. */
+/** The Wind tab at the hour chosen: [knots] the unit, [onKnots] changes it; [table] for who asked for it, [onChoose] chooses one of its hours. */
 @Composable
 internal fun WindView(
   p: SeaWind.Page,
+  table: SeaScene.Table?,
   knots: Boolean,
   w: Float,
   pal: BoardPalette,
   credit: String?,
-  activities: @Composable () -> Unit,
   onKnots: (Boolean) -> Unit,
   onChoose: (Int) -> Unit,
 ) {
@@ -662,40 +605,8 @@ internal fun WindView(
       p.facingDeg?.let { RoseView(it, p.swellDeg, p.windDeg, if (w >= 600f) 160f else 116f, pal, SeaSurf.faces(it)) }
       KeysView(p.keys, pal, Modifier.weight(1f))
     }
-    p.chart?.let { WindChartView(it, w, pal, SeaWind.chartAria(knots)) }
-    p.table?.let { HoursTableView(it, pal, onChoose, sky = false) }
-    activities()
+    table?.let { HoursTableView(it, pal, onChoose, sky = false) }
     credit?.let { Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
-  }
-}
-
-/** The wind and its gusts over the 24 hours around the hour chosen (the card's chart of `marineWind`), the hour chosen marked. */
-@Composable
-private fun WindChartView(c: SeaWind.Chart, w: Float, pal: BoardPalette, aria: String) {
-  val measurer = rememberTextMeasurer()
-  Canvas(Modifier.fillMaxWidth().height(118.dp).semantics { contentDescription = aria }) {
-    val k = density
-    val W = size.width
-    val t0 = c.hours.first()
-    val span = max(3600L, c.hours.last() - t0)
-    val x = { t: Long -> 12 * k + (W - 24 * k) * (t - t0) / span }
-    val y = { v: Double -> ((93 - 80 * v / c.max) * k).toFloat() }
-    for ((colour, values) in listOf(pal.wind to c.wind, pal.orange to c.gust)) {
-      values.forEachIndexed { i, v ->
-        if (v == null) return@forEachIndexed
-        val t = c.hours[i]
-        val prev = values.getOrNull(i - 1)
-        if (prev != null && t - c.hours[i - 1] == 3600L) drawLine(colour, Offset(x(t - 3600), y(prev)), Offset(x(t), y(v)), 2.5f * k)
-        drawCircle(colour, (if (i == c.chosen) 5f else 1.8f) * k, Offset(x(t), y(v)))
-      }
-    }
-    val at = x(c.hours[c.chosen.coerceIn(0, c.hours.size - 1)])
-    drawLine(pal.t2, Offset(at, 3 * k), Offset(at, 96 * k), k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * k, 3 * k)))
-    c.labels.forEach { (i, word) ->
-      val layout = measurer.measure(word, TextStyle(fontSize = 11.dp.toSp()))
-      val cx = x(c.hours[i]).coerceIn(18 * k, W - 18 * k)
-      drawText(layout, pal.t2, Offset(cx - layout.size.width / 2f, 112 * k - layout.size.height * 0.8f))
-    }
   }
 }
 
