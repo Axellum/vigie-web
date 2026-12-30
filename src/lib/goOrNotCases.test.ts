@@ -11,11 +11,12 @@ import {
 	tripAnswer,
 	type GoAnswer
 } from './goOrNot';
-import { areaFor, inSnowSeason, mountainAnswer, type Dangers } from './goMountain';
+import { areaFor, inSnowSeason, mountainAnswer, noonOf, type Dangers } from './goMountain';
 import { goWords } from './goOrNotWords';
 import { beachSeenAt, darkAt, hourShown, mountainShown, weatherPicked, weatherShown } from './goScene';
 import type { EndHour, MountainEnds } from './mountainEnds';
 import { placeFormat } from './placeFormat';
+import { zoneOffset } from './placeMarks';
 import type { RouteProfile } from './route';
 import type { SceneWeather } from './scene/light';
 import type { SeaPlace } from './sea/places';
@@ -234,13 +235,40 @@ describe('the cases of the mountain', () => {
 		const list = warnings(c.warnings);
 		const read = c.warningsRead !== false;
 		const official = !read ? 'failed' : list.length ? 'warnings' : 'none';
-		const said = mountainAnswer(ends, OFFSET, dangers, official, list, !read, now, c.old);
+		const said = mountainAnswer(ends, () => OFFSET, dangers, official, list, !read, now, c.old);
 		check(c, said.answer);
 		expect(said.tomorrow).toBe(c.tomorrow ?? false);
 		if (!c.shown) return;
 		const { t, weather } = mountainShown(said, ends, now, list);
 		const sky = weather.snow > 0 ? 'snow' : weather.fog ? 'fog' : skyOf(weather);
 		expect({ h: hourOf(t), sky }).toEqual(c.shown);
+	});
+	type ClockCase = { name: string; now: string; nine: string; tomorrow: boolean; fr: string };
+	it.each(doc.clockChange as ClockCase[])('$name', (c) => {
+		// Fine hours from 09:00 to 17:00 by the clock of the day, rain in all the others: an hour off, the answer would not be all the day.
+		const [now, nine] = [c.now, c.nine].map((t) => Date.parse(t) / 1000);
+		const hours = Array.from({ length: 120 }, (_, i) => {
+			const t = nine + (i - 48) * 3600;
+			const precipMm = t >= nine && t < nine + 8 * 3600 ? 0 : 1;
+			const end: EndHour = {
+				tempC: 5,
+				feelsLikeC: 5,
+				precipMm,
+				windGustKmh: 20,
+				weatherCode: 1,
+				isDay: true
+			};
+			return { t, top: end, foot: end, isoM: null };
+		});
+		const paris = (t: number) => zoneOffset('Europe/Paris', t);
+		const held = [{ level: 2, from: null, until: nine + 9 * 3600 }];
+		const said = mountainAnswer({ hours }, paris, held, 'none', [], false, now);
+		expect(said.tomorrow).toBe(c.tomorrow);
+		expect(said.answer).toMatchObject({ kind: 'yes', from: Math.max(nine, now), to: nine + 8 * 3600 });
+		const offset = paris(noonOf(said.dayStart));
+		const f = placeFormat('fr');
+		const { line } = goWords('fr', said.answer, (t) => f.hour(t, offset));
+		expect(line?.replaceAll('\u00a0', ' ')).toBe(c.fr);
 	});
 	it.each(doc.snowSeason as [string, boolean][])('the season at %s: %s', (when, told) => {
 		expect(inSnowSeason(Date.parse(when) / 1000)).toBe(told);

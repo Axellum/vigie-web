@@ -201,7 +201,7 @@ class GoOrNotCasesTest {
         val now = at(h.toDouble()) + min * 60
         val read = c.flag("endsRead") != false
         val (top, foot) = listOf("top" to -5.0, "foot" to 0.0).map { (key, tempC) -> if (read) end(c, key, tempC) else emptyList() }
-        val b = GoMountain.answer(top, foot, offset, dangers(c), warnings(c), c.flag("warningsRead") != false, now, c.flag("old") == true)
+        val b = GoMountain.answer(top, foot, { offset }, dangers(c), warnings(c), c.flag("warningsRead") != false, now, c.flag("old") == true)
         wrong(c, b.answer) ?: (if (b.tomorrow == (c.flag("tomorrow") == true)) null else "${c["name"]}: tomorrow ${b.tomorrow}") ?: wrongMountain(c, b, top, foot, now)
       }
     )
@@ -225,6 +225,25 @@ class GoOrNotCasesTest {
     val cases = doc.getValue("snowSeason").jsonArray.map { it.jsonArray }
     assertTrue(cases.size > 5)
     for ((at, told) in cases) assertEquals("$at", told.jsonPrimitive.booleanOrNull, GoMountain.inSnowSeason(Instant.parse(at.jsonPrimitive.content).epochSecond))
+  }
+
+  @Test
+  fun `the day after the clock changes is told by its own clock, as on the site`() {
+    // Fine hours from 09:00 to 17:00 by the clock of the day, rain in all the others: an hour off, the answer would not be all the day.
+    val cases = doc.list("clockChange")
+    assertTrue(cases.size > 5)
+    for (c in cases) {
+      val now = Instant.parse(c.word("now")).epochSecond
+      val nine = Instant.parse(c.word("nine")).epochSecond
+      val hours =
+        (-48L until 72).map { nine + it * 3600 }.map { HourWeather(it, 5.0, if (it in nine until nine + 8 * 3600) 0.0 else 1.0, null, 20.0, null, 1, true, feelsLikeC = 5.0) }
+      val b = GoMountain.answer(hours, hours, GoMountain::offsetS, GoDangers.Read(listOf(Danger(2, null, nine + 9 * 3600))), emptyList(), true, now, false)
+      val yes = b.answer as GoAnswer.Yes
+      val from = maxOf(nine, now)
+      assertEquals(c.word("name"), listOf(from, nine + 8 * 3600, c.flag("tomorrow")), listOf(yes.fromUtc, yes.toUtc, b.tomorrow))
+      val said = GoWords.of(yes, GoMountain.offsetS(GoMountain.noonOf(b.dayStartUtc))).line?.replace('\u00A0', ' ')
+      assertEquals(c.word("name"), c.word("fr"), said)
+    }
   }
 
   @Test

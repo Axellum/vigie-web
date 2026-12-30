@@ -104,6 +104,9 @@ object GoMountain {
   fun areaFor(place: Place, own: FollowedArea?, followed: List<FollowedArea>): FollowedArea? =
     own ?: followed.minByOrNull { Geo.km(place.lat, place.lon, it.at.lat, it.at.lon) }
 
+  /** Noon of the day of an answer, whose offset is that of all its hours: the clock only changes in the night. */
+  fun noonOf(dayStartUtc: Long): Long = dayStartUtc + 12 * HOUR
+
   /** The two ends of an area at an hour. */
   private class Ends(val timeUtc: Long, val top: HourWeather, val foot: HourWeather) {
     val both = listOf(top, foot)
@@ -138,8 +141,12 @@ object GoMountain {
    * or, once three hours of its day are no longer left, tomorrow. [warningsRead]: every warning of the place was read, placed and is
    * recent; [old]: the weather was read more than [MAX_AGE_S] ago.
    */
-  fun answer(top: List<HourWeather>, foot: List<HourWeather>, offsetS: Int, dangers: GoDangers, warnings: List<GoWarning>, warningsRead: Boolean, now: Long, old: Boolean): GoBeach {
-    fun dayStart(t: Long) = Math.floorDiv(t + offsetS, 24 * HOUR) * 24 * HOUR - offsetS
+  fun answer(top: List<HourWeather>, foot: List<HourWeather>, offsetAt: (Long) -> Int, dangers: GoDangers, warnings: List<GoWarning>, warningsRead: Boolean, now: Long, old: Boolean): GoBeach {
+    // Midnight of the day of an instant, by the clock of its noon: the hours of the day are counted from it, and it may change in the night.
+    fun dayStart(t: Long): Long {
+      val midnight = Math.floorDiv(t + offsetAt(t), 24 * HOUR) * 24 * HOUR
+      return midnight - offsetAt(noonOf(midnight - offsetAt(t)))
+    }
     val feet = foot.associateBy { it.timeUtc }
     val byStart = top.mapNotNull { t -> feet[t.timeUtc]?.let { Ends(t.timeUtc, t, it) } }.associateBy { it.timeUtc }
     // The end of the day up there: the first dark hour, 17:00 at the latest.
