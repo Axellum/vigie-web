@@ -313,7 +313,8 @@ class DetailsBoardTest {
     // rain in the hour that starts at 19 h at the place, more than 6 hours away; at 18 h, the whole page is back
     val c = DetailsBoard.calm(calmPoint { if (it == 7) 1.0 else 0.0 }, now)!!
     assertEquals("Pas de pluie prévue avant 19${nb}h", c.title)
-    assertEquals("Jusqu’à 17${nb}h${nb}15, rafales calmes (9${nb}km/h) · grêle$nb: non · visibilité réduite", c.line)
+    // the strongest gust of the 6 hours by any source: here the 15 of the hours, over the 9 of the quarter hours and the 12 of now
+    assertEquals("Jusqu’à 17${nb}h${nb}15, rafales calmes (15${nb}km/h) · grêle$nb: non · visibilité réduite", c.line)
     assertNull(DetailsBoard.calm(calmPoint { if (it == 6) 1.0 else 0.0 }, now))
     // the hour it says is that of the first change of the periods the whole page would show
     assertEquals(DetailsBoard.chips(calmPoint { if (it == 7) 1.0 else 0.0 }, now)!!.chips[0], DetailsBoard.Chip(false, "Sec", "19${nb}h"))
@@ -328,6 +329,10 @@ class DetailsBoardTest {
     // rain likely without an amount ends the calm too, at its hour
     val likely = calmPoint().let { p -> p.copy(hours = p.hours.map { if (it.timeUtc == hour + 9 * 3600) it.copy(rainProbabilityPct = 80.0) else it }) }
     assertEquals("Pas de pluie prévue avant 21${nb}h", DetailsBoard.calm(likely, now)!!.title)
+    // an hour whose sky has snow without an amount too, and snow only likely: the title does not promise more than the hours drawn under it
+    val sky = calmPoint().let { p -> p.copy(hours = p.hours.map { if (it.timeUtc == hour + 9 * 3600) it.copy(weatherCode = 73) else it }) }
+    assertEquals("Ni pluie ni neige avant 21${nb}h", DetailsBoard.calm(sky, now)!!.title)
+    assertEquals("Ni pluie ni neige avant 21${nb}h", DetailsBoard.calm(sky.copy(hours = sky.hours.map { if (it.weatherCode == 73) it.copy(rainProbabilityPct = 80.0) else it }), now)!!.title)
     // strong gusts further on: the card says them, as the sentence it replaces did
     val windy = calmPoint().let { p -> p.copy(hours = p.hours.map { if (it.timeUtc == hour + 9 * 3600) it.copy(gustKmh = 70.0) else it }) }
     assertEquals("Pas de pluie prévue jusqu’à demain 17${nb}h, rafales fortes vers 21${nb}h", DetailsBoard.calm(windy, now)!!.title)
@@ -336,7 +341,7 @@ class DetailsBoardTest {
     assertTrue(DetailsBoard.calm(breeze, now)!!.line.startsWith("Jusqu’à 17${nb}h${nb}15, rafales de 35${nb}km/h au plus · "))
     LangRes.english()
     assertEquals(
-      DetailsBoard.Calm("No rain expected before 19:00", "Until 17:15, light gusts (9${nb}km/h) · hail: none · reduced visibility"),
+      DetailsBoard.Calm("No rain expected before 19:00", "Until 17:15, light gusts (15${nb}km/h) · hail: none · reduced visibility"),
       DetailsBoard.calm(calmPoint { if (it == 7) 1.0 else 0.0 }, now),
     )
     LangRes.french()
@@ -356,8 +361,15 @@ class DetailsBoardTest {
     assertNull(DetailsBoard.calm(calm.copy(shortTerm = null, hours = hours { if (it == 5) 0.4 else 0.0 }.map { it.copy(gustKmh = 15.0) }), now))
     // likely, without an amount
     assertNull(DetailsBoard.calm(calm.copy(hours = calm.hours.map { if (it.timeUtc == hour + 3 * 3600) it.copy(rainProbabilityPct = 80.0) else it }), now))
-    // it snows now, which the radar misses
+    // it snows now, which the radar misses, or a storm is over the place in an hour that has some rain
     assertNull(DetailsBoard.calm(calm.copy(weatherCode = 73), now))
+    assertNull(DetailsBoard.calm(calm.copy(weatherCode = 95, hours = calm.hours.map { if (it.timeUtc == hour) it.copy(rainMm = 0.3) else it }), now))
+    // the hours have it while AROME-PI is dry over them: no « pas de pluie » above 48 hours that draw some
+    assertNull(DetailsBoard.calm(calm.copy(hours = hours { if (it in 2..3) 1.5 else 0.0 }.map { it.copy(gustKmh = 15.0) }), now))
+    // what the hour under way had before the radar was read is over
+    assertNotNull(DetailsBoard.calm(calm.copy(hours = calm.hours.map { if (it.timeUtc == hour) it.copy(rainMm = 0.3) else it }), now))
+    // the sky of an hour to come has it without an amount: drizzle, snow
+    for (code in listOf(53, 73)) assertNull("$code", DetailsBoard.calm(calm.copy(hours = calm.hours.map { if (it.timeUtc == hour + 2 * 3600) it.copy(weatherCode = code) else it }), now))
     // and what then comes back has something to show
     val back = calm.copy(rainSoon = radar.copy(rate5mMmH = List(12) { if (it >= 8) 1.2 else 0.0 }))
     assertTrue(DetailsBoard.minutes(back, now)!!.bars.any { it.r > 0 })
@@ -374,6 +386,8 @@ class DetailsBoardTest {
       assertTrue(DetailsBoard.quarter(p, now, w)!!.hailSeen)
     }
     assertNull(DetailsBoard.calm(calm.copy(storms = listOf(StormHour(hour + 4 * 3600, 1.0, "possible"))), now))
+    // outside France, a storm is the weather code of its hour
+    for (code in listOf(95, 99)) assertNull("$code", DetailsBoard.calm(calm.copy(storms = null, hours = calm.hours.map { if (it.timeUtc == hour + 2 * 3600) it.copy(weatherCode = code) else it }), now))
     // over, or further than 6 hours: not yet
     assertNotNull(DetailsBoard.calm(calm.copy(storms = listOf(StormHour(hour, 1.0, "strong"), StormHour(hour + 9 * 3600, 1.0, "strong"))), now))
   }
@@ -388,6 +402,11 @@ class DetailsBoardTest {
     assertEquals(50.0, DetailsBoard.quarter(blown, now, w)!!.gusts!!.peak.v, 0.0)
     assertNull(DetailsBoard.calm(calm.copy(hours = calm.hours.map { if (it.timeUtc == hour + 5 * 3600) it.copy(gustKmh = 62.0) else it }), now))
     assertNull(DetailsBoard.calm(calm.copy(gustKmh = 55.0), now))
+    // the last quarter hours before the 6 hours count too, past the 20 of the curve
+    val far = calm.copy(shortTerm = steps.copy(steps = (0 until 24).map { ShortStep(hour + 900 + it * 900L, if (it == 23) 70.0 else 9.0, "none") }))
+    assertNull(DetailsBoard.calm(far, now))
+    // a wind of now or of the hours stronger than the quarter hours is the one said
+    assertTrue(DetailsBoard.calm(calm.copy(gustKmh = 48.0), now)!!.line.startsWith("Jusqu’à 17${nb}h${nb}15, rafales de 48${nb}km/h au plus · "))
   }
 
   @Test
@@ -402,6 +421,12 @@ class DetailsBoardTest {
     // no gust given for the hours to come
     val still = calm.copy(shortTerm = calm.shortTerm!!.copy(steps = calm.shortTerm!!.steps.map { it.copy(gustKmh = null) }), hours = calm.hours.map { it.copy(gustKmh = null) })
     assertNull(DetailsBoard.calm(still, now))
+    // a single quarter hour with a gust, or a single hour: the 6 hours are not known
+    assertNull(DetailsBoard.calm(still.copy(shortTerm = still.shortTerm!!.with(3) { it.copy(gustKmh = 9.0) }), now))
+    assertNull(DetailsBoard.calm(still.copy(shortTerm = null, hours = calm.hours.map { if (it.timeUtc > hour) it.copy(gustKmh = null) else it }), now))
+    // quarter hours that are all over say nothing of the hail to come
+    val over = calm.copy(shortTerm = calm.shortTerm!!.copy(steps = calm.shortTerm!!.steps.map { it.copy(timeUtc = it.timeUtc - 6 * 3600) }))
+    assertEquals("Jusqu’à 19${nb}h, rafales calmes (15${nb}km/h) · grêle$nb: pas de donnée", DetailsBoard.calm(over, now)!!.line)
     // without AROME-PI, the hail is said without data and the gusts are those of the hours of the next 6 hours; without a visibility, nothing of it
     assertEquals("Jusqu’à 19${nb}h, rafales calmes (15${nb}km/h) · grêle$nb: pas de donnée", DetailsBoard.calm(calm.copy(shortTerm = null), now)!!.line)
   }
@@ -432,7 +457,8 @@ class DetailsBoardTest {
         probabilities = Probabilities(35, 3, listOf(ChanceWindow(now + 3600, emptyMap())), "Source: Météo-France"),
         weatherAttribution = "Air quality: CAMS (Copernicus Atmosphere Monitoring Service)",
       )
-    assertEquals("Données$nb: Météo-France, Open-Meteo, Copernicus (PIAF, AROME-PI, PE-AROME) · relayées par Vigie", DetailsBoard.credits(p))
+    assertEquals("Données$nb: Météo-France, Open-Meteo, Copernicus (PIAF, AROME-PI, 35 scénarios PE-AROME, éclairs AROME) · relayées par Vigie", DetailsBoard.credits(p.copy(storms = listOf(StormHour(hour + 3600, 0.0, "none")))))
+    assertEquals("Données$nb: Météo-France, Open-Meteo, Copernicus (PIAF, AROME-PI, 35 scénarios PE-AROME) · relayées par Vigie", DetailsBoard.credits(p))
     assertNull(DetailsBoard.credits(point()))
     // the line of the foot, folded: every provider by its name, the models once it is open
     assertEquals("Données$nb: Météo-France, Open-Meteo, Copernicus", DetailsBoard.providers(p))

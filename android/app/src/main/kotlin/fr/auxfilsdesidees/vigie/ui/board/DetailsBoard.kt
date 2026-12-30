@@ -244,9 +244,10 @@ object DetailsBoard {
   /**
    * The one card that stands for the sentence, the rain until noon, the bars by 5 minutes and the quarter hours while they would have nothing
    * to show (sketch 3 of the lighter pages, chosen by the author on 30/12/2026). Null, and the page shows them all, as soon as one of
-   * these comes within 6 hours ([SOON_S]): a rain or a snow, with an amount or only likely; hail, even small, or lightning; a gust of
-   * 50 km/h ([Words.STRONG_GUST_KMH]). Null too where that is not known: an old copy, rain not given until then, no gust at all; and
-   * under a sky that rains or snows now. Hail that the API does not give is said without data, never « non ».
+   * these comes within 6 hours ([SOON_S]) by any of the sources, even where a finer one does not have it: a rain or a snow, with an amount, a
+   * weather code or only likely; hail, even small, or lightning; a gust of 50 km/h ([Words.STRONG_GUST_KMH]). Null too where that is not
+   * known for those 6 hours: an old copy, rain or gusts not given until then; and under a sky that rains or snows now. Hail that the API
+   * does not give is said without data, never « non ».
    */
   fun calm(p: PointNow, now: Long): Calm? {
     if (HomeBoard.nowcastStale(p, now)) return null
@@ -254,42 +255,57 @@ object DetailsBoard {
     val until = now + 48 * 3600
     val runs = runsOf(p, now, until)
     val run = runs.firstOrNull()?.takeIf { !it.wet && tellsNow(p, it, now) } ?: return null
-    if (HomeBoard.nowcastFirst(p, now) == 0 || skyOverDry(p, now) != null) return null
+    if (HomeBoard.nowcastFirst(p, now) == 0 || (p.weatherCode ?: 0) >= 51 || skyOverDry(p, now) != null) return null
+    val hours = HomeBoard.currentHours(p, now)
     val dry = minOf(run.to, knownTo(p, now, run.from))
     val likely = HomeBoard.likelyRain(p, now, now, dry)
-    val end = likely?.from ?: dry
+    val wet = wetHour(p, now, hours)
+    val end = listOfNotNull(dry, likely?.from, wet?.timeUtc).min()
     if (end < soon) return null
     val st = p.shortTerm
-    if ((st?.hailLevel ?: "none") != "none" || stormRankIn(p.storms.orEmpty(), now, soon) > 0) return null
+    if ((st?.hailLevel ?: "none") != "none" || HomeBoard.stormLevel(HomeBoard.stormByHour(p, now), now, soon) > 0) return null
 
     val m = (st?.intervalMinutes ?: 15) * 60L
-    val steps = st?.steps.orEmpty().filter { it.timeUtc + m > now && it.gustKmh != null }.take(20)
-    val hours = HomeBoard.currentHours(p, now)
-    val near = hours.filter { it.timeUtc < soon && it.gustKmh != null }
-    val gusts = (steps.map { it.gustKmh } + near.map { it.gustKmh } + p.gustKmh).filterNotNull()
-    if ((steps.isEmpty() && near.isEmpty()) || gusts.max() >= Words.STRONG_GUST_KMH) return null
+    val steps = st?.steps.orEmpty().filter { it.timeUtc + m > now }
+    // The gusts of the quarter hours and of the hours together, as far as they follow one another: the strongest is the one said.
+    val gusts =
+      (steps.map { Triple(it.timeUtc, it.timeUtc + m, it.gustKmh) } + hours.map { Triple(it.timeUtc, it.timeUtc + 3600, it.gustKmh) })
+        .filter { (from, _, v) -> v != null && from < soon }
+        .sortedBy { it.first }
+    val known = gusts.fold(now) { to, (from, end, _) -> if (from <= to) maxOf(to, end) else to }
+    if (known < soon) return null
+    val peak = (gusts.map { it.third } + p.gustKmh).filterNotNull().max()
+    if (peak >= Words.STRONG_GUST_KMH) return null
 
-    // The gust said is that of the quarter hours, as their curve writes it; without them, that of the hours.
-    val fine = steps.size >= 2
-    val peak = if (fine) steps.maxOf { it.gustKmh!! } else near.maxOf { it.gustKmh!! }
-    val to = HomeBoard.hm(if (fine) steps.last().timeUtc + m else near.last().timeUtc + 3600, p.utcOffsetS)
+    // Until the last quarter hour where there are some, which is as far as the hail is known; the hours go on to the end of the 6 hours.
+    val to = HomeBoard.hm(steps.lastOrNull()?.let { it.timeUtc + m } ?: known, p.utcOffsetS)
     val speed = Units.speed(peak)
     val gust =
       if (WindScale.step(peak) == 0) Lang.pick("Jusqu’à $to, rafales calmes ($speed)", "Until $to, light gusts ($speed)")
       else Lang.pick("Jusqu’à $to, rafales de $speed au plus", "Until $to, gusts up to $speed")
-    val hail = if (st?.hailLevel == null) Lang.pick("grêle$NBSP: pas de donnée", "hail: no data") else Lang.pick("grêle$NBSP: non", "hail: none")
-    val visibility = st?.visibilityLevel?.let { v -> Lang.pick(VISIBILITY, VISIBILITY_EN)[v]?.let { Lang.pick("visibilité $it", "$it visibility") } }
+    val hail = if (st?.hailLevel == null || steps.isEmpty()) Lang.pick("grêle$NBSP: pas de donnée", "hail: no data") else Lang.pick("grêle$NBSP: non", "hail: none")
+    val visibility = st?.visibilityLevel?.takeIf { steps.isNotEmpty() }?.let { v -> Lang.pick(VISIBILITY, VISIBILITY_EN)[v]?.let { Lang.pick("visibilité $it", "$it visibility") } }
 
     val at = HomeBoard.dayWord(end, now, p.utcOffsetS, true)
     val after = runs.getOrNull(1)?.takeIf { it.wet && it.from == end }
-    val nothing = if (after?.kind in SNOW_KINDS) Lang.pick("Ni pluie ni neige", "No rain or snow") else Lang.pick("Pas de pluie prévue", "No rain expected")
+    val coming = after != null || likely?.from == end || wet?.timeUtc == end
+    val nothing = if (coming && (after?.kind ?: HomeBoard.kindAt(p, now, end)) in SNOW_KINDS) Lang.pick("Ni pluie ni neige", "No rain or snow") else Lang.pick("Pas de pluie prévue", "No rain expected")
     val rain =
       when {
-        likely == null && dry >= until -> Lang.pick("$nothing d’ici 48${NBSP}h", "$nothing for 48${NBSP}h")
-        likely != null || after != null -> Lang.pick("$nothing avant $at", "$nothing before $at")
+        coming -> Lang.pick("$nothing avant $at", "$nothing before $at")
+        end >= until -> Lang.pick("$nothing d’ici 48${NBSP}h", "$nothing for 48${NBSP}h")
         else -> Lang.pick("$nothing jusqu’à $at", "$nothing until $at")
       }
     return Calm(rain + Words.strongGusts(hours.filter { it.timeUtc < now + 12 * 3600 }, p.utcOffsetS), listOfNotNull(gust, hail, visibility).joinToString(" · "))
+  }
+
+  /**
+   * The first of [hours] that rains or snows by its weather code or, past what the radar tells, by its amount: the 48 hours of the page draw
+   * it, even where AROME-PI is dry over it, and nothing above them may say that no rain is expected.
+   */
+  private fun wetHour(p: PointNow, now: Long, hours: List<HourWeather>): HourWeather? {
+    val seen = HomeBoard.nowcastBars(p, now).lastOrNull()?.let { it.at + it.minutes * 60L } ?: now
+    return hours.firstOrNull { (it.weatherCode ?: 0) >= 51 || ((it.rainMm ?: 0.0) >= HomeBoard.WET_HOUR_MM && it.timeUtc + 3600 > seen) }
   }
 
   private val SNOW_KINDS = setOf("snow", "wet_snow", "rain_snow", "snow_pellets")
@@ -742,7 +758,9 @@ object DetailsBoard {
           val run = st.runUtc?.let { HomeBoard.hm(it, p.utcOffsetS) } ?: return@let "AROME-PI"
           Lang.pick("AROME-PI de $run", "AROME-PI of $run")
         },
-        "PE-AROME".takeIf { p.probabilities?.windows.orEmpty().isNotEmpty() },
+        p.probabilities?.takeIf { it.windows.isNotEmpty() }?.let { pr -> pr.members?.let { Lang.pick("$it scénarios PE-AROME", "$it PE-AROME scenarios") } ?: "PE-AROME" },
+        // The ⚡ of the 48 hours, where they are those of the model of Météo-France.
+        Lang.pick("éclairs AROME", "AROME lightning").takeIf { p.storms.orEmpty().isNotEmpty() },
       )
     val extra = if (models.isEmpty()) "" else " (${models.joinToString(", ")})"
     if (names.isEmpty()) return extra.trim().ifEmpty { null }

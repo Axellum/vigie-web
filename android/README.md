@@ -102,12 +102,12 @@ The user chooses the places and their spots; two home screen widgets show one of
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). While neither rain, hail, lightning nor a gust of 50 km/h comes within 6 hours, one calm card
   (« Pas de pluie prévue avant 18 h », the gusts, the hail and the visibility, « Me prévenir ») stands for the sentence, the periods, the
-  bars by 5 minutes and the quarter hours; they come back by themselves, all of them, as soon as one does, or when it is not known
-  (`DetailsBoard.calm`). Then, or first: the rain until the first noon 12 hours ahead in a few periods
+  bars by 5 minutes and the quarter hours; they come back by themselves, all of them, as soon as one does by any of the sources, or when it is not known
+  (`DetailsBoard.calm`). The bells of the gusts and of the hail are on the quarter hours: while these are away, both alerts are set in « Mes alertes ». Then, or first: the rain until the first noon 12 hours ahead in a few periods
   (« Sec → 14 h 50 », « Pluie faible », « Accalmie »), the hour to come by 5 minutes, AROME-PI by quarter hour (gusts and
   their peak, periods of precipitation, hail and visibility), 48 hours hour by hour (sky, rain, its chance, wind) and the
   chances of the ensembles PE-AROME within 25 km by window of 3 hours, then, in one line, who the values are from, unfolded with the models, the
-  date of their run and the credits (`ui/board/DetailsBoard*.kt`).
+  time of the run of AROME-PI and the credits (`ui/board/DetailsBoard*.kt`).
 - Mer, as the Sea page of the Home Assistant card (`pageSea` of `vigie-card.js`, the sketch chosen on 2026-11-27), in
   the card under its head: a tab per followed spot of the place (« Corsaires », « Côte des Basques »), then for the
   beach shown its name, whether the sea rises or falls, the next high or low water and the coefficient, the water; the

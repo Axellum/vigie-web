@@ -30,7 +30,7 @@ private const val OPEN_METEO = "Weather data by Open-Meteo.com"
 /**
  * « Sources et mentions ▸ » at the foot of the pages the alerts of Vigie open (Détails, Mer, Pistes): from what they are
  * calculated, and that they replace no official warning. Folded until touched: the notifications no longer say it. [data]: who the values
- * of the page are from, written on the same line, and [credit] the whole of it with its models and the date of their run, first once open.
+ * of the page are from, written on the same line, and [credit] the whole of it with its models, first once open.
  */
 @Composable
 internal fun AlertSources(pal: BoardPalette, data: String? = null, credit: String? = null) {
