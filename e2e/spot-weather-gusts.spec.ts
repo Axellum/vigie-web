@@ -10,6 +10,9 @@ const fixture = (name: string): Json =>
 // A credit asked for beside the data (src/lib/credits.ts), so that the page shows it.
 const CREDIT = 'Copernicus Marine, the weather of the test';
 
+// The answers below are the test's: the service worker of the site would give its own.
+test.use({ serviceWorkers: 'block' });
+
 /** The weather of the grid point: a wind of 1 km/h that must never be shown and gusts of 77 km/h, at each of `times`. */
 async function weatherAt(page: Page, times: number[]) {
 	const asked: string[] = [];
