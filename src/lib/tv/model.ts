@@ -19,6 +19,7 @@ import { compass, hourLabel, SURF_TIME_ZONE, type SurfForecast, type SurfHour, t
 import { coefficientOf } from '../tidePorts';
 import { showsFrenchCoefficient, type TideCurve } from '../tides';
 import type { PointWeather } from '../types';
+import { withWeatherWind } from '../sea/spotWind';
 import { skyLabel } from '../weather';
 import type { TvParams } from './params';
 import { tvText, type TvKey } from './text';
@@ -623,9 +624,14 @@ export function buildScreen(input: TvInput): TvScreen {
 		forecast?.hours ?? act?.activities[0]?.hours.map((h) => ({ t: h.t, daylight: h.daylight })) ?? [];
 	const day = params.theme === 'auto' ? isDay(windows, hours, now) : params.theme === 'day';
 
-	const readings = [input.activities, input.forecast, input.tide].filter((r): r is Fresh<never> => r != null);
+	// Where the sea has no wind or no gusts, those of the weather, which the screen reads anyway for its sky (`spotWind.ts`): the age
+	// of that weather then counts in that of the screen.
+	const said = forecast && withWeatherWind(forecast.hours, input.sky?.value.hourly);
+	const readings = [input.activities, input.forecast, input.tide, said?.borrowed ? input.sky : null].filter(
+		(r): r is Fresh<never> => r != null
+	);
 	const fresh = readings.length ? Math.floor(Math.min(...readings.map((r) => r.fetchedAt)) / 1000) : null;
-	const wind = windView(forecast, now, lang);
+	const wind = windView(forecast && said ? { ...forecast, hours: said.hours } : null, now, lang);
 	const swell = swellView(forecast, now, lang);
 	const tide = tideView(input.tide?.value ?? null, now, lang, spot);
 	const activities = act

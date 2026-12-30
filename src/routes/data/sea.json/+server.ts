@@ -6,6 +6,7 @@ import {
 	getActivitiesOverview,
 	getSeaCommunes,
 	getSurfOverview,
+	SPOTS_WIND_AWAITED_S,
 	TTL_S
 } from '#lib/server/vigie.js';
 import { within } from '#lib/server/within.js';
@@ -25,9 +26,11 @@ const COMMUNES_WAIT_MS = 1500;
 export const GET: RequestHandler = async () => {
 	// An old copy of the surf overview keeps the answer 30 s too, as one of the verdicts does.
 	let surfStale = false;
+	let windAwaited = false;
 	const surfRead = getSurfOverview().then(
 		(read): SurfSpotNow[] => {
 			surfStale = read.stale;
+			windAwaited = read.windAwaited ?? false;
 			return read.value.spots;
 		},
 		(e): null => {
@@ -49,7 +52,10 @@ export const GET: RequestHandler = async () => {
 		const list = await communesRead;
 		const stale = overview.stale || surfStale || (list?.stale ?? false);
 		const communes = communesOfSpots(overview.spots, list?.value ?? []);
-		return json({ overview, surf, surfStale, communes }, { headers: cacheHeaders(TTL_S.seaOverview, stale) });
+		return json(
+			{ overview, surf, surfStale, communes },
+			{ headers: cacheHeaders(windAwaited ? SPOTS_WIND_AWAITED_S : TTL_S.seaOverview, stale) }
+		);
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

@@ -2,7 +2,10 @@
 // the Home Assistant card (`seaWindOf`): those of the forecast of the sea, else those of the weather at the spot. The wind of the
 // sea may come without its gusts, and an hour of it without any wind. Its direction, and so the way it blows on the beach, stays
 // that of the sea: the rating and the verdicts of the API were made with it.
-import type { SurfHour } from '../surf';
+import { snapToGrid } from '../near';
+import type { SurfHour, SurfSpotNow } from '../surf';
+import type { TownsNowAnswer } from '../townsNow';
+import { cellKey } from '../townWeather';
 import type { HourlyWeatherPoint } from '../types';
 
 type Wind = SurfHour['wind'];
@@ -37,4 +40,37 @@ export function withWeatherWind<T extends { t: number; wind: Wind }>(
 		return { ...h, wind };
 	});
 	return { hours: said, borrowed };
+}
+
+/**
+ * The spots of a list with the wind to show at their current hour, from the snapshot of the weather of the towns: the row of the
+ * cell of the spot, read less than an hour from the hour of the spot (at the start of an hour the last reading is still of the
+ * quarter before it). A spot whose cell is not in it keeps what the sea gave.
+ */
+export function spotsWithTownWind(
+	spots: readonly SurfSpotNow[],
+	towns: Extract<TownsNowAnswer, { usable: true }>
+): { spots: SurfSpotNow[]; borrowed: boolean } {
+	const [lat, lon, t, wind, gust] = (['lat', 'lon', 'timeUtc', 'windKmh', 'gustKmh'] as const).map((name) =>
+		towns.fields.indexOf(name)
+	);
+	const num = (row: readonly unknown[], i: number) =>
+		typeof row[i] === 'number' ? (row[i] as number) : null;
+	const cells = new Map<string, Air>();
+	for (const row of towns.towns) {
+		const [la, lo, at] = [num(row, lat), num(row, lon), num(row, t)];
+		if (la == null || lo == null || at == null) continue;
+		cells.set(cellKey({ lat: la, lon: lo }), { t: at, windKmh: num(row, wind), windGustKmh: num(row, gust) });
+	}
+	let borrowed = false;
+	const said = spots.map((spot) => {
+		if (!spot.now || !lacksWind([spot.now])) return spot;
+		const air = cells.get(cellKey(snapToGrid(spot)));
+		const near = air && Math.abs(air.t - spot.now.t) < 3600;
+		const read = withWeatherWind([spot.now], near ? [{ ...air, t: spot.now.t }] : null);
+		if (!read.borrowed) return spot;
+		borrowed = true;
+		return { ...spot, now: read.hours[0] };
+	});
+	return { spots: said, borrowed };
 }
