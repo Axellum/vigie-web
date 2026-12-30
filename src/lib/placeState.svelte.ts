@@ -531,7 +531,8 @@ export class PlaceState {
 	readonly #dangerKey = $derived(`${this.cellKey}|${this.placeRegion}`);
 	/** The bulletin the page has is over and the next one is not there: said, since its danger goes from the page. */
 	readonly avalancheOver = $derived(
-		this.avalanchesCovered &&
+		this.weatherSettled &&
+			this.avalanchesCovered &&
 			this.avalancheSummary == null &&
 			(this.#dangerShownAt === this.#dangerKey ||
 				(this.#summaryOver && !this.regionDiffers && this.nodeNearRegionEdge === false) ||
