@@ -53,7 +53,7 @@ def check_api(status: int, body: bytes) -> bool:
     if status != 200:
         return False
     try:
-        return json.loads(body).get("status") == "ok"
+        return json.loads(body).get("status") in ("ok", "degraded")  # a core source out still serves the page: vmalert says it
     except (ValueError, AttributeError):
         return False
 

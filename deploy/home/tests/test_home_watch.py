@@ -93,7 +93,8 @@ class HomeWatchTests(unittest.TestCase):
         self.assertEqual(world.sent, [])
 
     def test_unhealthy_api_counts_as_a_failure(self) -> None:
-        self.assertFalse(watch.check_api(200, b'{"status": "degraded"}'))
+        self.assertFalse(watch.check_api(200, b'{"status": "down"}'))
+        self.assertTrue(watch.check_api(200, b'{"status": "degraded"}'))
         self.assertFalse(watch.check_api(200, b"not json"))
         self.assertFalse(watch.check_api(502, b""))
         self.assertTrue(watch.check_api(200, b'{"status": "ok", "version": "x"}'))

@@ -30,7 +30,8 @@ endpoints:
     interval: 2m
     conditions:
       - '[STATUS] == 200'
-      - '[BODY].status == ok'
+      # "degraded" (a core source is out, vigie-api ADR 0148) is for vmalert, which waits for it to last.
+      - '[BODY].status == any(ok, degraded)'
       - '[CERTIFICATE_EXPIRATION] > 240h'
     alerts:
       - type: ntfy

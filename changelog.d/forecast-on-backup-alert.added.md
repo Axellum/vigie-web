@@ -1,0 +1,1 @@
+- The server's monitoring now says when a forecast made of several models runs on its backup.

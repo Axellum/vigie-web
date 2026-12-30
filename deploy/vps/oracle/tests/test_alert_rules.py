@@ -363,6 +363,14 @@ class AlertRulesTests(unittest.TestCase):
                         None if fired is None else round((fired - healthy) / 60, 1), expected[rule.window_s // 60][case]
                     )
 
+    def test_a_forecast_on_its_backup_is_said_without_waking_anyone(self) -> None:
+        block = rule_block("VigieForecastOnBackup")
+        self.assertIn('vigie_api_means_told_total{step!="full"}[1h]', block)
+        self.assertIn("severity: warning", block)
+
+    def test_the_api_probe_leaves_a_source_down_to_vmalert(self) -> None:
+        self.assertIn("'[BODY].status == any(ok, degraded)'", GATUS_FILE.read_text(encoding="utf-8"))
+
     def test_the_french_sources_probe_keeps_its_page_but_no_longer_alerts(self) -> None:
         # Without this, every French outage would send two messages, and the Gatus one would ring at night.
         text = GATUS_FILE.read_text(encoding="utf-8")

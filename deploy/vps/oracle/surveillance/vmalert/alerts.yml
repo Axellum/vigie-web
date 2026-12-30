@@ -200,6 +200,20 @@ groups:
           summary: 'Core provider down: {{ $labels.provider }}'
           description: 'The breaker of {{ $labels.provider }} was not closed while it was asked {{ $value | humanizePercentage }} of the last 90 min.'
 
+      # A forecast made of several models (rain, temperature, direction of the wind, gusts) that runs on its backup: a model
+      # missing or replaced, or the mean given up for the single model (vigie-api ADR 0147 and 0148). The page stays
+      # right, a little less precise: nothing else says it. More than half of the last hour's answers, ten at least.
+      # Always quiet where the counter does not exist yet (vigie-api before ADR 0148).
+      - alert: VigieForecastOnBackup
+        expr: ((sum by (forecast) (increase(vigie_api_means_told_total{step!="full"}[1h])) / (sum by (forecast) (increase(vigie_api_means_told_total[1h])) >= 10)) > 0.5)
+        for: 15m
+        labels:
+          severity: warning
+          service: vigie-api
+        annotations:
+          summary: 'Forecast on backup: {{ $labels.forecast }}'
+          description: '{{ $value | humanizePercentage }} of the {{ $labels.forecast }} of the last hour told without all of its models. Nothing is wrong on the page; see means in /v1/health and the Open-Meteo sync.'
+
       # Remaining non-French providers (French providers have one rule per family, VigieFrenchSourcesDown below):
       # not closed more than half of the last 6 h, for 30 min. A source down for days alerts once, then
       # ntfy-relay repeats it every 6 h.
