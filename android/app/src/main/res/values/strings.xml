@@ -564,6 +564,8 @@
     <string name="look_block_days">Jours</string>
     <string name="look_yesterday">Comparer à hier</string>
     <string name="look_yesterday_hint">Plus chaud ou plus froid qu\'hier, dit sous la température du moment : seulement quand l\'écart se sent, et jusqu\'à 20 h.</string>
+    <string name="look_far_title">Plages suivies à plus de 60 km</string>
+    <string name="look_far_hint">Loin du lieu affiché, une plage suivie n\'est pas sur l\'accueil. Allumez celles à y garder, où que vous soyez : l\'accueil montre la plus proche. Leurs alertes et leurs pages ne changent pas.</string>
     <string name="look_styles_hint">Nuages : le ciel par étage, la lumière et une courbe des températures, comme l\'écran Méridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l\'écran Méridien dans une case par heure et par jour (à partir de demain), les nuages en haut, les températures dessus, l\'arc du soleil rempli de sa lumière, la pluie et le vent à son pied.</string>
     <string name="look_hint">Le dessin est le même pour tous les lieux ; tout est gardé sur ce téléphone.</string>
     <!-- « Accueil » : ses blocs, à ajouter, enlever et déplacer. -->

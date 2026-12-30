@@ -45,7 +45,11 @@ data class GoBeach(val dayStartUtc: Long, val tomorrow: Boolean, val answer: GoA
  * place it is [near], when they are known. A touch opens it on the pages of the followed place that shows it ([holder], its key), as a
  * surf [spot] or as a beach of its list ([beachId]); a spot no page shows, parked by « Ici », has no holder.
  */
-data class FollowedBeach(val at: Place, val holder: String?, val commune: String? = null, val near: String? = null, val spot: CatalogueSpot? = null, val beachId: String? = null)
+data class FollowedBeach(val at: Place, val holder: String?, val commune: String? = null, val near: String? = null, val spot: CatalogueSpot? = null, val beachId: String? = null) {
+  /** What the choice to keep it on the Accueil from afar is kept under ([HomeLook.farBeaches]): its id in the lists, else its point. */
+  val key: String
+    get() = spot?.id ?: beachId ?: at.pointKey
+}
 
 /** One departure of a trip as its answer looks at it (the slot of the site's `routeWindow.ts`). */
 data class TripSlot(
@@ -124,6 +128,18 @@ object GoOrNot {
    */
   fun followedBeach(place: Place, atBeach: Boolean, followed: List<FollowedBeach>): FollowedBeach? =
     if (atBeach) null else followed.minByOrNull { Geo.km(place.lat, place.lon, it.at.lat, it.at.lon) }
+
+  /** Further than this from the place on show, a followed beach is not on its Accueil unless it is asked for (the author, 30/12/2026). */
+  const val NEAR_KM = 60.0
+
+  private fun km(place: Place, b: FollowedBeach): Double = Geo.km(place.lat, place.lon, b.at.lat, b.at.lon)
+
+  /** Those of [followed] that « J'y vais ou pas ? » may answer for at [place]: within [NEAR_KM], and those kept from [afar] (their keys). */
+  fun onHome(place: Place, followed: List<FollowedBeach>, afar: Set<String>): List<FollowedBeach> = followed.filter { it.key in afar || km(place, it) <= NEAR_KM }
+
+  /** Those of [followed] a setting may keep on the Accueil of [place], with how far (km) they are: over [NEAR_KM], once each, the nearest first. */
+  fun far(place: Place, followed: List<FollowedBeach>): List<Pair<FollowedBeach, Double>> =
+    followed.map { it to km(place, it) }.filter { it.second > NEAR_KM }.distinctBy { it.first.key }.sortedBy { it.second }
 
   /** The hours of the day a drawing of the answer may show: from 8:00 to 20:00 at the place. */
   private const val SHOWN_FROM_H = 8

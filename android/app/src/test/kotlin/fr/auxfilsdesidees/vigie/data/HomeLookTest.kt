@@ -47,6 +47,28 @@ class HomeLookTest {
   }
 
   @Test
+  fun `no beach is kept from afar until it is asked for, and the choice stays, one beach at a time`() {
+    // a look of before the setting: none
+    assertEquals(emptySet<String>(), HomeLook.decode("""{"hours":"classic","days":"clouds"}""").farBeaches)
+    val kv = Memory()
+    HomeLookStore(kv).set(HomeLook().fromAfar("santocha", true).fromAfar("43.4832,-1.5586", true)) // vie-privee-ok
+    // the app closed, then opened again, as after an update
+    assertEquals(setOf("santocha", "43.4832,-1.5586"), HomeLookStore(kv).look.value.farBeaches) // vie-privee-ok
+    // another setting does not touch it, nor a ready made Accueil
+    HomeLookStore(kv).let { s ->
+      s.set(s.look.value.copy(againstYesterday = true))
+      s.start(null, HomeTemplate.Mountain)
+    }
+    assertEquals(2, HomeLookStore(kv).look.value.farBeaches.size)
+    // a followed place that is at a beach takes its choice to its new point
+    HomeLookStore(kv).moved(mapOf("43.4832,-1.5586" to "43.4840,-1.5590")) // vie-privee-ok
+    assertEquals(setOf("santocha", "43.4840,-1.5590"), HomeLookStore(kv).look.value.farBeaches) // vie-privee-ok
+    HomeLookStore(kv).let { s -> s.set(s.look.value.fromAfar("santocha", false).fromAfar("43.4840,-1.5590", false)) } // vie-privee-ok
+    // None is the default: it is not written.
+    assertFalse(kv.map.values.any { "far_beaches" in it })
+  }
+
+  @Test
   fun `yesterday stays compared whatever the blocks, and is offered as long as a place shows now`() {
     val store = HomeLookStore(Memory())
     store.set(HomeLook(againstYesterday = true))

@@ -42,7 +42,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   `GET /v1/sea/places?type=bathing` at a beach of mainland France, `GET /v1/points?at=lat,lon,elevation` at the top and
   the foot of an area shown, both in one request (`GET /v1/point?elevation=` for each from a server that does not take the
   altitude), and `GET /v1/avalanches` there; for « J'y vais ou pas ? » at a place that is at no beach, `GET /v1/point` and
-  `GET /v1/vigilances` at the `0.01°` node of the nearest followed beach (again after 15 minutes), found with the list of the
+  `GET /v1/vigilances` at the `0.01°` node of the nearest followed beach, when it is within 60 km or kept there from afar (again after 15 minutes), found with the list of the
   spots and `GET /v1/beaches` around each followed place of France (once a day).
   Nothing is sent but the search typed and the coordinates of the places; the choices stay
   on the phone (the app's private preferences); no account, no tracking. Crash reports
@@ -98,7 +98,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   The added blocks (`ui/HomeExtraBlocks.kt`): a day and its hours, the frise of Heures itself (`ui/DayScreen.kt`); the
   tide, the water, the surf and the swell of the first beach followed; the 0 °C, the avalanches and the snow ahead of the
   area kept or nearest. They read what the Mer and Pistes pages read, only when shown; a block with nothing to say at a
-  place leaves its room, and the settings say why.
+  place leaves its room, and the settings say why. The same page lists the followed beaches over 60 km away, which « J'y vais ou pas ? »
+  does not answer for (`GoOrNot.onHome`), each with a switch that keeps it there all the same.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). The rain until the first noon 12 hours ahead in a few periods
   (« Sec → 14 h 50 », « Pluie faible », « Accalmie »), the hour to come by 5 minutes, AROME-PI by quarter hour (gusts and
