@@ -80,8 +80,8 @@ class FavouritesTest {
   fun `a followed beach over 60 km away is on the Accueil only where it is asked for`() {
     fun beach(id: String, lat: Double, lon: Double) = FollowedBeach(Place(id, lat, lon), null, beachId = id)
     val dax = Place("Dax", 43.71, -1.05)
-    val paris = Place("Paris", 48.8566, 2.3522)
-    val near = beach("near", 43.6486, -1.4433)
+    val paris = Place("Paris", 48.86, 2.35)
+    val near = beach("near", 43.65, -1.44)
     val royan = beach("royan", 45.62, -1.03)
     val nice = beach("nice", 43.69, 7.26)
     val all = listOf(nice, royan, near)
