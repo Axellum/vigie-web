@@ -36,7 +36,8 @@
 	let { data } = $props();
 	const lang = $derived(data.lang);
 	// Where the sea gives no wind or no gusts, those of the weather at the spot (`spotWind.ts`): asked by the browser, and only then,
-	// so that the page costs the weather's share of the day nothing. Without an answer the hours stay as the sea gave them.
+	// from the share of the day of the drawings of the beaches (`scene=1`): the sea lacks its wind at every spot at once when a source
+	// fails, and the share of the home page must not pay for it. Without an answer the hours stay as the sea gave them.
 	let weather = $state.raw<{ id: string; value: PointWeather } | null>(null);
 	$effect(() => {
 		const { id, forecast } = data;
@@ -44,7 +45,7 @@
 		const leaving = new AbortController();
 		void (async () => {
 			try {
-				const response = await fetch(spotWeatherUrl(forecast.spot), { signal: leaving.signal });
+				const response = await fetch(`${spotWeatherUrl(forecast.spot)}&scene=1`, { signal: leaving.signal });
 				if (response.ok) weather = { id, value: (await response.json()) as PointWeather };
 			} catch {
 				// Offline, or the visitor left.

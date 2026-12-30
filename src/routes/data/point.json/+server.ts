@@ -15,7 +15,7 @@ import type { RequestHandler } from './$types';
 /**
  * Weather at a point. The page sends the position already rounded to the weather grid (about 5 km); for a place the visitor
  * keeps (`fine=1`), to the grid of the rain of the hour (about 1 km), kept a shorter time (`getPointFine`). `scene=1`: for the
- * drawing of a beach, whose readings have a share of the day of their own.
+ * drawing of a beach and the page of a spot whose sea has no wind, whose readings have a share of the day of their own.
  */
 export const GET: RequestHandler = async ({ url, cookies, getClientAddress }) => {
 	const read = (name: string) => {

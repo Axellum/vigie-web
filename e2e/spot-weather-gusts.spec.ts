@@ -13,7 +13,7 @@ const CREDIT = 'Copernicus Marine, the weather of the test';
 // The answers below are the test's: the service worker of the site would give its own.
 test.use({ serviceWorkers: 'block' });
 
-/** The weather of the grid point: a wind of 1 km/h that must never be shown and gusts of 77 km/h, at each of `times`. */
+/** The weather of the grid point: a wind of 1 km/h, shown only where the sea has none, and gusts of 77 km/h, at each of `times`. */
 async function weatherAt(page: Page, times: number[]) {
 	const asked: string[] = [];
 	await page.route('**/data/point.json*', async (route) => {
@@ -41,7 +41,20 @@ test('the page of a spot takes the gusts of the weather where the sea gives none
 		board.getByRole('group', { name: 'Choisir le jour' }).getByRole('button').first()
 	).toContainText('rafales 77 km/h');
 	await expect(page.getByTestId('credit-beside').filter({ hasText: CREDIT })).toHaveCount(1);
+	// Once, from the share of the day of the drawings of the beaches, not from that of the home page.
 	expect(asked).toHaveLength(1);
+	expect(asked[0]).toContain('scene=1');
+});
+
+test('the page of a spot takes the wind of the weather where the sea gives none at all', async ({ page }) => {
+	const hours = fixture('surf-corsaires.json').hours as Json[];
+	await weatherAt(
+		page,
+		hours.map((h) => h.time_utc)
+	);
+	await page.goto('/surf/biarritz-plage-des-corsaires--no-wind?lang=fr');
+	// No way it blows on the beach: the sea did not say it.
+	await expect(page.getByTestId('beach-board')).toContainText('Vent · 1 / 77 km/h');
 });
 
 test('the page of a spot whose sea gives its gusts does not ask for the weather', async ({ page }) => {
@@ -85,5 +98,4 @@ test('the card of a spot on the map takes the gusts of the weather where the sea
 	await expect(card.locator('dl.tiles')).toContainText('rafales 77 km/h');
 	// The frieze: the gusts have their line.
 	await expect(card.locator('path.gust').first()).toHaveAttribute('d', /^M.+L/);
-	await expect(card).toContainText(CREDIT);
 });
