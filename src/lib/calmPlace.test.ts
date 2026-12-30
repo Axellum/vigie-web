@@ -101,6 +101,14 @@ describe('a calm place', () => {
 			{ date: '2027-01-01', rainMm: 3 }
 		];
 		expect(say(place({ daily }))?.[0]).toBe('Pas de pluie prévue avant vendredi');
+		for (const day of [
+			{ code: 95, rainMm: 0 },
+			{ code: 73, rainMm: 0 },
+			{ code: 61, rainMm: null }
+		])
+			expect(say(place({ daily: [{ date: '2026-12-31', rainProbabilityPct: 10, ...day }] }))?.[0]).toBe(
+				'Pas de pluie prévue avant demain'
+			);
 		expect(say(place({ hourly: hours({}, 12) }))?.[0]).toBe('Pas de pluie prévue jusqu’à demain 2 h');
 	});
 

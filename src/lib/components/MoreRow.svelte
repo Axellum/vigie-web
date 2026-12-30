@@ -24,14 +24,17 @@
 	let row: HTMLDetailsElement;
 	const open = $derived(openRows.has(id));
 	onMount(() => {
-		// Opened before the page was up.
+		// Opened before the page was up: its state is written below only, never while the page comes alive.
 		const touched = row.open;
 		openRows.start();
 		if (touched) openRows.set(id, true);
 	});
+	$effect(() => {
+		row.open = open;
+	});
 </script>
 
-<details bind:this={row} data-row={id} {open} ontoggle={(e) => openRows.set(id, e.currentTarget.open)}>
+<details bind:this={row} data-row={id} ontoggle={(e) => openRows.set(id, e.currentTarget.open)}>
 	<summary>
 		<h3>{title}</h3>
 		<span class="hint">{hint}</span>

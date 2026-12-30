@@ -80,7 +80,7 @@ test('the snow of each day is on the drawing of the mountain, with its amount on
 });
 
 /** The point of Chamonix, dry and calm for three days but for what `over` changes of an hour (counted from the one under way). */
-async function dry(page: Page, over: Record<number, Record<string, unknown>> = {}) {
+async function dry(page: Page, over: Record<number, Record<string, unknown>> = {}, days: object[] = []) {
 	await page.clock.setFixedTime(new Date(NOW * 1000));
 	await page.context().route(
 		(url) => url.pathname === '/data/point.json',
@@ -104,8 +104,9 @@ async function dry(page: Page, over: Record<number, Record<string, unknown>> = {
 			json.rainHourly = json.codeHourly = json.shortTerm = json.storms = null;
 			for (const w of json.probabilities?.windows ?? [])
 				for (const k of Object.keys(w)) if (k.endsWith('Pct')) w[k] = 0;
-			for (const d of json.daily)
-				Object.assign(d, { rainMm: 0, rainProbabilityPct: 0, snowfallCm: 0, code: 2 });
+			(json.daily as object[]).forEach((d, i) =>
+				Object.assign(d, { rainMm: 0, rainProbabilityPct: 0, snowfallCm: 0, code: 2 }, days[i])
+			);
 			json.rain = {
 				...json.rain,
 				rate5mMmH: null,
@@ -154,4 +155,36 @@ test('the rain of the hour and its forecast come back as soon as something is ex
 	const weather = await dry(page, { 4: { precipMm: 1.2, weatherCode: 61 } });
 	await expect(weather.locator('.steps')).toBeVisible({ timeout: 15_000 });
 	await expect(weather.getByTestId('calm-place')).toHaveCount(0);
+});
+
+test.describe('before the page is alive', () => {
+	test.use({ serviceWorkers: 'block' });
+
+	test('a row opened while the code still loads stays open', async ({ page }) => {
+		let release = () => {};
+		const held = new Promise<void>((done) => (release = done));
+		await page.route(/\/_app\/.*\.js$/, async (route) => {
+			await held;
+			await route.continue();
+		});
+		await page.goto(BEACH, { waitUntil: 'commit' });
+		const row = page.locator('[data-row="surf.hours"]');
+		await row.locator(':scope > summary').click();
+		await expect(row).toHaveAttribute('open');
+		release();
+		// Alive: the row is kept in the browser from then on.
+		await expect
+			.poll(() => page.evaluate(() => localStorage.getItem('vigie-open-rows')))
+			.toBe('["surf.hours"]');
+		await expect(row).toHaveAttribute('open');
+	});
+});
+
+test('a day without an amount where rain is likely says its chance', async ({ page }) => {
+	const weather = await dry(page, {}, [{}, { rainProbabilityPct: 60 }]);
+	await expect(weather.getByTestId('calm-place')).toContainText('Pas de pluie prévue avant demain', {
+		timeout: 15_000
+	});
+	await expect(weather.locator('.days tbody tr').nth(1)).toContainText(/60\s%/);
+	await expect(weather.locator('.days tbody tr').nth(0)).toContainText('sec');
 });

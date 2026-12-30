@@ -102,7 +102,13 @@
 							>{#if wetDay(d.rainMm)}{fmt.unit(
 									d.rainMm,
 									'mm'
-								)}{:else if saidDry(d.rainMm, d.rainProbabilityPct) && !d.snowfallCm}{tr('day.dry')}{/if}</td
+								)}{:else if saidDry(d.rainMm, d.rainProbabilityPct) && !d.snowfallCm}{tr(
+									'day.dry'
+								)}{:else if d.rainMm != null && d.rainProbabilityPct != null && !d.snowfallCm}<!-- No amount, and rain likely all the same: its chance, or the day would look unknown. -->{fmt.unit(
+									d.rainProbabilityPct,
+									'%',
+									0
+								)}{/if}</td
 						>
 						<td class="num data">{fmt.wind(d.windMaxKmh)}</td>
 					</tr>

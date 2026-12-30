@@ -176,8 +176,9 @@
 
 	/** The drawing of the mountain, for the few areas that have one. */
 	const scene = $derived(area ? (sceneOf(area.id) ?? mountainKindOf(area)) : undefined);
-	/** The browser could not draw it. */
-	let sceneFailed = $state(false);
+	/** The area whose drawing did not come; the next area has its own. */
+	let undrawn = $state<string | null>(null);
+	const sceneFailed = $derived(undrawn != null && undrawn === area?.id);
 	const drawable = $derived(!!scene && !sceneFailed);
 	/**
 	 * The drawing says the days, their snow and the rain of the hour: the figures wait in a row. Without it, or with a weather that has
@@ -505,7 +506,7 @@
 						: null}
 					dayNote={snowOfDay}
 					first={rainFirstLine}
-					bind:failed={sceneFailed}
+					bind:failed={() => sceneFailed, (failed) => (undrawn = failed ? (area?.id ?? null) : null)}
 					{w}
 					waiting={weather.status === 'loading' || weather.id !== area.id}
 					{now}
@@ -685,7 +686,7 @@
 					<p class="warn">{tr('mountain.expiredNote')}</p>
 					{@render official()}
 				{:else if bra.kind === 'none'}
-					<p class="muted">{avalancheText(lang, 'none')}</p>
+					{#if !otherBulletins}<p class="muted">{avalancheText(lang, 'none')}</p>{/if}
 					{@render official()}
 				{:else if bra.kind === 'unreadable'}
 					<p class="warn">{avalancheText(lang, 'unavailable')}</p>

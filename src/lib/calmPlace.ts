@@ -2,7 +2,7 @@
 // while they would have nothing to show (« Pas de pluie prévue avant samedi », the owner, 2026-12-30). The rule is the Android
 // app's (`DetailsBoard.calm`): the whole of it comes back as soon as anything is expected within six hours by any of the sources, even
 // where a finer one does not have it, and wherever one of them is missing or old.
-import { servedHours, soonSaid, type DayHour } from './dayPage';
+import { KEPT, servedHours, soonSaid, type DayHour } from './dayPage';
 import { LIKELY_PCT, likelyRain, rainAhead, WET } from './rainAhead';
 import type { PointWeather } from './types';
 import { translator, type Lang } from './i18n';
@@ -62,7 +62,9 @@ function firstFall(w: PointWeather, hours: DayHour[], now: number, seen: number,
 		if (
 			d.date > dateAt(now, offset) &&
 			(((d.rainMm != null || d.rainProbabilityPct != null) && !saidDry(d.rainMm, d.rainProbabilityPct)) ||
-				(d.snowfallCm ?? 0) > 0)
+				(d.snowfallCm ?? 0) > 0 ||
+				// Its icon too: snow, ice and storms whatever the amount, any rain without one.
+				(d.code != null && (KEPT(d.code) || (d.code >= FALLS && d.rainMm == null))))
 		) {
 			const start = Date.parse(`${d.date}T00:00:00Z`) / 1000 - offset;
 			const first = Math.min(...falls.map((f) => f.at));

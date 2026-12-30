@@ -20,7 +20,7 @@ const alert = (id: string, level: string | null) => ({ id, source: 'meteofrance'
 
 describe('the line of the coastal warnings', () => {
 	it('gives each warning with its level, in the colour of the highest', () => {
-		const said = line({ status: 'alerts', alerts: [alert('a', 'YELLOW'), alert('b', 'ORANGE')] });
+		const said = line({ status: 'ok', alerts: [alert('a', 'YELLOW'), alert('b', 'ORANGE')] });
 		expect(said.tone).toBe('orange');
 		expect(said.text).toContain('Vigilance côtière en cours');
 		expect(said.text).toMatch(/jaune.*orange/);
@@ -28,7 +28,7 @@ describe('the line of the coastal warnings', () => {
 
 	it('says that they could not be read, and nothing when they were and there is none', () => {
 		expect(line({ status: 'unknown', alerts: [] }).text).not.toBe('');
-		expect(line({ status: 'none', alerts: [] }).text).toBe('');
+		expect(line({ status: 'ok', alerts: [] }).text).toBe('');
 	});
 
 	it('is over the sea on the page of a spot, out of its folded rows', () => {
