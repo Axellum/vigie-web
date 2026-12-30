@@ -149,9 +149,11 @@ The user chooses the places and their spots; two home screen widgets show one of
   read at the beach (sea, swell, water, wind, air, UV, showers, current, sun; the tide and the bathing water in mainland
   France), its 24 hours and its 7 days with the UV. Pistes: a chip per area kept (else the nearest) and the next one,
   « + n autour » for the list; an area shows its lifts and heights, a sentence (the top and the foot now, the avalanche
-  level at its heights, the snow to come), the top and the foot, the avalanche level and the 0 °C, the bulletin (the
+  level at its heights, the snow to come), the mountain in section with the ribbon of its 72 hours, moved by a finger (no button plays
+  them: a player stays on the map) and a line of the wind and the feels-like, which it does not draw, never folded, the snow on the ground, the bulletin (the
   levels by height with the area's top and foot, the slopes of each problem, two highlights, the trend, a link to the
-  whole bulletin), 24 hours at the top and at the foot with the 0 °C, 7 days at the top with the fresh snow
+  whole bulletin), 24 hours at the top and at the foot with the 0 °C, 7 days at the top with the fresh snow; the two
+  blocks of the top and the foot, and the tile of the 0 °C, stay only where no section can say them
   (`ui/board/NearbyBoard*.kt`). The hours and the days are the Accueil's columns. Each read is asked when its page shows
   it, its copy on the phone first (`data/Nearby.kt`, a folder of its own, two days at most): the catalogues once a day,
   the sea of the place every 15 minutes, a beach every 10, an area every 15 and its bulletin every 30, after a minute
