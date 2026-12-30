@@ -24,9 +24,11 @@ const COMMUNES_WAIT_MS = 1500;
 // when it was read (`copy`), and the page is then kept 30 s; the verdicts' own note says what the API says of its providers.
 export const load: PageServerLoad = async ({ params, url, setHeaders, getClientAddress }) => {
 	const reads: Reading[] = [];
+	let windAwaited = false;
 	const surfRead = getSurfOverview().then(
 		(read): SurfSpotNow[] => {
 			reads.push(read);
+			windAwaited = read.windAwaited ?? false;
 			return read.value.spots;
 		},
 		(e): null => {
@@ -81,7 +83,7 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, getClientA
 			? 'no-store'
 			: pageCacheControl(
 					copy,
-					overview ? 'public, max-age=300, s-maxage=600' : 'public, max-age=60, s-maxage=60'
+					overview && !windAwaited ? 'public, max-age=300, s-maxage=600' : 'public, max-age=60, s-maxage=60'
 				)
 	});
 	return { activity, overview, surf, communes, asked: wanted, rangeDenied, copy };

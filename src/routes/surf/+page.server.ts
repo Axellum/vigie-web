@@ -11,10 +11,12 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 	let overview: SurfOverview | null = null;
 	let spots: SurfSpots | null = null;
 	const reads: Reading[] = [];
+	let windAwaited = false;
 	try {
 		const read = await getSurfOverview();
 		reads.push(read);
 		overview = read.value;
+		windAwaited = read.windAwaited ?? false;
 	} catch (e) {
 		if (!(e instanceof ApiError)) throw e;
 	}
@@ -31,7 +33,9 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 	setHeaders({
 		'cache-control': pageCacheControl(
 			copy,
-			overview || spots ? 'public, max-age=300, s-maxage=600' : 'public, max-age=60, s-maxage=60'
+			(overview || spots) && !windAwaited
+				? 'public, max-age=300, s-maxage=600'
+				: 'public, max-age=60, s-maxage=60'
 		)
 	});
 	return { overview, spots, copy };

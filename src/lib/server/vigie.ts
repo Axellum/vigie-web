@@ -34,6 +34,7 @@ import {
 	type TownWeather
 } from '#lib/townWeather.js';
 import { beachTidesFromApi, type BeachTidesAnswer } from '#lib/placeMarks.js';
+import { lacksWind, spotsWithTownWind } from '#lib/sea/spotWind.js';
 import { TOWNS_NOW_MAX_AGE_S, townsNowFresh, townsNowFromApi, type TownsNowAnswer } from '#lib/townsNow.js';
 import {
 	skiAreaSizes,
@@ -188,6 +189,7 @@ import { BoundedBudgetMap, SlidingBudget } from './budget';
 import { VisitorBudget } from './visitorBudget';
 import { TtlCache, type Cached, type ReadOptions } from './cache';
 import { mapLimit } from './mapLimit';
+import { within } from './within';
 import {
 	recordBudgetExhausted,
 	recordUpstreamRequest,
@@ -2169,8 +2171,33 @@ export function getSurfSpots(): Promise<Cached<SurfSpots>> {
 	);
 }
 
-/** Every spot in short, north to south: its current hour and its best slot of the next three days. */
-export function getSurfOverview(): Promise<Cached<SurfOverview>> {
+/** The longest the list of the spots waits for the weather of the towns, which only fills the wind the sea did not give. */
+const SPOTS_WIND_WAIT_MS = 1500;
+/** How long a browser or a proxy keeps a list whose wind is awaited (`getSurfOverview`), as long as the site keeps the towns. */
+export const SPOTS_WIND_AWAITED_S = 60;
+
+/**
+ * Every spot in short, north to south: its current hour and its best slot of the next three days. Where the sea gives no wind or
+ * no gusts, those of the weather of the spot's cell at the same hour (`spotWind.ts`), from the snapshot of the towns: it holds
+ * nearly every beach, and the site keeps it for the map, so a whole list costs one shared reading and no point of any share. A spot
+ * it does not hold keeps what the sea gave. `windAwaited`: that weather was late or not there, so the answer is not to be kept
+ * longer than `SPOTS_WIND_AWAITED_S` by a browser or a proxy.
+ */
+export async function getSurfOverview(): Promise<Cached<SurfOverview> & { windAwaited?: true }> {
+	const read = await readSurfOverview();
+	const { spots, attribution } = read.value;
+	if (!lacksWind(spots.flatMap((s) => s.now ?? []))) return read;
+	const towns = (await within(getTownsNow(), SPOTS_WIND_WAIT_MS))?.answer;
+	if (!towns?.usable) return { ...read, windAwaited: true };
+	const { spots: said, borrowed } = spotsWithTownWind(spots, towns);
+	if (!borrowed) return read;
+	return {
+		...read,
+		value: { ...read.value, spots: said, attribution: joinCredits([attribution, towns.attribution]) }
+	};
+}
+
+function readSurfOverview(): Promise<Cached<SurfOverview>> {
 	return cache.get(
 		'surf-overview',
 		TTL_S.surfOverview * 1000,

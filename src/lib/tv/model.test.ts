@@ -187,6 +187,27 @@ describe('the screen of a spot', () => {
 		expect(fishing.slot).toMatch(/^demain /);
 	});
 
+	it('says the gusts of the weather, already read for the sky, where the sea has none', () => {
+		const lost = {
+			...forecast,
+			hours: forecast.hours.map((h) => ({ ...h, wind: { ...h.wind, gust: null } }))
+		};
+		const blown = { ...sky, hourly: forecast.hours.map((h) => ({ t: h.t, windKmh: 1, windGustKmh: 74.08 })) };
+		const said = (point: unknown) =>
+			buildScreen(input({ forecast: fresh(lost), sky: point ? fresh(point as typeof sky) : null })).wind!;
+		// The wind and its side stay those of the sea; the bars of the coming hours have their gusts too.
+		expect(said(blown).gustKn).toBeCloseTo(40, 5);
+		expect(said(blown).kn).toBe(s.wind!.kn);
+		expect(said(blown).relative).toBe(s.wind!.relative);
+		expect(said(blown).bars.every((b) => b.gustPct != null)).toBe(true);
+		// A weather that is old is said old once its wind is on the screen, and only then.
+		const old = { value: blown as typeof sky, stale: true, fetchedAt: NOW * 1000 };
+		expect(buildScreen(input({ forecast: fresh(lost), sky: old })).stale).toBe(true);
+		expect(buildScreen(input({ sky: old })).stale).toBe(false);
+		// Without the weather nothing is made up.
+		expect(said(null).gustKn).toBeNull();
+	});
+
 	it('gives the sky, the sun, the day theme at 11:06 and the daylight windows', () => {
 		expect(s.sky).toMatchObject({ label: 'Couvert', rise: '7\u00a0h\u00a050', set: '17\u00a0h\u00a047' });
 		expect(s.theme).toBe('day');

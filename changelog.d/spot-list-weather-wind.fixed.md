@@ -1,0 +1,1 @@
+- Sea: the list of the spots, the pins of the sea map and the television screens show the wind of the weather where the forecast of the sea has none, and the screen of a spot its gusts, as the page of a spot does. A whole list costs one reading the site already shares, no reading of its own.
