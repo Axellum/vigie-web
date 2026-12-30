@@ -44,7 +44,8 @@ export function withWeatherWind<T extends { t: number; wind: Wind }>(
 
 /**
  * The spots of a list with the wind to show at their current hour, from the snapshot of the weather of the towns: the row of the
- * cell of the spot, and only where it is of the same hour. A spot whose cell is not in it keeps what the sea gave.
+ * cell of the spot, read less than an hour from the hour of the spot (at the start of an hour the last reading is still of the
+ * quarter before it). A spot whose cell is not in it keeps what the sea gave.
  */
 export function spotsWithTownWind(
 	spots: readonly SurfSpotNow[],
@@ -65,7 +66,8 @@ export function spotsWithTownWind(
 	const said = spots.map((spot) => {
 		if (!spot.now || !lacksWind([spot.now])) return spot;
 		const air = cells.get(cellKey(snapToGrid(spot)));
-		const read = withWeatherWind([spot.now], air && [air]);
+		const near = air && Math.abs(air.t - spot.now.t) < 3600;
+		const read = withWeatherWind([spot.now], near ? [{ ...air, t: spot.now.t }] : null);
 		if (!read.borrowed) return spot;
 		borrowed = true;
 		return { ...spot, now: read.hours[0] };

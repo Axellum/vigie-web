@@ -21,6 +21,7 @@ describe('the wind of the list of the spots', () => {
 	let spots: unknown[];
 	let rowTime: number;
 	let townsStatus: number;
+	let townsLate: boolean;
 
 	beforeEach(() => {
 		vi.resetModules();
@@ -28,12 +29,14 @@ describe('the wind of the list of the spots', () => {
 		asked = [];
 		rowTime = HOUR;
 		townsStatus = 200;
+		townsLate = false;
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (input: string | URL) => {
 				const path = new URL(String(input)).pathname;
 				asked.push(path);
 				const towns = path === '/v1/towns/weather';
+				if (towns && townsLate) await new Promise(() => undefined);
 				const body = towns
 					? {
 							status: 'ok',
@@ -57,7 +60,8 @@ describe('the wind of the list of the spots', () => {
 		vi.unstubAllGlobals();
 	});
 
-	const read = async () => (await (await import('./vigie')).getSurfOverview()).value;
+	const readAll = async () => (await import('./vigie')).getSurfOverview();
+	const read = async () => (await readAll()).value;
 
 	it('is that of the weather of its cell where the sea has none, in one reading for the whole list', async () => {
 		spots = [
@@ -90,6 +94,33 @@ describe('the wind of the list of the spots', () => {
 		rowTime = HOUR - 3600;
 		spots = [spot('no-wind', 43.65, NONE)];
 		expect((await read()).spots[0].now?.wind.speed).toBeNull();
+	});
+
+	it('takes the reading of the quarter before the hour, the last one at the start of an hour', async () => {
+		rowTime = HOUR - 900;
+		spots = [spot('no-wind', 43.65, NONE)];
+		expect((await read()).spots[0].now?.wind.speed).toBe(30);
+	});
+
+	it('says that the wind is awaited when the weather is late or not there, so that the answer is kept a minute', async () => {
+		spots = [spot('no-wind', 43.65, NONE)];
+		expect((await readAll()).windAwaited).toBeUndefined();
+		vi.resetModules();
+		townsStatus = 503;
+		expect((await readAll()).windAwaited).toBe(true);
+		const { GET } = await import('../../routes/data/surf.json/+server');
+		const answer = await GET({} as Parameters<typeof GET>[0]);
+		expect(answer.headers.get('cache-control')).toContain('s-maxage=60,');
+	});
+
+	it('does not wait long for a weather that is late', async () => {
+		townsLate = true;
+		spots = [spot('no-wind', 43.65, NONE)];
+		const began = performance.now();
+		const got = await readAll();
+		expect(performance.now() - began).toBeLessThan(2500);
+		expect(got.windAwaited).toBe(true);
+		expect(got.value.spots[0].now?.wind.speed).toBeNull();
 	});
 
 	it('keeps the list as the sea gave it when the weather does not answer', async () => {

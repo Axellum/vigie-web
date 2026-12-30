@@ -200,6 +200,10 @@ describe('the screen of a spot', () => {
 		expect(said(blown).kn).toBe(s.wind!.kn);
 		expect(said(blown).relative).toBe(s.wind!.relative);
 		expect(said(blown).bars.every((b) => b.gustPct != null)).toBe(true);
+		// A weather that is old is said old once its wind is on the screen, and only then.
+		const old = { value: blown as typeof sky, stale: true, fetchedAt: NOW * 1000 };
+		expect(buildScreen(input({ forecast: fresh(lost), sky: old })).stale).toBe(true);
+		expect(buildScreen(input({ sky: old })).stale).toBe(false);
 		// Without the weather nothing is made up.
 		expect(said(null).gustKn).toBeNull();
 	});

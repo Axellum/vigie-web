@@ -2173,19 +2173,22 @@ export function getSurfSpots(): Promise<Cached<SurfSpots>> {
 
 /** The longest the list of the spots waits for the weather of the towns, which only fills the wind the sea did not give. */
 const SPOTS_WIND_WAIT_MS = 1500;
+/** How long a browser or a proxy keeps a list whose wind is awaited (`getSurfOverview`), as long as the site keeps the towns. */
+export const SPOTS_WIND_AWAITED_S = 60;
 
 /**
  * Every spot in short, north to south: its current hour and its best slot of the next three days. Where the sea gives no wind or
  * no gusts, those of the weather of the spot's cell at the same hour (`spotWind.ts`), from the snapshot of the towns: it holds
  * nearly every beach, and the site keeps it for the map, so a whole list costs one shared reading and no point of any share. A spot
- * it does not hold, or an answer that is late, keeps what the sea gave.
+ * it does not hold keeps what the sea gave. `windAwaited`: that weather was late or not there, so the answer is not to be kept
+ * longer than `SPOTS_WIND_AWAITED_S` by a browser or a proxy.
  */
-export async function getSurfOverview(): Promise<Cached<SurfOverview>> {
+export async function getSurfOverview(): Promise<Cached<SurfOverview> & { windAwaited?: true }> {
 	const read = await readSurfOverview();
 	const { spots, attribution } = read.value;
 	if (!lacksWind(spots.flatMap((s) => s.now ?? []))) return read;
 	const towns = (await within(getTownsNow(), SPOTS_WIND_WAIT_MS))?.answer;
-	if (!towns?.usable) return read;
+	if (!towns?.usable) return { ...read, windAwaited: true };
 	const { spots: said, borrowed } = spotsWithTownWind(spots, towns);
 	if (!borrowed) return read;
 	return {
