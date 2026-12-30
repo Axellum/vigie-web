@@ -456,6 +456,12 @@ class HomeLookStore(private val kv: KeyValue, private val clockMs: () -> Long = 
     if (before?.let { it.place !in known } == true) keep(null)
   }
 
+  /** Forgets, of the beaches kept from afar, those that are no longer [followed] (their keys): one that gets its star back months later starts anew. */
+  fun keepFar(followed: Collection<String>) {
+    val afar = state.value.farBeaches
+    if (!followed.containsAll(afar)) set(state.value.copy(farBeaches = afar.filter(followed::contains).toSet()))
+  }
+
   /** What was there before the changes made from [place], while they are recent ([SPELL_MS]): older, they were meant for every place. */
   private fun begun(place: String): Before? = before?.takeIf { it.place == place && clockMs() - it.ms in 0 until SPELL_MS }?.let { Before(it.place, it.others, it.mine, clockMs()) }
 
@@ -488,7 +494,7 @@ class HomeLookStore(private val kv: KeyValue, private val clockMs: () -> Long = 
     if (taken.value.keys.any { it in touched }) aside(follow(taken.value))
     // A followed place that is at a beach is kept from afar by its point.
     val afar = state.value.farBeaches
-    if (afar.any { it in keys }) set(state.value.copy(farBeaches = afar.map(::now).toSet()))
+    if (afar.any { it in touched }) set(state.value.copy(farBeaches = follow(afar.associateWith { true }).keys))
     before?.takeIf { it.place in keys }?.let { keep(Before(now(it.place), it.others, it.mine, it.ms)) }
   }
 

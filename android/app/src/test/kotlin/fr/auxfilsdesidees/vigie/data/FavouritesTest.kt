@@ -86,7 +86,7 @@ class FavouritesTest {
     val nice = beach("nice", 43.69, 7.26)
     val all = listOf(nice, royan, near)
     fun shown(place: Place, vararg afar: String) = GoOrNot.followedBeach(place, false, GoOrNot.onHome(place, all, afar.toSet()))?.beachId
-    // within 60 km, by itself; from Paris, none, and the page asks for nothing of them
+    // within 60 km, by itself; from Paris, none
     assertEquals("near", shown(dax))
     assertNull(shown(paris))
     // the one asked for is there from Paris, though another followed one is nearer

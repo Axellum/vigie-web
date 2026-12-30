@@ -63,9 +63,26 @@ class HomeLookTest {
     // a followed place that is at a beach takes its choice to its new point
     HomeLookStore(kv).moved(mapOf("43.4832,-1.5586" to "43.4840,-1.5590")) // vie-privee-ok
     assertEquals(setOf("santocha", "43.4840,-1.5590"), HomeLookStore(kv).look.value.farBeaches) // vie-privee-ok
-    HomeLookStore(kv).let { s -> s.set(s.look.value.fromAfar("santocha", false).fromAfar("43.4840,-1.5590", false)) } // vie-privee-ok
+    // one switched off leaves the other
+    HomeLookStore(kv).let { s -> s.set(s.look.value.fromAfar("santocha", false)) }
+    assertEquals(setOf("43.4840,-1.5590"), HomeLookStore(kv).look.value.farBeaches) // vie-privee-ok
+    HomeLookStore(kv).let { s -> s.set(s.look.value.fromAfar("43.4840,-1.5590", false)) } // vie-privee-ok
     // None is the default: it is not written.
     assertFalse(kv.map.values.any { "far_beaches" in it })
+  }
+
+  @Test
+  fun `a beach no longer followed is not kept from afar when it comes back, and a place that takes its point does not take its choice`() {
+    val kv = Memory()
+    HomeLookStore(kv).set(HomeLook().fromAfar("santocha", true).fromAfar("a", true).fromAfar("b", true))
+    // the star taken away: forgotten at the next start, the others stay
+    HomeLookStore(kv).keepFar(listOf("a", "b", "another"))
+    assertEquals(setOf("a", "b"), HomeLookStore(kv).look.value.farBeaches)
+    // « c », never kept, comes to the point of « a », gone; then two swap theirs, one of them kept
+    HomeLookStore(kv).moved(mapOf("c" to "a"))
+    assertEquals(setOf("b"), HomeLookStore(kv).look.value.farBeaches)
+    HomeLookStore(kv).moved(mapOf("b" to "d", "d" to "b"))
+    assertEquals(setOf("d"), HomeLookStore(kv).look.value.farBeaches)
   }
 
   @Test
