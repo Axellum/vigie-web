@@ -44,7 +44,7 @@ def fetch(url: str, timeout: float) -> tuple[int, bytes]:
     req = urllib.request.Request(url, headers={"User-Agent": "vigie-home-watch"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.status, resp.read(65536)
+            return resp.status, resp.read(1 << 20)  # /v1/health is 57 kB, more when sources fail: cut short, it is no JSON
     except urllib.error.HTTPError as exc:
         return exc.code, b""
 

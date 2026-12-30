@@ -366,6 +366,8 @@ class AlertRulesTests(unittest.TestCase):
     def test_a_forecast_on_its_backup_is_said_without_waking_anyone(self) -> None:
         block = rule_block("VigieForecastOnBackup")
         self.assertIn('vigie_api_means_told_total{step!="full"}[1h]', block)
+        self.assertIn(">= 10)) > 0.5)", block)
+        self.assertIn("for: 15m", block)
         self.assertIn("severity: warning", block)
 
     def test_the_api_probe_leaves_a_source_down_to_vmalert(self) -> None:
