@@ -219,8 +219,9 @@ object PlaceParser {
     return ClimateRecent(station(root["station"].objOrNull()), days.lastOrNull(), m?.get("month").int(), m?.get("tmin_mean_c").dbl(), m?.get("tmax_mean_c").dbl(), root["attribution"].str(), days, status!!)
   }
 
+  /** As [recent], an answer that says the rivers could not be read is an error, not a place without a river. */
   fun water(text: String): WaterLevels? {
-    val root = available(text) ?: return null
+    val root = available(text, readNow = true) ?: return null
     val rivers =
       root["rivers"].arr().mapNotNull { it.objOrNull() }.mapNotNull { r ->
         RiverStation(
@@ -252,8 +253,9 @@ object PlaceParser {
     return WaterLevels(rivers, main?.get("code").str(), series, main?.get("month").int(), main?.get("month_mean_flow_m3s").dbl(), g, root["attribution"].str())
   }
 
+  /** As [recent], an answer that says the risks could not be read is an error, not a place without a risk. */
   fun risks(text: String): PlaceRisks? {
-    val root = available(text) ?: return null
+    val root = available(text, readNow = true) ?: return null
     // The risks Géorisques names for the place (`present`), as the Home Assistant integration keeps them.
     fun list(key: String) =
       root[key].arr().mapNotNull { it.objOrNull() }.filter { it["present"].bool() == true }.mapNotNull { r ->
@@ -385,7 +387,13 @@ object PlaceParser {
 
   private fun station(o: JsonObject?): ClimateStation? = o?.let { ClimateStation(it["name"].str(), it["distance_km"].dbl(), it["active"].bool() != false, it["id"].str(), it["altitude_m"].dbl()) }
 
-  private fun available(text: String): JsonObject? = Json.parseToJsonElement(text).obj().takeIf { it["status"].str() == "available" }
+  /** The answer when it is `available`, else null; with [readNow], one its source did not answer (`unavailable`) throws. */
+  private fun available(text: String, readNow: Boolean = false): JsonObject? {
+    val root = Json.parseToJsonElement(text).obj()
+    val status = root["status"].str()
+    check(!readNow || status != "unavailable") { "not read: $status" }
+    return root.takeIf { status == "available" }
+  }
 
   private fun JsonElement.obj(): JsonObject = this as? JsonObject ?: JsonObject(emptyMap())
 

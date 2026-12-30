@@ -396,4 +396,22 @@ class GoBlockTest {
     // An answer still on the page once signed out: the card comes back when it goes, not before.
     assertTrue(hidden(GoBlock.told(route, trip(read(at(9)), at(9)), signedIn = false)))
   }
+
+  @Test
+  fun `warnings read without the weather answer for themselves, and leave the forecast its age`() {
+    fun snap(readUtc: Long, vararg w: Vigilance) = snapshot(at(9), warnings(readUtc, *w).copy(fetchedAtUtc = readUtc))
+    // The weather of 9, the warnings of 9:40: nothing in force, and a forecast under an hour old.
+    assertTrue(said(snap(at(9, 40)), at(9, 41)) is GoAnswer.Yes)
+    assertEquals(GoAnswer.Unknown(GoAnswer.Unread.Rain), said(snap(at(10, 5)), at(10, 5)))
+    assertTrue(said(snap(at(10, 5), warning("RED", at(10), at(18))), at(10, 5)) is GoAnswer.Warned)
+    // The clock put back since the last of the two reads: nothing tells the age of the weather any more.
+    assertTrue(said(snap(at(9, 40)), at(9, 30)) is GoAnswer.Unknown)
+  }
+
+  @Test
+  fun `warnings that the last read did not bring give no yes, and what they held is still said`() {
+    fun snap(vararg w: Vigilance) = snapshot(at(9), warnings(at(8, 55), *w).copy(fetchedAtUtc = at(8, 55), kept = true))
+    assertEquals(unread, said(snap(), at(9)))
+    assertTrue(said(snap(warning("ORANGE", at(8), at(17))), at(9)) is GoAnswer.Warned)
+  }
 }

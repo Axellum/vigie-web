@@ -139,9 +139,9 @@ object WidgetModel {
   internal fun dayAt(p: PointNow, nowUtc: Long): Boolean? =
     (p.hours.firstOrNull { nowUtc >= it.timeUtc && nowUtc < it.timeUtc + 3600 } ?: p.hours.firstOrNull())?.isDay
 
-  /** « il y a 8 h », « il y a 3 j ». */
+  /** « lue il y a 12 min », « 8 h », « 3 j ». */
   private fun ago(s: Long): String {
-    val (n, fr, en) = if (s < 48 * 3600) Triple(s / 3600, "h", "h") else Triple(s / 86_400, "j", "d")
+    val (n, fr, en) = if (s < 3600) Triple(maxOf(s / 60, 1), "min", "min") else if (s < 48 * 3600) Triple(s / 3600, "h", "h") else Triple(s / 86_400, "j", "d")
     return Lang.pick("lue il y a $n\u00A0$fr", "read $n\u00A0$en ago")
   }
 
@@ -160,7 +160,7 @@ object WidgetModel {
           until = Vigil.moment(v, nowUtc, s.point.utcOffsetS),
           detail = v.labels.joinToString(" · "),
           more = v.more,
-          ago = if (readUtc > 0L && nowUtc - readUtc > WarningsRead.MAX_AGE_S) ago(nowUtc - readUtc) else null,
+          ago = v.keptUtc?.let { ago(nowUtc - minOf(it, readUtc)) } ?: if (readUtc > 0L && (s.vigilances?.kept == true || nowUtc - readUtc > WarningsRead.MAX_AGE_S)) ago(nowUtc - readUtc) else null,
         )
       Vigil.State.None -> Warnings(v.state, null, Lang.pick("Aucune vigilance en cours", "No warnings in force"), null, "", 0)
       Vigil.State.NoSource -> Warnings(v.state, null, Lang.pick("Pas de vigilance officielle lue ici", "No official warnings here"), null, "", 0)

@@ -543,7 +543,9 @@ const DATA_NOT_HERE: Record<string, string> = {
 function cachedAnswers(): string[] {
 	const DATA_ROOT = join(ROUTES, 'data');
 	return filesOf(DATA_ROOT, (n) => n === '+server.ts')
-		.filter((file) => /\b(?:cacheHeaders|radarListHeaders)\(/.test(readFileSync(file, 'utf8')))
+		.filter((file) =>
+			/\b(?:cacheHeaders|radarListHeaders|avalanchesHeaders)\(/.test(readFileSync(file, 'utf8'))
+		)
 		.map((file) =>
 			relative(DATA_ROOT, file)
 				.replace(/\\/g, '/')

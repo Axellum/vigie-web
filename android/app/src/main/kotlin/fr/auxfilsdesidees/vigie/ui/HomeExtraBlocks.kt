@@ -127,7 +127,7 @@ private fun goCards(state: HomeState.Ready, place: FollowedPlace, choices: Choic
   LaunchedEffect(around, spots) { if (spots) nearby.ask(around, 24 * 60 * MIN, NearbyParser::beaches) }
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val beach =
-    remember(state, place.place, reads[around.first], now) { GoBlock.beach(snap, place.place, reads[around.first].of<Catalogue<NearBeach>>()?.items.orEmpty(), state.failed, now) } ?: followedCard(place, choices, now, nearby)
+    remember(state, place.place, reads[around.first], now) { GoBlock.beach(snap, place.place, reads[around.first].of<Catalogue<NearBeach>>()?.items.orEmpty(), state.warningsFailed, now) } ?: followedCard(place, choices, now, nearby)
 
   val trips = LocalGoTrip.current ?: return GoShown(listOfNotNull(beach))
   val saved by trips.routes.collectAsStateWithLifecycle()

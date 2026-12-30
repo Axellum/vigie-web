@@ -52,6 +52,7 @@
     <string name="vigil_unknown_short">État actuel des vigilances inconnu</string>
     <string name="vigil_no_end">sans heure de fin</string>
     <string name="vigil_open">Voir les vigilances en détail</string>
+    <string name="vigil_phone_time">Heures données à l\'heure de ce téléphone.</string>
     <string name="vigil_title">Vigilances %1$s</string>
     <string name="vigil_title_here">Vigilances ici</string>
     <string name="vigil_hide">Replier les vigilances</string>
@@ -737,6 +738,18 @@
     <plurals name="settings_alerts_on"><item quantity="one">%1$d active</item><item quantity="many">%1$d actives</item><item quantity="other">%1$d actives</item></plurals>
     <string name="settings_advanced">Avancé</string>
     <string name="settings_advanced_what">unités, repos</string>
+    <!-- The consent to the crash reports (2026-12-29): asked once, changed in the settings. Nothing leaves without a yes. -->
+    <string name="privacy_title">Confidentialité</string>
+    <string name="privacy_page">Page de confidentialité du site</string>
+    <string name="crash_ask">Envoyer les rapports de plantage ?</string>
+    <string name="crash_send">Envoyer les rapports de plantage</string>
+    <string name="crash_why">Avec un oui, quand Vigie s\'arrête d\'un coup, un rapport part chez Google (Firebase Crashlytics) pour corriger l\'erreur.</string>
+    <string name="crash_what">Il contient l\'erreur, l\'état du téléphone (modèle, version d\'Android, mémoire, batterie, langue, réseau), la version de l\'appli et un identifiant tiré au hasard. Vigie n\'y met ni vos lieux ni votre compte.</string>
+    <string name="crash_settings">Même sans plantage, l\'appli lit parfois les réglages de cet outil chez Google et y enregistre un identifiant tiré au hasard.</string>
+    <string name="crash_change">Sans « oui », rien de tout cela ne part. Vous pourrez changer d\'avis dans les réglages, à « Confidentialité ».</string>
+    <string name="crash_yes">Oui</string>
+    <string name="crash_no">Non</string>
+    <string name="crash_hint">Éteint, rien de ce qui suit ne part. Allumé, quand Vigie s\'arrête d\'un coup, un rapport part chez Google (Firebase Crashlytics) pour corriger l\'erreur.</string>
     <string name="settings_terms">Conditions d\'utilisation</string>
     <string name="settings_terms_site">sur le site</string>
     <string name="settings_source">Code source</string>

@@ -45,9 +45,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   `GET /v1/vigilances` at the `0.01°` node of the nearest followed beach (again after 15 minutes), found with the list of the
   spots and `GET /v1/beaches` around each followed place of France (once a day).
   Nothing is sent but the search typed and the coordinates of the places; the choices stay
-  on the phone (the app's private preferences); no account, no tracking. A crash of the release build sends a crash
-  report to Firebase Crashlytics (the stack, the phone's model and Android version, an identifier drawn at install;
-  never a place nor an account), only when built with the Firebase config below. A place with a bell (below) is one
+  on the phone (the app's private preferences); no account, no tracking. Crash reports
+  leave only with the person's yes ([below](#crash-reports)). A place with a bell (below) is one
   exception: its name and point go to the site, with the phone's notification address. A phone linked to an account
   (below) is the other: the site keeps its notification address with the account.
 - The frame, as the Home Assistant card (chosen by the author on 27/11/2026 among three sketches): nothing fixed around
@@ -207,7 +206,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   when the screen is idle after its first frame, not when the map opens. A touch on a spot, a
   followed place or a town of the base map opens its sheet from the bottom (half the screen, or most of it pulled up):
   the beach as the Mer tab draws it, or the town's weather as the Accueil (`/v1/point`), read when it opens and again
-  after 10 minutes. A beach has « À la plage » over its weather, as the Home Assistant card and the site do (the next two
+  after 10 minutes. The official warnings over a town or a ski area have their own read: they show when the weather
+  fails, and those of the last read stay as the last known when theirs does. A beach has « À la plage » over its weather, as the Home Assistant card and the site do (the next two
   waters of its pill, its waves, its water, its UV, the class of its bathing water; `BeachPartView`), nothing of the sea
   for a beach of a lake; a ski area has the depth of the snow at its top with the day of Météo-France's model. Its star
   follows it, in the followed places the app already has (`data/Favourites.kt`): a spot joins the nearest followed place within 60 km, else it comes with its town (the site's, as « Ici »), which becomes a
@@ -241,6 +241,12 @@ The user chooses the places and their spots; two home screen widgets show one of
   down to the place's spots, in the app's folder that the phone's backup leaves out). It shows at once at the next
   launch while the network answers, and stays when it does not, with when it was read, in the head of every tab: « Données
   d'hier 18 h 05 · Pas de réponse du serveur… ». A failed or unreadable read never replaces it; a place no longer followed loses its copy.
+  The official warnings have a read of their own: when the weather alone fails, those just read take the place of the ones in the
+  copy and are said as of now, « none in force » too, beside a weather that keeps its age and its error; a page already open has them
+  as soon as they are read, and without any weather to show, the page of the failure says them. A place that moved (« Ici ») never gets
+  those of another point. When they alone fail, those of the copy stay as the last known, with when they were read, and an empty list
+  then reads « non lues », never « none in force ». A 200 is not a read of every source: the warnings of one that gave the API nothing
+  (`unavailable` in `coverage`) stay as the last known beside the new ones, on the map and for a followed beach too (`data/KeptWarnings.kt`).
   The screen then reads as of that time (the frise, the days, the warnings); the rain of the hour to come, past 30
   minutes, reads « non lue ».
 - The home screen widget « Vigie · mon lieu » (Glance): its place is chosen among the followed places when it is
@@ -390,9 +396,6 @@ npx firebase-tools crashlytics:mappingfile:upload --app=<the app's Firebase id> 
   app/build/outputs/mapping/release/mapping.txt
 ```
 
-Crashlytics collects only from the release build made with the Firebase config (irebase_crashlytics_collection_enabled,
-set in `app/build.gradle.kts`): never from the debug, benchmark or profiling builds.
-
 The app carries a baseline profile (`app/src/main/baseline-prof.txt`): the classes and methods of its start, of the
 first place chosen and of the sea map, which the phone compiles ahead of time when it installs the app (Google Play
 uses it, `androidx.profileinstaller` installs it otherwise). It is written on a phone with Android 13 or newer by the
@@ -410,6 +413,46 @@ To see its effect on a phone after `adb install`: start the app once, then
 `adb shell cmd package compile --reset fr.auxfilsdesidees.vigie.bench` goes back to the app without it.
 
 Write it again when the start or the map change much; an old profile still works, it only covers less.
+
+### Crash reports
+
+Nothing goes to Google for the crash reports before the person says yes, nor after a no, nor without an answer
+(`crash/CrashReports.kt`). « Envoyer les rapports de plantage ? » comes once over the Accueil: after the steps of the first
+launch, or at the first opening by the app's icon of a version that did not ask yet, never when a notification, a widget or
+a shared route opened the app. The answer changes in « Réglages », « Confidentialité », « Envoyer les rapports de plantage »
+(“Settings”, “Privacy”, “Send crash reports”). Only the release build made with the Firebase config has anything to send,
+hence the question and the setting (`fr.auxfilsdesidees.vigie.crash_reports`, set in `app/build.gradle.kts`): never the
+debug, benchmark or profiling builds.
+
+- Without a yes, Crashlytics is off (`firebase_crashlytics_collection_enabled` is false in the manifest of every build). A
+  crash is only written on the phone. At each start without a yes, before Firebase starts, all that Crashlytics and Google's
+  queue kept is deleted: what a version up to 50, which did not ask, left waiting for the network too
+  (`crash/CrashFiles.kt`).
+- With a yes, what was left is deleted first, then Crashlytics is turned on. A crash sends the stack, the state of the phone
+  (model, Android version, memory, storage, battery, language and country, kind of network and operator), the version of the
+  app and identifiers drawn at random; the app adds no place and no account.
+- With a yes and without a crash, the app now and then reads Crashlytics' settings at Google. That request carries the phone's
+  model, the versions of Android and of the app, where the app was installed from, and an identifier drawn at random; the
+  phone's Firebase installation, another one, is registered there too.
+- A no after a yes takes effect at once, crash of the running app included: only an upload already on its way can still arrive.
+- No copy of the app's memory leaves, a yes included: it holds the places and the account's session. Android 17 makes one for
+  Crashlytics when the app runs out of memory; from its version 21.1.0 Crashlytics uploads it when Google's settings say so,
+  without looking at the consent in 21.1.0, after a yes in 21.1.1. The app stays on 21.0.1, the last version without that
+  code (`firebaseCrashlytics` in `gradle/libs.versions.toml`; a test fails if the code comes back), and deletes such copies at
+  each start.
+- The signal the Firebase Sessions library sends at each opening is off for good (`firebase_sessions_enabled`), a yes included:
+  Crashlytics' share of sessions without a crash stays empty.
+- The answer stays out of the backups: a new phone asks again.
+
+The notifications do not depend on this answer. The phone registers with Google (Firebase Cloud Messaging, which gives it its
+address, and the same Firebase installation) in three cases:
+
+- the person turns a bell or an alert on;
+- the person signs in to their account, when Android lets the app notify, which it does by itself before Android 13; the
+  address is asked again each time the account is read;
+- the person saves a route without an account, whether the app may notify or not.
+
+From then on Firebase renews the address by itself.
 
 ### Notifications need a Firebase config
 
@@ -478,6 +521,7 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `data/PlacesStore.kt` | the followed places and their spots, and every change to them (tested on the JVM) |
 | `data/Beach.kt` | a beach of the Mer tab: its four answers cut down and kept, read back, asked again (tested on the JVM) |
 | `data/OfflineCopies.kt` | the last good read of each place, kept on the phone for the launch and the offline (tested on the JVM) |
+| `data/KeptWarnings.kt` | the official warnings still known of a source that gave the API no answer, joined to the new ones (tested on the JVM) |
 | `data/Geo.kt` | distances, the nearest spots, the rounding of a position (tested on the JVM) |
 | `data/GeoGeometry.kt` | point-in-polygon and flat-plane degree distance helpers matching the site's `src/lib/avalancheRegions.ts` (tested on the JVM) |
 | `data/AvalancheRegions.kt` | resolves a kept place's avalanche massif locally via `regionAt` and `cell_regions`; triggers border reads from the `0.01°` node alone (`nodeNearBorder`, tested on the JVM) |
@@ -496,6 +540,10 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `widget/WidgetConfigActivity.kt` | the choice of the widget's place and of its next hours or days, when it is placed or reconfigured |
 | `ui/HomeViewModel.kt` | the app's state: choices saved at each change, each place read on its own |
 | `ui/FirstLaunch.kt` | the two steps of the first launch: the place, then its spots |
+| `crash/CrashReports.kt` | the consent to the crash reports: the answer kept, when the question comes, and what follows from it |
+| `crash/Crashlytics.kt` | Firebase Crashlytics as that consent drives it: on, off |
+| `crash/CrashFiles.kt` | what Crashlytics and Google's queue keep on the phone, deleted before Firebase starts or after a no |
+| `ui/CrashReportsSheet.kt` | the question, over the Accueil |
 | `ui/SettingsScreen.kt` | « Réglages », its headings, and « Pages »; the shared pieces (preview, lists in order) are in `ui/SettingsPieces.kt` |
 | `ui/PlacesScreen.kt` | « Mes lieux », and the place search shared with the first launch |
 | `ui/BellsSection.kt` | the bell of each place, its four choices, and the part « Notifications » of that page |

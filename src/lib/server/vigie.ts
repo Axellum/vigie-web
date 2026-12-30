@@ -52,7 +52,7 @@ import {
 import { eventsFromApi, type WorldEvents } from '#lib/events.js';
 import { auroraFromApi, ovalFromApi, type Aurora } from '#lib/sky.js';
 import { droughtFromApi, type DroughtResponse } from '#lib/drought.js';
-import { avalanchesFromApi, type AvalanchesResponse } from '#lib/avalanches.js';
+import { avalanchesFromApi, bulletinEnd, type AvalanchesResponse } from '#lib/avalanches.js';
 import { catnatFromApi, type CatNatResponse } from '#lib/catnat.js';
 import { climateRecentFromApi, RAIN_DAYS, RAIN_MAX_KM, type ClimateRecent } from '#lib/analysis.js';
 import { climateElevation, climateFromApi, type ClimateResponse } from '#lib/climate.js';
@@ -2782,12 +2782,32 @@ export function getClimateRecent(lat: number, lon: number): Promise<Cached<Clima
 	);
 }
 
+/** The seconds before the first of the bulletins of an answer ends (none: no limit): past it no copy passes for fresh, the API has the next one. */
+export function avalanchesLeftS(answer: AvalanchesResponse | null): number {
+	const ends = [answer, ...(answer?.cellRegions ?? [])].flatMap((a) => a?.bulletins.map(bulletinEnd) ?? []);
+	return Math.max(
+		0,
+		Math.min(...ends.flatMap((end) => (end == null ? [] : [Math.floor(end - Date.now() / 1000)])))
+	);
+}
+
+/** The Cache-Control of the bulletins: their own times, none of them past the end of one. */
+export function avalanchesHeaders(answer: AvalanchesResponse): Record<string, string> {
+	if (answer.stale) return cacheHeaders(TTL_S.avalanches, true);
+	const left = avalanchesLeftS(answer);
+	const age = Math.min(TTL_S.avalanches / 2, left);
+	return {
+		'cache-control': `public, max-age=${age}, s-maxage=${Math.min(TTL_S.avalanches, left)}, stale-while-revalidate=${Math.min(TTL_S.avalanches * 2, left - age)}`
+	};
+}
+
 /** The official avalanche bulletin of one snapped position (SLF and Avalanche.report areas only). */
 export function getAvalanches(lat: number, lon: number): Promise<Cached<AvalanchesResponse | null>> {
 	const cell = snapToGrid({ lat, lon });
 	return pointCache.get(
 		`avalanches:${cell.lat},${cell.lon}`,
-		TTL_S.avalanches * 1000,
+		(answer: AvalanchesResponse | null) =>
+			Math.max(60_000, Math.min(TTL_S.avalanches, avalanchesLeftS(answer)) * 1000),
 		async () => {
 			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon), ...cellQuery });
 			return avalanchesFromApi(await getJson(`/v1/avalanches?${query}`, 15_000));

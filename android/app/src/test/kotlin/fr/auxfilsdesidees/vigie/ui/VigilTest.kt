@@ -173,6 +173,36 @@ class VigilTest {
   }
 
   @Test
+  fun `an hour has the warnings that start or end inside it`() {
+    val h20 = 1795374000L // Sunday 20 h
+    fun said(w: Vigilance, vararg hours: Long) = hours.map { Vigil.at(listOf(w), it).size }
+    // From 20 h 41 to Monday 16 h 20: « maintenant, 20 h » has it, as the hour of 16 h, not that of 19 h nor of 17 h.
+    val red = warning("RED", h20 + 41 * 60, h20 + 20 * 3600 + 20 * 60)
+    assertEquals(listOf(0, 1, 1, 1, 0), said(red, h20 - 3600, h20, h20 + 3600, h20 + 20 * 3600, h20 + 21 * 3600))
+    // On the hour, at both ends: the hour before has nothing of it, nor the one after.
+    assertEquals(listOf(0, 1, 0), said(warning("RED", h20, h20 + 3600), h20 - 3600, h20, h20 + 3600))
+    // Over midnight, the last hour of a day and the first of the next; and whole inside one hour.
+    assertEquals(listOf(0, 1, 1, 0), said(warning("RED", h20 + 3 * 3600 + 1800, h20 + 4 * 3600 + 1200), h20 + 2 * 3600, h20 + 3 * 3600, h20 + 4 * 3600, h20 + 5 * 3600))
+    assertEquals(listOf(0, 1, 0), said(warning("RED", h20 + 600, h20 + 1200), h20 - 3600, h20, h20 + 3600))
+    // A start or an end alone; without any, the banner says it, no hour does.
+    assertEquals(listOf(0, 1, 1), said(warning("RED", h20 + 60, null), h20 - 3600, h20, h20 + 3600))
+    assertEquals(listOf(1, 1, 0), said(warning("RED", null, h20 + 60), h20 - 3600, h20, h20 + 3600))
+    assertEquals(listOf(0), said(warning("RED", null, null), h20))
+  }
+
+  @Test
+  fun `the hour a warning starts in says from when, the next ones until when`() {
+    val h20 = 1795374000L
+    val red = warning("RED", h20 + 41 * 60, h20 + 20 * 3600)
+    assertEquals("dès 20${nb}h${nb}41", Vigil.hourWords(red, h20, now, off))
+    // Under way since 20 h 41, at 20 h 50.
+    assertEquals("jusqu'à demain 16${nb}h", Vigil.hourWords(red, h20, h20 + 50 * 60, off))
+    assertEquals("jusqu'à demain 16${nb}h", Vigil.hourWords(red, h20 + 3600, now, off))
+    assertEquals("dès 23${nb}h${nb}30", Vigil.hourWords(warning("RED", h20 + 3 * 3600 + 1800, null), h20 + 3 * 3600, now, off))
+    assertNull(Vigil.hourWords(warning("RED", h20, null), h20 + 3600, now, off))
+  }
+
+  @Test
   fun `the label is the site's word, else the issuer's without its level`() {
     assertEquals("Canicule", Vigil.label(warning("YELLOW", null, null, phenomenon = "other", event = "Vigilance jaune canicule")))
     assertEquals("Autre", Vigil.label(warning("YELLOW", null, null, phenomenon = null)))
@@ -263,5 +293,66 @@ class VigilTest {
     assertEquals(true, inWords(null, false))
     assertEquals(true, inWords(read.copy(covered = false), false))
     assertEquals(true, inWords(read, true))
+  }
+
+  @Test
+  fun `the page counts its time from the last of its two reads, the weather or the warnings`() {
+    val point = PointNow(now, off, null, null, null, null, null, null, null, null, null, emptyList())
+    fun snap(phoneAhead: Long, warningsAt: Long?, warningsUtc: Long = 0L) =
+      Snapshot(Place("Test", 48.0, -3.0), point, emptyList(), spotsStale = false, vigilances = Vigilances(true, false, emptyList(), null, serverUtc = warningsUtc, fetchedAtUtc = warningsAt), fetchedAtUtc = now + phoneAhead)
+    for (ahead in listOf(-7200L, 0L, 7200L)) {
+      // Read together, or the warnings 40 minutes after the weather, or 40 minutes before it: a minute after the last read.
+      assertEquals("$ahead", now + 60, Vigil.nowUtc(snap(ahead, null, now), now + ahead + 60))
+      assertEquals("$ahead", now + 2460, Vigil.nowUtc(snap(ahead, now + ahead + 2400, now + 2400), now + ahead + 2460))
+      assertEquals("$ahead", now + 60, Vigil.nowUtc(snap(ahead, now + ahead - 2400, now - 2400), now + ahead + 60))
+      // An answer the server did not date has the time of its own read, never that of the weather beside it.
+      assertEquals("$ahead", now + ahead - 2400, Vigil.referenceServerUtc(snap(ahead, now + ahead - 2400)))
+    }
+    // The phone was two hours ahead when the weather was read, and is on time since: the warnings read after tell the time.
+    assertEquals(now + 2460, Vigil.nowUtc(snap(7200, now + 2400, now + 2400), now + 2460))
+  }
+
+  @Test
+  fun `warnings that the last read did not bring are the last known, however young`() {
+    val point = PointNow(now, off, null, null, null, null, null, null, null, null, null, emptyList())
+    val orange = Vigilances(true, false, listOf(warning("ORANGE", now - 3600, now + 3600)), null, serverUtc = now - 300, fetchedAtUtc = now - 300)
+    val snap = Snapshot(Place("Test", 48.0, -3.0), point, emptyList(), spotsStale = false, vigilances = orange, fetchedAtUtc = now)
+    assertEquals(false, Vigil.isStale(snap, now, hasError = false))
+    val kept = snap.copy(vigilances = orange.copy(kept = true))
+    assertEquals(true, Vigil.isStale(kept, now, hasError = false))
+    assertEquals(now - 300, Vigil.readUtc(kept, now))
+  }
+
+  @Test
+  fun `a warning whose source is silent is the last known, what was read beside it is of now`() {
+    val river = warning("RED", null, null, "flood").copy(keptUtc = now - 7200)
+    val wind = warning("ORANGE", now - 3600, now + 3600)
+    fun report(vararg w: Vigilance, stale: Boolean = false) = Vigil.report(Vigilances(true, false, w.toList(), null, serverUtc = now), now, stale)
+    val alone = report(river)
+    assertEquals(listOf<Any?>(Vigil.Status.LastKnownWarnings, Vigil.Status.StatusUnknown, now - 7200), listOf(alone.status, Vigil.rest(alone), Vigil.toldUtc(alone, now)))
+    // Stronger than what was read now, it is still what the banner says; the other one is counted.
+    assertEquals(listOf<Any?>(Vigil.Status.LastKnownWarnings, "RED", 1, now - 7200), report(wind, river).let { listOf(it.status, it.view.level, it.view.more, it.view.keptUtc) })
+    // Weaker, or as strong, the banner is of now, and the hours without a warning are still not all clear.
+    for ((mine, old) in listOf(wind to river.copy(level = "YELLOW"), wind.copy(level = "RED") to river)) {
+      val both = report(old, mine)
+      assertEquals(listOf<Any?>(Vigil.Status.Warnings, mine.level, listOf("Vent"), 1, null), both.view.let { listOf(both.status, it.level, it.labels, it.more, it.keptUtc) })
+      assertEquals(Vigil.Status.StatusUnknown, Vigil.rest(both))
+      assertEquals(now, Vigil.toldUtc(both, now))
+    }
+    // An answer that is old itself is not younger than it says.
+    assertEquals(now - 7200, Vigil.toldUtc(report(river, stale = true), now - 600))
+    assertEquals(now - 9000, Vigil.toldUtc(report(river, stale = true), now - 9000))
+  }
+
+  @Test
+  fun `the day says when the warnings it shows were last known`() {
+    val river = warning("RED", null, null, "flood").copy(keptUtc = now - 7200)
+    val wind = warning("ORANGE", now - 3600, now + 3600)
+    assertEquals(null, Vigil.knownUtc(listOf(wind), stale = false, readUtc = now))
+    assertEquals(now - 7200, Vigil.knownUtc(listOf(wind, river), stale = false, readUtc = now))
+    // The whole read is not one of now.
+    assertEquals(now - 600, Vigil.knownUtc(listOf(wind), stale = true, readUtc = now - 600))
+    assertEquals(now - 7200, Vigil.knownUtc(listOf(river), stale = true, readUtc = now - 600))
+    assertEquals(null, Vigil.knownUtc(emptyList(), stale = true, readUtc = now - 600))
   }
 }

@@ -58,11 +58,14 @@ object RainWords {
             ?: Lang.pick("En pause : pluie non lue", "Paused: rain unread"),
           Kind.Paused,
         )
-      rule.state == "outside" ->
-        State(Lang.pick("Hors zone : pas de prévision immédiate ici", "Outside coverage: no nowcast here"), Kind.Paused)
+      rule.state == "outside" -> State(OUTSIDE, Kind.Paused)
       else ->
         State(Lang.pick("En attente : première lecture dans 5${NBSP}min au plus", "Waiting: first read within 5${NBSP}min"), Kind.Waiting)
     }
+
+  /** Said of an alert the server cannot watch, and of one about to be made there ([fr.auxfilsdesidees.vigie.data.AlertZones]). */
+  val OUTSIDE: String
+    get() = Lang.pick("Hors zone : pas de prévision immédiate ici", "Outside coverage: no nowcast here")
 
   /** « 20 min », « 2 h », « 3 j » (« 3 d » in English). */
   private fun since(s: Long): String =

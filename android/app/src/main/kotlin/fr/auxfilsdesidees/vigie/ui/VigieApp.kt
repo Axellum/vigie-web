@@ -32,6 +32,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -372,12 +373,13 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
       // The fourth tab follows the place: « Plages » by the sea, « Pistes » near a ski area, « Mer » where spots are followed.
       AskCatalogues(place.place, place.spots.isNotEmpty(), nearby)
       val fourth = fourthOf(place.place, place.spots.isNotEmpty(), nearby)
+      val pull = remember(viewModel, nearby) { PagePull(viewModel::refresh, nearby) }
       CompositionLocalProvider(LocalFourth provides fourth) {
       when (tab) {
         Tab.Home,
-        Tab.Details -> HomePager(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
+        Tab.Details -> HomePager(app, viewModel, sea, nearby, pull, tab, onTab, onSettings, onWarnings)
         Tab.Hours ->
-          PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
+          PlaceContent(app.stateOf(place), tab, pull) {
             CardHead(it, tab, onTab, null, onSettings, onWarnings)
             HoursTab(it, followsSpots = place.spots.isNotEmpty())
           }
@@ -391,7 +393,7 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
               unstarred = null
             }
           }
-          PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
+          PlaceContent(app.stateOf(place), tab, pull) {
             unstarred?.let { n ->
               UnstarBar(n.text) {
                 viewModel.undoUnstar(n.undo)
@@ -406,9 +408,9 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
           }
         }
         Tab.Place ->
-          PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
+          PlaceContent(app.stateOf(place), tab, pull) {
             // « Lieu » is there in France only (overseas included): elsewhere the tab shown last gives way to the Accueil.
-            if (PlaceBoard.available(it.snapshot.point)) CardHead(it, tab, onTab, null, onSettings, onWarnings) { PlacePage(it.snapshot, nearby) }
+            if (PlaceBoard.available(it.snapshot.point)) CardHead(it, tab, onTab, null, onSettings, onWarnings) { PlacePage(it, nearby) }
             else LaunchedEffect(Unit) { onTab(Tab.Home) }
           }
       }
@@ -424,7 +426,7 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
  * notification or a widget asked for another one at the same moment (a touched rain alert opened the Détails of « Ici »).
  */
 @Composable
-private fun HomePager(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
+private fun HomePager(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, pull: PagePull, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
   val places = app.choices.places
   val count by rememberUpdatedState(places.size)
   val pager = remember { PagerState(currentPage = app.choices.current) { count } }
@@ -433,11 +435,11 @@ private fun HomePager(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel
   HorizontalPager(pager, Modifier.fillMaxSize(), key = { places.getOrNull(it)?.key ?: it }) { page ->
     val f = places.getOrNull(page)
     if (f != null) {
-      PlaceContent(app.stateOf(f), tab, viewModel::refresh) {
+      PlaceContent(app.stateOf(f), tab, pull) {
         // The card of a journey, on the Accueil of « Ici » only (sketch B of the voyage plan).
         val travel = app.choices.travel
         val journey: (@Composable () -> Unit)? =
-          if (f.place.here && travel.card != TravelCard.NONE && tab == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel, hasError = it.error != null) }) else null
+          if (f.place.here && travel.card != TravelCard.NONE && tab == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel, hasError = it.warningsFailed) }) else null
         // The warnings open for the place shown: its page is the current place once settled, select it anyway.
         val analysis =
           if (analysisShown(it.snapshot, nearby)) ({
@@ -473,22 +475,22 @@ private fun analysisShown(snap: Snapshot, nearby: NearbyViewModel): Boolean {
  * its top for each [tab]: the rain tile opens the Détails at the top of the card, not in the middle of it.
  */
 @Composable
-private fun PlaceContent(state: HomeState, tab: Tab, onRefresh: () -> Unit, content: @Composable (HomeState.Ready) -> Unit) {
+private fun PlaceContent(state: HomeState, tab: Tab, pull: PagePull, content: @Composable (HomeState.Ready) -> Unit) {
   when (state) {
     HomeState.Loading -> Centered { CircularProgressIndicator(color = VigieColors.Accent); Text(stringResource(R.string.loading), color = VigieColors.Text2) }
     is HomeState.Failed ->
       Centered {
         Text(state.message, color = VigieColors.Text, textAlign = TextAlign.Center)
-        TextButton(onClick = onRefresh) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+        FailedFoot(state, pull::all)
       }
-    is HomeState.Ready -> Refreshable(state, tab, onRefresh) { content(state) }
+    is HomeState.Ready -> Refreshable(state, tab, pull::all) { content(state) }
   }
 }
 
 @Composable
 private fun Centered(content: @Composable () -> Unit) {
   Column(
-    Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
       .padding(horizontal = evenSide()).padding(24.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -588,11 +590,10 @@ private fun CardHead(
   val snap = state.snapshot
   val p = snap.point
   val wallNowUtc = rememberWallNowUtc()
-  val vigilNow = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
-  val stale = Vigil.isStale(snap, vigilNow, state.error != null)
+  val vigilNow = Vigil.nowUtc(snap, wallNowUtc)
   // The official warnings of the place (`/v1/vigilances`), never `local_alert_level`, a level Vigie works out over a wide
   // radius: on 22/11/2026 it said green at Ajaccio while Météo-France had the wind in orange there.
-  val said = HeadWarnings.of(snap, vigilNow, stale)
+  val said = HeadWarnings.of(state, vigilNow)
   val read = readNote(state, wallNowUtc)
   val tabs = LocalSettings.current.bar(tab.page) { (it != AppPage.Details || DetailsBoard.available(p, wallNowUtc)) && (it != AppPage.Place || PlaceBoard.available(p)) }.map(Tab::of)
   val shown = if (tab in tabs) tab else Tab.Home
@@ -702,7 +703,7 @@ private fun CardHead(
       if (clock) HomeClock(p.utcOffsetS, at = then, onNow = onNow)
       if (tab == Tab.Home || tab == Tab.Details) {
         fun readTime(ref: Long) = if (ref > 0L) Words.readTime(ref, vigilNow, p.utcOffsetS) else null
-        said.place?.let { StaysNow(then != null, line = Vigil.oneLine(it.status)) { WarningBanner(it, vigilNow, p.utcOffsetS, readTime(Vigil.readUtc(snap, vigilNow)), onOpen = onWarnings) } }
+        said.place?.let { StaysNow(then != null, line = Vigil.oneLine(it.status)) { WarningBanner(it, vigilNow, p.utcOffsetS, readTime(Vigil.toldUtc(it, Vigil.readUtc(snap, vigilNow))), onOpen = onWarnings) } }
         said.beach?.let { StaysNow(then != null) { WarningBanner(it, vigilNow, p.utcOffsetS, readTime(snap.favourite?.generatedUtc ?: 0L), onOpen = onBeachWarning) } }
         said.hazards?.let { StaysNow(then != null) { HazardNotice(it, onWarnings) } }
       }
@@ -771,7 +772,7 @@ internal class ReadNote(val text: String, val color: Color, val ownLine: Boolean
 internal fun readNote(state: HomeState.Ready, wallNowUtc: Long = rememberWallNowUtc()): ReadNote {
   val p = state.snapshot.point
   val hasTime = p.serverUtc > 0L
-  val now = Vigil.effectiveNowUtc(wallNowUtc, p.serverUtc, state.snapshot.fetchedAtUtc)
+  val now = Vigil.nowUtc(state.snapshot, wallNowUtc)
   val readTime = if (hasTime) Words.readTime(p.serverUtc, now, p.utcOffsetS) else null
   val old = hasTime && now - p.serverUtc >= Words.OLD_READ_S
   return when {
@@ -822,9 +823,8 @@ private fun HomeTab(
   val snap = state.snapshot
   val p = snap.point
   val now = rememberWallNowUtc()
-  val vigilNow = Vigil.effectiveNowUtc(now, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
-  val stale = Vigil.isStale(snap, vigilNow, state.error != null)
-  val warnings = HeadWarnings.of(snap, vigilNow, stale)
+  val vigilNow = Vigil.nowUtc(snap, now)
+  val warnings = HeadWarnings.of(state, vigilNow)
   val hasDetails = DetailsBoard.available(p, now)
   val openRain = LocalOpenRain.current
   // The alert switched on: « Prévenu · 15 min »; off or none: « Me prévenir ».

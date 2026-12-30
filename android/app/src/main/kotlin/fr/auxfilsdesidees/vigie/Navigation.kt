@@ -37,6 +37,7 @@ import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.ui.AlertsScreen
 import fr.auxfilsdesidees.vigie.ui.AppColorsScreen
 import fr.auxfilsdesidees.vigie.ui.BellLink
+import fr.auxfilsdesidees.vigie.ui.CrashReportsQuestion
 import fr.auxfilsdesidees.vigie.ui.DayScreen
 import fr.auxfilsdesidees.vigie.ui.GoTripViewModel
 import fr.auxfilsdesidees.vigie.ui.HomeLookScreen
@@ -122,10 +123,17 @@ fun MainNavigation(
     if (placeAsked.value == null) viewModel.refreshIfStale()
     onStopOrDispose {}
   }
+  // The Plages and Pistes tab, where the fourth tab is not « Mer »: its reads on a share of `/v1/point` of their own, four a minute.
+  val nearby: NearbyViewModel = viewModel { NearbyViewModel(AppData.nearby(context, baseUrl), KeptNearby(AppData.settings(context))) }
   val lifecycleOwner = LocalLifecycleOwner.current
-  LaunchedEffect(lifecycleOwner, viewModel) {
+  LaunchedEffect(lifecycleOwner, viewModel, nearby) {
     lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-      launch { networkBack(context).collect { viewModel.networkBack() } }
+      launch {
+        networkBack(context).collect {
+          viewModel.networkBack()
+          nearby.networkBack()
+        }
+      }
       while (true) {
         delay(HomeViewModel.TICK_MS)
         viewModel.tick()
@@ -162,15 +170,13 @@ fun MainNavigation(
 
   // The beaches of the Sea page, read when it shows one.
   val sea: SeaViewModel = viewModel { SeaViewModel(AppData.beaches(context, baseUrl)) }
-  // The Plages and Pistes tab, where the fourth tab is not « Mer »: its reads on a share of `/v1/point` of their own, four a minute.
-  val nearby: NearbyViewModel = viewModel { NearbyViewModel(AppData.nearby(context, baseUrl), KeptNearby(AppData.settings(context))) }
   // The sea map: its base map read once, its pins again when it opens after ten minutes; its search of towns is the site's.
   // Its sheets read `/v1/point` (a town's weather, a beach's water) on a share of their own, four a minute.
   val seaMap: SeaMapViewModel = viewModel {
     val places = AppData.repository(context, baseUrl, siteUrl)
     val gate = PointGate()
     SeaMapViewModel(
-      SeaMapReader(baseUrl, siteUrl, gate, styles = AppData.mapStyles(context), io = Dispatchers.IO, copies = AppData.mapCopies(context)),
+      SeaMapReader(baseUrl, siteUrl, gate, styles = AppData.mapStyles(context), io = Dispatchers.IO, copies = AppData.mapCopies(context), knownWarnings = places::knownWarnings),
       { q -> places.searchPlaces(q).first },
       BeachReader(baseUrl, fetch = gate.gated(VigieRepository::httpGet)),
       kept = AppData.settings(context),
@@ -315,6 +321,8 @@ fun MainNavigation(
                 if (backStack.lastOrNull() == Main) backStack.add(MapPage)
               },
             )
+            val app by viewModel.app.collectAsStateWithLifecycle()
+            CrashReportsQuestion(ready = !app.firstLaunch)
           }
           entry<Settings> {
             SettingsScreen(

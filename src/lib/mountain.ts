@@ -1,7 +1,15 @@
 // The page of one ski area as the sketch "Montagne B": its cross-section from the foot to the top with the snow the model gives
 // at both and the altitude where the bulletin's danger changes, the slopes the bulletin names, and the neighbouring areas of the
 // same massif. Pure, so that the tests and the page share it; a value the API did not give is left out.
-import { changesInTheDay, ratingBands, type AvalancheBulletin, type AvalanchesResponse } from './avalanches';
+import {
+	answerInForce,
+	avalancheOfPlace,
+	bulletinEnd,
+	changesInTheDay,
+	ratingBands,
+	type AvalancheBulletin,
+	type AvalanchesResponse
+} from './avalanches';
 import type { SkiAreaSummary } from './types';
 
 const RAD = Math.PI / 180;
@@ -163,25 +171,46 @@ export function mostSnowFirst<T extends MountainListArea>(areas: readonly T[]): 
 
 /** What the card of the bulletin says, from the answer of the area's massif (null when the API did not answer at all). */
 export type BulletinState =
-	| { kind: 'active'; bulletin: AvalancheBulletin; level: number; stale: boolean; expired: boolean }
+	| { kind: 'active'; bulletin: AvalancheBulletin; level: number; stale: boolean }
+	| { kind: 'over'; until: number }
 	| { kind: 'none' }
 	| { kind: 'unreadable' }
 	| { kind: 'outside' };
 
 /**
- * The state of the bulletin of an area: in force (its first bulletin, with its own level, said older than usual or past its
- * validity at `now`), none in force (off season), unreadable (the service did not answer, or the API did not), or none for this
- * area.
+ * The state of the bulletin of an area: in force at `now` (the strongest of its bulletins, with its own level, said older than
+ * usual), over (past its validity, with when it ended: its level is no longer the danger of now), none in force (off season),
+ * unreadable (the service did not answer, or the API did not), or none for this area.
  */
 export function bulletinState(av: AvalanchesResponse | null, failed: boolean, now: number): BulletinState {
 	if (failed) return { kind: 'unreadable' };
 	if (!av || av.status === 'outside_coverage') return { kind: 'outside' };
 	if (av.status === 'unavailable') return { kind: 'unreadable' };
-	const bulletin = av.status === 'active' ? av.bulletins[0] : undefined;
-	const level = bulletin?.maxLevel ?? (av.bulletins.length === 1 ? av.maxLevel : null);
+	const held = answerInForce(av, now);
+	if (held.status === 'unavailable')
+		return { kind: 'over', until: Math.max(...av.bulletins.map((b) => bulletinEnd(b) ?? 0)) };
+	const bulletin = held.status === 'active' ? held.bulletins[0] : undefined;
+	const level = bulletin?.maxLevel ?? (held.bulletins.length === 1 ? held.maxLevel : null);
 	if (!bulletin || level == null) return { kind: 'none' };
-	const until = bulletin.validUntil ? Date.parse(bulletin.validUntil) / 1000 : NaN;
-	return { kind: 'active', bulletin, level, stale: av.stale, expired: Number.isFinite(until) && until < now };
+	return { kind: 'active', bulletin, level, stale: av.stale };
+}
+
+/**
+ * The bulletin of an area, from the answer for the cell it is in: its own massif's (`FR-BRA-<code>` of Météo-France) where the cell
+ * touches several, the cell's own for the services without massifs (SLF, NVE), none when the area is in no massif of a cell that
+ * holds several; 'other' when Météo-France's is the one of another massif, which is not shown.
+ */
+export function bulletinOfArea(
+	answer: AvalanchesResponse,
+	area: { massifCode: number | string | null; massifName: string | null }
+): AvalanchesResponse | null | 'other' {
+	const own = avalancheOfPlace(answer, area.massifCode != null ? `FR-BRA-${area.massifCode}` : null);
+	return own?.coveredBy === 'meteofrance_bra' &&
+		area.massifName &&
+		own.regionName &&
+		!sameMassif(area.massifName, own.regionName)
+		? 'other'
+		: own;
 }
 
 /** Two names of one massif, written alike: case, accents, hyphens and spaces left out ("Mont-Blanc", "Mont Blanc"). */

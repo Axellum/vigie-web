@@ -108,6 +108,7 @@ export type RowsInput = Pick<
 	| 'avalanchesState'
 	| 'avalancheSummary'
 	| 'avalancheUnavailable'
+	| 'avalancheOver'
 	| 'sargassumCovered'
 	| 'sargassumState'
 	| 'sargassum'
@@ -275,6 +276,8 @@ function avalanche(s: RowsInput): RowAnswer | null {
 			note
 		};
 	}
+	// The bulletin the page had is over: its danger is not shown any more, and the next one could not be read.
+	if (s.avalancheOver) return s.avalanchesState?.status === 'loading' ? WAITING : failed(lang, false);
 	// Outside the massifs nothing is waited for, nor said to have failed.
 	if (!s.avalanchesCovered || !s.regionsNeeded) return null;
 	if (!s.weatherSettled || s.placeRegion === undefined) return WAITING;

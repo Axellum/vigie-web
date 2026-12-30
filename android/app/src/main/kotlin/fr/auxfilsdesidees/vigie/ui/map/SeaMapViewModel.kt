@@ -186,8 +186,9 @@ class SeaMapViewModel(
   }
 
   /**
-   * The weather of a town's sheet: the last good read (null before one), whether it is being read, whether it failed. [warnings]: the
-   * official warnings read with it, null while they are not read or when they could not be; [warningsAt]: when.
+   * The weather of a town's sheet: the last good read (null before one), whether it or its warnings are being read, whether it failed.
+   * [warnings]: the official warnings read beside it, whether it failed or not, or the last known when they did ([Vigilances.lastKnown]);
+   * null when none was ever read; [warningsAt]: when.
    */
   data class TownState(
     val point: PointNow? = null,
@@ -283,15 +284,18 @@ class SeaMapViewModel(
     val sheet = _sheet.value ?: return
     when (sheet) {
       is Sheet.Spot -> _beaches.update { it - sheet.spot.id }
-      is Sheet.Ski -> _towns.update { it - sheet.place.pointKey }
-      is Sheet.Town -> _towns.update { it - sheet.place.pointKey }
-      is Sheet.Point -> _towns.update { it - sheet.place.pointKey }
+      is Sheet.Ski -> readWeatherAgain(sheet.place)
+      is Sheet.Town -> readWeatherAgain(sheet.place)
+      is Sheet.Point -> readWeatherAgain(sheet.place)
       is Sheet.RouteStop,
       is Sheet.Group,
       is Sheet.Port -> return
     }
     open(sheet, _behind.value)
   }
+
+  /** The weather of [place] goes, its warnings stay on show until they are read again. */
+  private fun readWeatherAgain(place: Place) = _towns.update { all -> all[place.pointKey]?.let { all + (place.pointKey to TownState(warnings = it.warnings, warningsAt = it.warningsAt)) } ?: all }
 
   private suspend fun readBeach(id: String) {
     val known = _beaches.value[id]?.beach
@@ -316,25 +320,23 @@ class SeaMapViewModel(
     // Warnings that could not be read are asked again when the sheet opens again: « not read » must not stay ten minutes.
     // The weather still fresh is not: its reads are counted, and those of the next town would wait.
     val recent = known?.point?.takeIf { clock() - known.readAt < FRESH_MS }
-    if (recent != null && known.warnings?.unavailable == false) return
-    _towns.update { it + (key to (it[key] ?: TownState()).copy(reading = true, failed = false)) }
-    try {
-      coroutineScope {
-        val pointTask = async { recent ?: reader.point(place) }
-        val warningsTask = async { orNull { reader.vigilances(place) } }
-        // The weather shows as soon as it is there; the warnings, when they are late, come over it.
-        val point = pointTask.await()
-        val readAt = if (recent != null) known.readAt else clock()
-        _towns.update { it + (key to TownState(point, readAt, reading = true)) }
-        val warnings = warningsTask.await()
-        _towns.update { it + (key to TownState(point, readAt, warnings = warnings, warningsAt = clock())) }
-      }
-      _towns.update { all -> if (all.size <= KEPT) all else all.entries.sortedByDescending { it.value.readAt }.take(KEPT).associate { it.key to it.value } }
-    } catch (err: CancellationException) {
-      _towns.update { it + (key to (it[key] ?: TownState()).copy(reading = false)) }
-      throw err
-    } catch (err: Exception) {
-      _towns.update { it + (key to (it[key] ?: TownState()).copy(reading = false, failed = true)) }
+    if (recent != null && known.warnings?.let { w -> !w.unavailable && w.items.none { it.keptUtc != null } } == true && clock() - known.warningsAt < FRESH_MS) return
+    fun set(change: TownState.() -> TownState) = _towns.update { it + (key to (it[key] ?: TownState()).change()) }
+    // A read given up leaves it so: its sheet is gone, and the next one reads again.
+    set { copy(reading = true, failed = false) }
+    coroutineScope {
+      val pointTask = async { recent ?: orNull { reader.point(place) } }
+      val warningsTask = async { orNull { reader.vigilances(place) }?.let { it to clock() } }
+      // The weather shows as soon as it is there, or that it failed; the warnings, when they are late, come over it, with or without it.
+      val point = pointTask.await()
+      set { if (point == null) copy(failed = true) else copy(point = point, readAt = if (recent != null) readAt else clock()) }
+      val read = warningsTask.await()
+      set { if (read == null) copy(reading = false, warnings = warnings?.lastKnown()) else copy(reading = false, warnings = read.first, warningsAt = read.second) }
+    }
+    // A few towns in memory, the last ones read, and the one just asked, read or not.
+    _towns.update { all ->
+      if (all.size <= KEPT) all
+      else all.entries.sortedByDescending { if (it.key == key) Long.MAX_VALUE else maxOf(it.value.readAt, it.value.warningsAt) }.take(KEPT).associate { it.key to it.value }
     }
   }
 

@@ -225,4 +225,34 @@ class WidgetModelTest {
     assertEquals("Nuit claire · ressenti 10°", v.condition)
     assertFalse(WidgetModel.dayAt(point(hours = hours), hour + 10)!!)
   }
+
+  @Test
+  fun `warnings read without the weather are said as fresh, the weather keeps its age`() {
+    val at = server + 5 * 3600
+    val read = Vigilances(true, false, emptyList(), null, serverUtc = at, fetchedAtUtc = at)
+    val none = WidgetModel.view("Lorient", snapshot(vigilances = read), at + 60)
+    assertEquals(Vigil.State.None, none.warnings.state)
+    assertEquals("Données d'hier 19${nb}h${nb}45", none.age)
+    val red = Vigilance("w", "meteofrance", "Météo-France", "RED", "wind", null, null, false, null, at - 60, at + 3600, null, null, null, null, null, null)
+    val said = WidgetModel.view("Lorient", snapshot(vigilances = read.copy(items = listOf(red))), at + 60).warnings
+    assertEquals(listOf<Any?>("RED", null), listOf(said.level, said.ago))
+  }
+
+  @Test
+  fun `a warning that the last read did not bring says how old it is, in minutes under an hour`() {
+    val red = Vigilance("w", "meteofrance", "Météo-France", "RED", "wind", null, null, false, null, server - 3600, server + 36_000, null, null, null, null, null, null)
+    fun ago(readUtc: Long) = WidgetModel.view("Lorient", snapshot(vigilances = Vigilances(true, true, listOf(red), null, serverUtc = readUtc, fetchedAtUtc = readUtc, kept = true)), server).warnings.ago
+    assertEquals("lue il y a 12${nb}min", ago(server - 12 * 60))
+    assertEquals("lue il y a 1${nb}min", ago(server - 5))
+    assertEquals("lue il y a 1${nb}h", ago(server - 3600))
+    assertEquals("lue il y a 4${nb}h", ago(server - 4 * 3600))
+  }
+
+  @Test
+  fun `a warning whose source is silent says how old it is, though the others were read now`() {
+    val red = Vigilance("w", "vigicrues", "Vigicrues", "RED", "flood", null, "Canche", true, 0.6, null, null, null, null, null, null, null, null, keptUtc = server - 7200)
+    fun said(vararg w: Vigilance) = WidgetModel.view("Lorient", snapshot(vigilances = Vigilances(true, false, w.toList(), null, serverUtc = server)), server).warnings
+    assertEquals(listOf<Any?>("RED", "lue il y a 2${nb}h"), said(red).let { listOf(it.level, it.ago) })
+    assertEquals(listOf<Any?>("RED", null, 1), said(red, red.copy(id = "v", source = "meteofrance", phenomenon = "wind", river = false, keptUtc = null)).let { listOf(it.level, it.ago, it.more) })
+  }
 }

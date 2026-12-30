@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -135,7 +134,7 @@ internal fun DayScreen(viewModel: HomeViewModel, page: DayPage, onBack: () -> Un
         }
       is HomeState.Failed -> {
         Text(state.message, color = VigieColors.Warning, style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+        FailedFoot(state, viewModel::refresh)
       }
       is HomeState.Ready -> {
         val read = readNote(state)
@@ -168,6 +167,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
     if (r.isToday) PageWords.nextHours(p, r.now) ?: r.day?.let(Words::daySentence)
     else Words.wholeDay(r.hours.map { it.weather }, r.off, r.day) ?: r.day?.let(Words::daySentence)
   PageSentence(sentence, Modifier.daySwipe({ goTo(r.shown - 1) }, { goTo(r.shown + 1) }))
+  r.knownUtc?.let { t -> LastKnownLine(t.takeIf { it > 0 }?.let { Words.readTime(it, r.vigilNow, r.off) }, inset = 0.dp) }
   DayFrise(r, onChoose) { head, body -> Pinned(head, body) }
   if (r.seaRows) SeaReadout(r.hours[r.c], r.spot, r.off)
   DayFoot(p, r.shown, if (r.isToday) r.now else null, r.day)
@@ -310,7 +310,11 @@ private class DayReading(
   val hours: List<FriseHour>,
   val daily: Map<Long, Day>,
   val report: Vigil.Report,
+  /** Now for the warnings: by the server's clock where the phone's is wrong ([Vigil.effectiveNowUtc]). */
+  val vigilNow: Long,
   val warningRows: Int,
+  /** When the warnings of the day shown were last known; null while they were read now ([Vigil.knownUtc]). */
+  val knownUtc: Long?,
   wallNowUtc: Long,
 ) {
   val off = p.utcOffsetS
@@ -370,12 +374,15 @@ private fun readDay(state: HomeState.Ready, spot: SpotHours?, followsSpots: Bool
       }.toMap()
     }
 
-  val vigilNow = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
-  val stale = Vigil.isStale(snap, vigilNow, state.error != null)
+  val vigilNow = Vigil.nowUtc(snap, wallNowUtc)
+  val stale = Vigil.isStale(snap, vigilNow, state.warningsFailed)
   val report = remember(snap, vigilNow, stale) { Vigil.report(snap.vigilances, vigilNow, stale) }
   val live = report.view.live
   val warningRows = remember(live, start) { hours.maxOf { Vigil.at(live, it.timeUtc).size } }
-  return DayReading(p, spot, followsSpots, now, m.today, m.days, m.shown, start, m.cursor, hours, daily, report, warningRows, wallNowUtc)
+  // Those the frise shows: the ones on its hours, else the ones without any hour, which it names.
+  val shown = remember(live, start) { hours.flatMap { Vigil.at(live, it.timeUtc) }.ifEmpty { Vigil.untimed(live) } }
+  val knownUtc = Vigil.knownUtc(shown, stale, Vigil.readUtc(snap, vigilNow))
+  return DayReading(p, spot, followsSpots, now, m.today, m.days, m.shown, start, m.cursor, hours, daily, report, vigilNow, warningRows, knownUtc, wallNowUtc)
 }
 
 /** Opens a day of [r], at the hour of the one shown; the same function at every hour chosen: the band of the days is then left alone while
@@ -394,7 +401,7 @@ private fun DayFrise(r: DayReading, onChoose: (Long, Long?) -> Unit, held: @Comp
   val label = Words.hourCell(r.read.weather, r.read.timeUtc, r.off)
   // A day with no hour at all has nothing to read by the hour.
   if (r.hasWeather || r.seaRows || r.warningRows > 0 || r.isToday)
-    held({ if (r.hasWeather || r.warningRows > 0) Readout(r.read, Vigil.at(r.live, at.timeUtc), Vigil.rest(r.report), r.warningRows, r.now, r.off, r.far, r.hasWeather, it, r.radar) }) {
+    held({ if (r.hasWeather || r.warningRows > 0) Readout(r.read, Vigil.at(r.live, at.timeUtc), Vigil.rest(r.report), r.warningRows, r.vigilNow, r.now, r.off, r.far, r.hasWeather, it, r.radar) }) {
       FriseCard(r.hours, r.c, today = r.isToday, spot = r.spot, seaRows = r.seaRows, report = r.report, offsetS = r.off, dayWind = r.dayWind.takeIf { r.far }, label = label, dry = r.dry) {
         onChoose(r.shown, r.start + it * 3600L)
       }

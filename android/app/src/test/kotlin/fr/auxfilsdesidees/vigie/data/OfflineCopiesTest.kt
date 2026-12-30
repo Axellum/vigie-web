@@ -63,7 +63,7 @@ class OfflineCopiesTest {
   }
 
   @Test
-  fun `an unreadable point or one without the server's time keeps the last good copy`() = runTest {
+  fun `an unreadable point or one without the server's time keeps the weather of the last good copy`() = runTest {
     val shelf = Memory()
     val read = VigieRepository(baseUrl = "https://example.test", copies = OfflineCopies(shelf), fetch = online).load(LORIENT, SPOTS)
     var point = "{"
@@ -76,11 +76,14 @@ class OfflineCopiesTest {
     } catch (err: IllegalArgumentException) {
       // nothing kept from it
     }
-    assertEquals(read, broken.saved(LORIENT, SPOTS))
+    // The warnings read beside it are, with a time of their own.
+    val after = broken.saved(LORIENT, SPOTS)
+    assertNotNull(after?.vigilances?.fetchedAtUtc)
+    assertEquals(read, after?.copy(vigilances = read.vigilances))
 
     point = "{}"
     assertEquals(0L, broken.load(LORIENT, SPOTS).point.serverUtc)
-    assertEquals(read, broken.saved(LORIENT, SPOTS))
+    assertEquals(after, broken.saved(LORIENT, SPOTS))
   }
 
   @Test
