@@ -303,6 +303,15 @@ class SeaSceneTest {
     // a gust of the weather under the wind of the sea is not its gust: none is said
     val stronger = b.copy(hours = b.hours.map { it.copy(windKmh = 200.0) })
     assertNull(SeaScene.gustAt(stronger, now))
+    // no wind from the sea: that of the weather is said, its gust not under it either, and the line gives the gust of the table
+    fun said(gust: Double?, air: Double) =
+      beach.copy(hours = beach.hours.map { it.copy(windKmh = null, gustKmh = gust) }, weather = beach.weather!!.let { x -> x.copy(hours = x.hours.map { it.copy(windKmh = 49.0, gustKmh = air) }) })
+    fun line(x: Beach) = SeaScene.line(x, now, false, true)!!.wind
+    fun cell(x: Beach) = SeaScene.table(x, hs, 0, w, offset, now)!!.let { t -> t.rows.indexOfFirst { it.first == "Rafales" }.takeIf { it >= 0 }?.let { t.columns.first().cells[it]?.text } }
+    for ((x, figure) in listOf(said(null, 90.0) to "90", said(79.0, 90.0) to "79", said(30.0, 90.0) to "90", said(null, 44.0) to null)) {
+      assertEquals("Vent de 49${nb}km/h" + (figure?.let { " · Rafales $it${nb}km/h" } ?: ""), line(x))
+      assertEquals(figure, cell(x))
+    }
   }
 
   @Test
