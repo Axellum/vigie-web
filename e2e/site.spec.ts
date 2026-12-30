@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from './test';
-import { openRow, openSettings, row } from './near';
+import { openRow, openSettings, row, rowsLeftOpen } from './near';
 import { closeLayers, closeSources, expandDrawer, jumpView, openLayers, openSources } from './layers';
 import { creditText } from '../src/lib/credits';
 
@@ -641,6 +641,7 @@ test('near me shows the warnings and the weather of a place given in the address
 	// The place in one sentence, the site's own: the issuer's words already name the level, said once.
 	await expect(page.getByText('Phrase calculée par Vigie à partir des lignes ci-dessous.')).toBeVisible();
 	// The sky of now and the sky of the day are told apart, in the card of the weather.
+	await weather.locator('[data-row="weather.figures"] > summary').click();
 	await expect(
 		weather.getByText('Ciel du jour : le temps le plus marqué prévu dans la journée')
 	).toBeVisible();
@@ -775,12 +776,9 @@ test('in Martinique the rain is the next half hour, said so, with whose radar it
 	await page.clock.install({ time: new Date(fixture('point').server_utc * 1000) });
 	await page.goto('/near#14.604,-61.073,300');
 	const weather = await openRow(page, 'weather');
-	// The card's figure, then its detail.
-	await expect(weather.getByText('pluie dans la demi-heure', { exact: true })).toBeVisible({
+	await expect(weather.getByRole('heading', { name: 'Pluie dans la demi-heure' })).toBeVisible({
 		timeout: 15_000
 	});
-	await expect(weather.getByText("pluie dans l'heure", { exact: true })).toHaveCount(0);
-	await expect(weather.getByRole('heading', { name: 'Pluie dans la demi-heure' })).toBeVisible();
 	await expect(weather.getByText('Pas de pluie prévue dans la demi-heure.').first()).toBeVisible();
 	await expect(weather.getByText(/Radar de Météo-France prolongé par Vigie/)).toBeVisible();
 	await expect(weather.getByText("Pas de pluie prévue dans l'heure.")).toHaveCount(0);
@@ -1021,12 +1019,12 @@ test('the surf page lists the spots, and a spot shows its best slot with its rat
 	}).toPass();
 	await page.getByRole('link', { name: /Plage Sud \(Point d.Or\)/ }).click();
 	await expect(page.getByRole('heading', { level: 1, name: hossegor.spot.name })).toBeVisible();
-	const best = page.locator('section.best');
+	const best = page.locator('[data-row="surf.why"]');
+	await best.locator(':scope > summary').click();
 	await expect(
-		best.getByRole('heading', { name: 'Le meilleur créneau des 3 prochains jours' })
-	).toBeVisible();
-	await expect(
-		best.getByText(`${hossegor.best_slot.rating.points}/${hossegor.best_slot.rating.out_of}`)
+		page
+			.locator('section.top')
+			.getByText(`${hossegor.best_slot.rating.points}/${hossegor.best_slot.rating.out_of}`)
 	).toBeVisible();
 	// Every criterion with its figure and its points; the tide is not counted while the spot's best tide is unknown.
 	for (const name of [
@@ -1045,6 +1043,7 @@ test('the surf page lists the spots, and a spot shows its best slot with its rat
 		hossegor.hours.filter((h: Json) => h.swell.height_m != null).length
 	);
 	// An hour opens on its own rating.
+	await page.locator('[data-row="surf.hours"] > summary').click();
 	const hour = page.locator('details.hour').first();
 	await hour.locator('summary').click();
 	await expect(hour.locator('.criteria li')).toHaveCount(5);
@@ -1071,13 +1070,14 @@ test('a spot says whether to go for surf, kite, boat and shore fishing, hour by 
 	};
 	await page.goto('/surf/soorts-hossegor-plage-sud-point-d-or');
 	const section = page.locator('section.verdicts');
-	await expect(section.getByRole('heading', { level: 2, name: 'Aller à l’eau ?' })).toBeVisible();
+	await expect(section).toBeHidden();
+	await page.locator('[data-row="surf.activities"] > summary').click();
 
 	// One card per activity, with the verdict the API gave, never a verdict of the site's own.
 	await expect(section.locator('article.act')).toHaveCount(verdicts.activities.length);
 	for (const a of verdicts.activities) {
 		const card = section.locator('article.act', {
-			has: page.getByRole('heading', { level: 3, name: name[a.id], exact: true })
+			has: page.getByRole('heading', { level: 4, name: name[a.id], exact: true })
 		});
 		await expect(card.locator('.chip')).toContainText(word[a.verdict]);
 	}
@@ -1112,10 +1112,12 @@ test('a spot says whether to go for surf, kite, boat and shore fishing, hour by 
 		(s: Json) => s.spot_id === 'soorts-hossegor-plage-sud-point-d-or'
 	);
 	// The distance is rounded like the other distances of the site (a station 14.9 km away is "15 km").
+	const more = page.locator('[data-row="surf.more"]');
+	await more.locator(':scope > summary').click();
 	await expect(
-		section.getByText(`${buoy.buoy.name} (CANDHIS), à ${Math.round(buoy.distance_km)} km.`)
+		more.getByText(`${buoy.buoy.name} (CANDHIS), à ${Math.round(buoy.distance_km)} km.`)
 	).toBeVisible();
-	await expect(section.getByText(/Vigie ne lit pas encore la mesure de cette bouée/)).toBeVisible();
+	await expect(more.getByText(/Vigie ne lit pas encore la mesure de cette bouée/)).toBeVisible();
 
 	// The rules of Vigie, in French while they are the words translated.
 	await section.getByText('Les règles de Vigie').click();
@@ -1541,6 +1543,7 @@ test('a public page carries its canonical address and a social preview', async (
 test('a surf spot displays the 6-minute Météo-France coastal station alongside the forecast', async ({
 	page
 }) => {
+	await rowsLeftOpen(page, 'surf.more');
 	await page.goto('/surf/soorts-hossegor-plage-sud-point-d-or');
 	await expect(page.getByText('Station météo côtière (6 min)')).toBeVisible();
 	await expect(page.getByText(/BIARRITZ-PAYS-BASQUE \(ANGLET\), à 24 km/)).toBeVisible();

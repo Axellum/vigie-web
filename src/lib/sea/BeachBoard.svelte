@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The head of a spot's page, as the sketch "Mer B": the scene of the hour shown (its sea, its tide, its wind, its rating),
-	// the rose of its swells against the open sea of the beach, three day cards that choose the day, the day's tide in a
+	// the rose of its swell and its wind against the open sea of the beach, three day cards that choose the day, the day's tide in a
 	// 24-hour loupe and its hours every three hours. Choosing a day or an hour moves every part together. A value the API did
 	// not give is left out; where the tide service stops, the loupe draws the tide of the forecast's hours.
 	import { number, shortDay as dayOf } from '#lib/format.js';
@@ -40,6 +40,8 @@
 		f.hours.find((h) => h.t === picked) ?? nearestHour(days[0]?.hours ?? f.hours, now) ?? null
 	);
 	const day = $derived(days.find((d) => d.hours.some((h) => h.t === hour?.t)) ?? days[0] ?? null);
+	/** The hour on show, for what the page says of it further down. */
+	export const shown = (): SurfHour | null => hour;
 	const tide = $derived(day ? dayTide(day, tides) : null);
 	const columns = $derived(day ? everyThreeHours(day) : []);
 
@@ -61,9 +63,9 @@
 		return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toLocaleString(LOCALE[lang], { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`;
 	};
 	const dot = (parts: (string | null | false)[]) => parts.filter(Boolean).join(' · ');
-	const swellOf = (sw: SurfHour['swell'], digits = 1) =>
+	const swellOf = (sw: SurfHour['swell']) =>
 		dot([
-			m(sw.height, digits),
+			m(sw.height),
 			sw.period != null && `${fmt(sw.period, 0)} s`,
 			sw.from != null && compass(lang, sw.from)
 		]);
@@ -142,7 +144,7 @@
 		hour ? ((tides?.extremes ?? []).find((e) => e.t > hour.t && e.t - hour.t <= 13 * 3600) ?? null) : null
 	);
 
-	// --- the rose: where the swells and the wind come from, over the open sea of the beach
+	// --- the rose: where the swell and the wind come from, over the open sea of the beach
 	const R = 52;
 	const tip = (deg: number, r = R - 6): [number, number] => {
 		const a = (deg * Math.PI) / 180;
@@ -201,10 +203,6 @@
 					{@const [lx, ly] = tip(i * 90, R + 0.5)}
 					<text x={lx} y={ly + 3.5} class="card">{l}</text>
 				{/each}
-				{#if hour.secondary.from != null && hour.secondary.height != null}
-					{@const [sx, sy] = tip(hour.secondary.from)}
-					<line x1="60" y1="60" x2={sx} y2={sy} class="sec" />
-				{/if}
 				{#if hour.wind.from != null}
 					{@const [wx, wy] = tip(hour.wind.from, R - 18)}
 					<line x1="60" y1="60" x2={wx} y2={wy} class="wnd" />
@@ -220,12 +218,6 @@
 					<dt><i class="k pri"></i>{surfText(lang, 'swell')}</dt>
 					<dd class="data">{swellOf(hour.swell)}</dd>
 				</div>
-				{#if hour.secondary.height != null}
-					<div>
-						<dt><i class="k sec"></i>{surfText(lang, 'secondary')}</dt>
-						<dd class="data">{swellOf(hour.secondary, 2)}</dd>
-					</div>
-				{/if}
 				{#if hour.wind.from != null || hour.wind.speed != null}
 					<div>
 						<dt><i class="k wnd"></i>{surfText(lang, 'wind')}</dt>
@@ -235,18 +227,6 @@
 								hour.wind.from != null && compass(lang, hour.wind.from)
 							])}
 						</dd>
-					</div>
-				{/if}
-				{#if hour.windWave != null}
-					<div>
-						<dt><i class="k none"></i>{surfText(lang, 'windSea')}</dt>
-						<dd class="data">{m(hour.windWave)}</dd>
-					</div>
-				{/if}
-				{#if hour.power != null}
-					<div>
-						<dt>{surfText(lang, 'power')}</dt>
-						<dd class="data">{fmt(hour.power, 0)} kW/m</dd>
 					</div>
 				{/if}
 			</dl>
@@ -311,7 +291,6 @@
 						{surfText(lang, tide.extremes.length ? 'loupePartlyHours' : 'loupeFromHours')}
 					</p>
 				{/if}
-				<p class="muted small">{surfText(lang, 'tideNote')}</p>
 			{:else}
 				<p class="muted small">{surfText(lang, 'noTide')}</p>
 			{/if}
@@ -466,11 +445,6 @@
 	.pri-dot {
 		fill: #4aa3f0;
 	}
-	.sec {
-		stroke: #9a8cf0;
-		stroke-width: 2.5;
-		stroke-linecap: round;
-	}
 	.wnd {
 		stroke: #f0b34a;
 		stroke-width: 2.5;
@@ -505,14 +479,8 @@
 	.k.pri {
 		background: #4aa3f0;
 	}
-	.k.sec {
-		background: #9a8cf0;
-	}
 	.k.wnd {
 		background: #f0b34a;
-	}
-	.k.none {
-		background: transparent;
 	}
 	.days {
 		grid-area: days;

@@ -1,13 +1,16 @@
 <script lang="ts">
 	// The page of one ski area, as the sketch "Montagne B": its cross-section from the foot to the top with the snow the model
-	// gives at both and the altitude where the bulletin's danger changes; the bulletin of its massif with the slopes it names;
-	// the next five days and the rain or snow of the hour in the valley (asked by the browser for the area's cell); the snow of
-	// the neighbouring areas. Below, the whole bulletin as the service wrote it. A value the API did not give is left out.
+	// gives at both and the altitude where the bulletin's danger changes; the bulletin of its massif, once, with the slopes it names
+	// and the words of its service. Each thing is said once: the days, with their snow, are on the drawing, and their figures, the
+	// neighbouring areas and what the snow model does not say wait in folded rows. A value the API did not give is left out.
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { snowDepths } from '#lib/skiAreas.js';
 	import { onMount, untrack } from 'svelte';
 	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
+	import AvalancheWords from '#lib/components/AvalancheWords.svelte';
 	import Credits from '#lib/components/Credits.svelte';
+	import MoreRow from '#lib/components/MoreRow.svelte';
+	import MoreRows from '#lib/components/MoreRows.svelte';
 	import MountainScene from '#lib/components/MountainScene.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import {
@@ -83,8 +86,14 @@
 	});
 	// The site's clock until the browser's is read: a page made from an old copy never shows a bulletin that is over.
 	const bra = $derived(bulletinState(av, !fresh && data.avalanchesFailed, now || data.madeAt));
-	/** The answer below the page, without what is over. */
-	const held = $derived(av && answerInForce(av, now || data.madeAt));
+	/** What is in force beside the bulletin of the card; null most of the time. */
+	const otherBulletins = $derived.by(() => {
+		const held = av && answerInForce(av, now || data.madeAt);
+		if (held?.status !== 'active') return null;
+		const shown = bra.kind === 'active' ? bra.bulletin.id : null;
+		const bulletins = held.bulletins.filter((b) => b.id !== shown);
+		return bulletins.length ? { ...held, maxLevel: bulletins[0].maxLevel, bulletins } : null;
+	});
 	// A page left open reads the bulletin again, and it alone: every 15 minutes, every 5 when there is none to show. A reading that
 	// fails changes nothing: the bulletin on show stays until its own end.
 	let askedAt = 0;
@@ -167,6 +176,21 @@
 
 	/** The drawing of the mountain, for the few areas that have one. */
 	const scene = $derived(area ? (sceneOf(area.id) ?? mountainKindOf(area)) : undefined);
+	/** The browser could not draw it. */
+	let sceneFailed = $state(false);
+	const drawable = $derived(!!scene && !sceneFailed);
+	/**
+	 * The drawing says the days, their snow and the rain of the hour: the figures wait in a row. Without it, or with a weather that has
+	 * no hours to draw, they are on the page.
+	 */
+	const drawn = $derived(drawable && (!w || !!w.hourly?.length));
+	/** The snow of a day under its icon, in whole centimetres (one decimal under 1 cm). */
+	const snowOfDay = (date: string) => {
+		const cm = w?.daily.find((d) => d.date === date)?.snowfallCm;
+		return cm != null && cm > 0
+			? { text: f.unit(cm, 'cm', cm < 1 ? 1 : 0), tone: stripTone(theme, 'snow', cm) }
+			: null;
+	};
 
 	// --- the cross-section
 	const split = $derived(dangerSplit(bulletin));
@@ -282,6 +306,7 @@
 	);
 
 	// --- the neighbours
+	const others = $derived(data.neighbours.filter((a) => a.id !== area?.id).length);
 	const deepest = $derived(Math.max(1, ...data.neighbours.map((a) => a.topDepthCm ?? a.footDepthCm ?? 0)));
 
 	/** The colour of the bulletin's level, for the slopes it names and its summary. */
@@ -299,6 +324,159 @@
 
 <Seo {title} description={area ? tr('mountain.description', { name: area.name }) : tr('mountain.lead')} />
 
+<!-- « Il neige · jusqu’à 2 mm/h »: the rate in the colour of its class. -->
+{#snippet rainWords()}
+	{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
+	{rainHead}{#if peak > 0}{` · ${before}`}<span style:color={rainTone(siteTheme.tone, peak)}
+			>{f.unit(peak, 'mm/h')}</span
+		>{after}{/if}
+{/snippet}
+{#snippet official()}
+	<p class="small">
+		<a href={avalancheServiceUrl(av?.coveredBy ?? null)} target="_blank" rel="noopener noreferrer"
+			>{avalancheText(lang, 'official')}</a
+		>
+	</p>
+{/snippet}
+{#snippet rainFirstLine()}
+	{#if rainHead && drawn}<p data-testid="mountain-rain">{@render rainWords()}</p>{/if}
+{/snippet}
+<!-- The days in figures and the rain of the hour: folded where the drawing of the mountain says the days, whole without it. -->
+{#snippet valley(level: 'h2' | 'h4')}
+	<section class="valley" aria-labelledby="m-days">
+		<header>
+			<svelte:element this={level} id="m-days" class="kicker">
+				{readAt == null ? tr('mountain.days') : tr('mountain.daysAt', { alt: `${nf(readAt)}\u00a0m` })}
+			</svelte:element>
+			{#if rainHead && !drawn}<span class="tag data">{@render rainWords()}</span>{/if}
+		</header>
+		{#if days.length}
+			<ol class="days">
+				{#each days as d (d.date)}
+					{@const bar = rainBarWidth(days, d.mm)}
+					<!-- No amount, yet a high chance: the chance speaks, never "dry". A day of snow says its snow. -->
+					{@const likely = d.mm != null && rainSaid(d) == null && !(d.snowCm != null && d.snowCm > 0)}
+					<li class:today={d.today}>
+						<b
+							>{d.name}{#if d.storm}<span
+									class="bolt-of"
+									role="img"
+									aria-label={tr(stormKey(d.storm))}
+									title={tr(stormKey(d.storm))}>{@html boltSvg(13, stormColour(P, d.storm))}</span
+								>{/if}</b
+						>
+						<span class="icon" aria-hidden="true">{@html iconSvg(P, d.kind, 30)}</span>
+						{#if d.snowCm != null && d.snowCm > 0}<span
+								class="snowfall data"
+								style:color={stripTone(theme, 'snow', d.snowCm)}>❄ {f.unit(d.snowCm, 'cm', 1)}</span
+							>{/if}
+						<span class="data"
+							><span style:color={tempTone(theme, d.tmin)}>{f.deg(d.tmin)}°</span> /
+							<span style:color={tempTone(theme, d.tmax)}>{f.deg(d.tmax)}°</span></span
+						>
+						<span class="muted small data"
+							>{#if rainSaid(d) === 'amount'}<span
+									style:color={dayRainColour(siteTheme.tone, {
+										rainMm: d.mm,
+										rainPeakMmH: d.rainPeakMmH
+									})}>{f.unit(d.mm, 'mm', 1)}</span
+								>{:else if rainSaid(d) === 'dry'}<span>{tr('day.dry')}</span>{:else if likely}<span
+									>{tr('day.wetChance', { v: percent(lang, d.rainProbabilityPct) })}</span
+								>{/if}{#if (rainSaid(d) || likely) && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
+									style:color={stripTone(theme, 'wind', d.windMaxKmh)}
+									>{tr('mountain.wind', { v: f.wind(d.windMaxKmh) })}</span
+								>{/if}</span
+						>
+						<!-- A bar on the wet days only; a dry day keeps its room, so that the days stay in line. -->
+						<span class="rainbar" class:dry={bar == null} aria-hidden="true"
+							><span style:width="{bar ?? 0}%" style:background={rainColour(P, d.rainPeakMmH ?? 0)}
+							></span></span
+						>
+					</li>
+				{/each}
+			</ol>
+		{:else if weather.status === 'loading'}
+			<p class="muted">{tr('start.loading')}</p>
+		{:else if weather.status === 'budget'}
+			<p class="muted">{tr('near.weatherBudget')}</p>
+		{:else}
+			<p class="muted">{tr('mountain.weatherNone')}</p>
+		{/if}
+		{#if bars.length || nowLine}
+			<div class="hour">
+				<div>
+					<svelte:element this={level === 'h2' ? 'h3' : 'h5'} class="hour-title"
+						>{tr(half ? 'mountain.rainHalf' : 'mountain.rain')}</svelte:element
+					>
+					{#if rainWhen}<p class="muted small">{rainWhen}</p>{/if}
+					{#if nowLine}<p class="muted small">{tr('mountain.now', { line: nowLine })}</p>{/if}
+				</div>
+				{#if bars.length}
+					<svg viewBox="0 0 {RW} {RH + 14}" class="bars" aria-hidden="true">
+						{#if span}
+							<rect class="when" x={span.x} width={span.width} height={RH} rx="4" />
+							<rect class="when-top" x={span.x} width={span.width} height="3" rx="1.5" />
+						{/if}
+						{#each bars as b, i (b.at)}
+							{@const bw = RW / bars.length}
+							{@const h = stepHeight(b, RH - 4)}
+							{#if b.noRate}
+								<!-- A step wet with no rate known: a dashed outline, never a bar of a rain measured (the card's noRateMark). -->
+								<rect
+									class="no-rate"
+									x={i * bw + 2.5}
+									y={RH - h + 0.5}
+									width={bw - 5}
+									height={h - 1}
+									rx="3"
+									fill="none"
+									stroke={rainColour(P, 0)}
+									stroke-dasharray={NO_RATE_DASH}
+									vector-effect="non-scaling-stroke"
+								/>
+							{:else}
+								<rect
+									x={i * bw + 2}
+									y={RH - h}
+									width={bw - 4}
+									height={h}
+									rx="3"
+									fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
+								/>
+							{/if}
+							{#if i % Math.max(1, Math.round(bars.length / 3)) === 0 && b.known}
+								<text x={i * bw + 2} y={RH + 12} class="tick start">{f.hour(b.at, w?.utcOffsetS)}</text>
+							{/if}
+						{/each}
+					</svg>
+				{/if}
+			</div>
+		{/if}
+	</section>
+{/snippet}
+{#snippet neighbours()}
+	<section class="neighbours" aria-label={tr('mountain.neighbours')}>
+		<p class="muted small">{tr('mountain.neighboursNote')}</p>
+		<ul>
+			{#each data.neighbours as n (n.id)}
+				<li class:self={n.id === area.id}>
+					{#if n.id === area.id}
+						<b aria-current="page">{n.name}</b>
+					{:else}
+						<a href="/mountain/{encodeURIComponent(n.id)}">{n.name}</a>
+					{/if}
+					<span class="meter" aria-hidden="true"
+						><span style:width="{Math.round(((n.topDepthCm ?? n.footDepthCm ?? 0) / deepest) * 100)}%"
+						></span></span
+					>
+					{#if snowDepths(lang, n)}<span class="data depth">{snowDepths(lang, n)}</span>{/if}
+					{#if n.lifts}<span class="muted small data">{tr('ski.lifts', { count: n.lifts })}</span>{/if}
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/snippet}
+
 <div class="page">
 	<p class="back"><a href="/mountain">{tr('mountain.back')}</a></p>
 	{#if area}
@@ -313,7 +491,6 @@
 					{tr('ski.pistes.open')}
 				</a>
 			{/if}
-			<p class="note">{tr('ski.disclaimer')}</p>
 		</header>
 
 		{#if scene}
@@ -323,11 +500,12 @@
 					{scene}
 					{area}
 					below={data.snowBelow}
-					model={data.summary?.modelDate
-						? tr(data.modelStopped ? 'mountain.modelStopped' : 'mountain.model', {
-								date: dateOf(data.summary.modelDate)
-							})
+					model={data.modelStopped && data.summary?.modelDate
+						? tr('mountain.modelStopped', { date: dateOf(data.summary.modelDate) })
 						: null}
+					dayNote={snowOfDay}
+					first={rainFirstLine}
+					bind:failed={sceneFailed}
 					{w}
 					waiting={weather.status === 'loading' || weather.id !== area.id}
 					{now}
@@ -414,7 +592,8 @@
 				{:else}
 					<p class="muted">{tr('mountain.noSection')}</p>
 				{/if}
-				{#if area.snowlineM != null}
+				<!-- The drawing says it from where the snow starts. -->
+				{#if area.snowlineM != null && !drawable}
 					<p class="muted small">{tr('ski.snowline', { m: nf(area.snowlineM) })}</p>
 				{/if}
 				{#if data.modelStopped}
@@ -481,7 +660,9 @@
 								<b class="data">{bra.level}</b>
 								<span>{avalancheLevelLabel(lang, bra.level)}</span>
 							</p>
-							{#each bands as b (b)}<p class="band">{b}</p>{/each}
+							{#each bands as b (b)}<p class="band" class:drawn={!!(split && sec?.split != null)}>
+									{b}
+								</p>{/each}
 							{#if slopesLine}<p class="slopes">{tr('mountain.slopes', { list: slopesLine })}</p>{/if}
 						</div>
 					</div>
@@ -496,167 +677,46 @@
 								>{/if}
 						</blockquote>
 					{/if}
+					<div class="words">
+						<AvalancheWords {lang} bulletin={bra.bulletin} withTendency={false} />
+						<p class="muted small">{avalancheText(lang, 'advice')}</p>
+					</div>
 				{:else if bra.kind === 'over'}
 					<p class="warn">{tr('mountain.expiredNote')}</p>
-					<p class="small">
-						<a href={avalancheServiceUrl(av?.coveredBy ?? null)} target="_blank" rel="noopener noreferrer"
-							>{avalancheText(lang, 'official')}</a
-						>
-					</p>
+					{@render official()}
 				{:else if bra.kind === 'none'}
 					<p class="muted">{avalancheText(lang, 'none')}</p>
+					{@render official()}
 				{:else if bra.kind === 'unreadable'}
 					<p class="warn">{avalancheText(lang, 'unavailable')}</p>
+					{@render official()}
 				{:else}
 					<p class="muted">{tr('mountain.braOutside')}</p>
 				{/if}
+				<!-- The other bulletins in force of the same cell (a second one for the afternoon), and one whose level is not known. -->
+				{#if otherBulletins}<AvalanchePanel {lang} value={otherBulletins} />{/if}
 			</section>
 
-			<section class="card valley" aria-labelledby="m-days">
-				<header>
-					<h2 id="m-days" class="kicker">
-						{readAt == null ? tr('mountain.days') : tr('mountain.daysAt', { alt: `${nf(readAt)}\u00a0m` })}
-					</h2>
-					{#if rainHead}
-						{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
-						<span class="tag data"
-							>{rainHead}{#if peak > 0}{` · ${before}`}<span style:color={rainTone(siteTheme.tone, peak)}
-									>{f.unit(peak, 'mm/h')}</span
-								>{after}{/if}</span
-						>{/if}
-				</header>
-				{#if days.length}
-					<ol class="days">
-						{#each days as d (d.date)}
-							{@const bar = rainBarWidth(days, d.mm)}
-							<!-- No amount, yet a high chance: the chance speaks, never "dry". A day of snow says its snow. -->
-							{@const likely = d.mm != null && rainSaid(d) == null && !(d.snowCm != null && d.snowCm > 0)}
-							<li class:today={d.today}>
-								<b
-									>{d.name}{#if d.storm}<span
-											class="bolt-of"
-											role="img"
-											aria-label={tr(stormKey(d.storm))}
-											title={tr(stormKey(d.storm))}>{@html boltSvg(13, stormColour(P, d.storm))}</span
-										>{/if}</b
-								>
-								<span class="icon" aria-hidden="true">{@html iconSvg(P, d.kind, 30)}</span>
-								{#if d.snowCm != null && d.snowCm > 0}<span
-										class="snowfall data"
-										style:color={stripTone(theme, 'snow', d.snowCm)}>❄ {f.unit(d.snowCm, 'cm', 1)}</span
-									>{/if}
-								<span class="data"
-									><span style:color={tempTone(theme, d.tmin)}>{f.deg(d.tmin)}°</span> /
-									<span style:color={tempTone(theme, d.tmax)}>{f.deg(d.tmax)}°</span></span
-								>
-								<span class="muted small data"
-									>{#if rainSaid(d) === 'amount'}<span
-											style:color={dayRainColour(siteTheme.tone, {
-												rainMm: d.mm,
-												rainPeakMmH: d.rainPeakMmH
-											})}>{f.unit(d.mm, 'mm', 1)}</span
-										>{:else if rainSaid(d) === 'dry'}<span>{tr('day.dry')}</span>{:else if likely}<span
-											>{tr('day.wetChance', { v: percent(lang, d.rainProbabilityPct) })}</span
-										>{/if}{#if (rainSaid(d) || likely) && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
-											style:color={stripTone(theme, 'wind', d.windMaxKmh)}
-											>{tr('mountain.wind', { v: f.wind(d.windMaxKmh) })}</span
-										>{/if}</span
-								>
-								<!-- A bar on the wet days only; a dry day keeps its room, so that the days stay in line. -->
-								<span class="rainbar" class:dry={bar == null} aria-hidden="true"
-									><span style:width="{bar ?? 0}%" style:background={rainColour(P, d.rainPeakMmH ?? 0)}
-									></span></span
-								>
-							</li>
-						{/each}
-					</ol>
-				{:else if weather.status === 'loading'}
-					<p class="muted">{tr('start.loading')}</p>
-				{:else if weather.status === 'budget'}
-					<p class="muted">{tr('near.weatherBudget')}</p>
-				{:else}
-					<p class="muted">{tr('mountain.weatherNone')}</p>
-				{/if}
-				{#if bars.length || nowLine}
-					<div class="hour">
-						<div>
-							<h3>{tr(half ? 'mountain.rainHalf' : 'mountain.rain')}</h3>
-							{#if rainWhen}<p class="muted small">{rainWhen}</p>{/if}
-							{#if nowLine}<p class="muted small">{tr('mountain.now', { line: nowLine })}</p>{/if}
-						</div>
-						{#if bars.length}
-							<svg viewBox="0 0 {RW} {RH + 14}" class="bars" aria-hidden="true">
-								{#if span}
-									<rect class="when" x={span.x} width={span.width} height={RH} rx="4" />
-									<rect class="when-top" x={span.x} width={span.width} height="3" rx="1.5" />
-								{/if}
-								{#each bars as b, i (b.at)}
-									{@const bw = RW / bars.length}
-									{@const h = stepHeight(b, RH - 4)}
-									{#if b.noRate}
-										<!-- A step wet with no rate known: a dashed outline, never a bar of a rain measured (the card's noRateMark). -->
-										<rect
-											class="no-rate"
-											x={i * bw + 2.5}
-											y={RH - h + 0.5}
-											width={bw - 5}
-											height={h - 1}
-											rx="3"
-											fill="none"
-											stroke={rainColour(P, 0)}
-											stroke-dasharray={NO_RATE_DASH}
-											vector-effect="non-scaling-stroke"
-										/>
-									{:else}
-										<rect
-											x={i * bw + 2}
-											y={RH - h}
-											width={bw - 4}
-											height={h}
-											rx="3"
-											fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
-										/>
-									{/if}
-									{#if i % Math.max(1, Math.round(bars.length / 3)) === 0 && b.known}
-										<text x={i * bw + 2} y={RH + 12} class="tick start">{f.hour(b.at, w?.utcOffsetS)}</text>
-									{/if}
-								{/each}
-							</svg>
-						{/if}
-					</div>
-				{/if}
-			</section>
-
-			<section class="card neighbours" aria-labelledby="m-neighbours">
-				<header>
-					<h2 id="m-neighbours" class="kicker">{tr('mountain.neighbours')}</h2>
-					<span class="muted small">{tr('mountain.neighboursNote')}</span>
-				</header>
-				<ul>
-					{#each data.neighbours as n (n.id)}
-						<li class:self={n.id === area.id}>
-							{#if n.id === area.id}
-								<b aria-current="page">{n.name}</b>
-							{:else}
-								<a href="/mountain/{encodeURIComponent(n.id)}">{n.name}</a>
-							{/if}
-							<span class="meter" aria-hidden="true"
-								><span style:width="{Math.round(((n.topDepthCm ?? n.footDepthCm ?? 0) / deepest) * 100)}%"
-								></span></span
-							>
-							{#if snowDepths(lang, n)}<span class="data depth">{snowDepths(lang, n)}</span>{/if}
-							{#if n.lifts}<span class="muted small data">{tr('ski.lifts', { count: n.lifts })}</span>{/if}
-						</li>
-					{/each}
-				</ul>
-			</section>
+			{#if !drawn}
+				<div class="card">{@render valley('h2')}</div>
+			{/if}
 		</div>
 
-		{#if held && held.status !== 'outside_coverage' && bra.kind !== 'over'}
-			<div class="bulletin">
-				<AvalanchePanel {lang} value={held} />
-			</div>
-		{/if}
+		<MoreRows {lang}>
+			{#if drawn}
+				<MoreRow id="mountain.days" title={tr('mountain.daysRow')} hint={tr('mountain.daysHint')}>
+					{@render valley('h4')}
+				</MoreRow>
+			{/if}
+			{#if others}
+				<MoreRow id="mountain.neighbours" title={tr('mountain.neighbours')} hint={String(others)}>
+					{@render neighbours()}
+				</MoreRow>
+			{/if}
+			<MoreRow id="mountain.model" title={tr('mountain.modelRow')} hint={tr('mountain.modelHint')}>
+				<p>{tr('ski.disclaimer')}</p>
+			</MoreRow>
+		</MoreRows>
 		<Credits {lang} {credits} />
 	{:else}
 		<h1>{tr('mountain.title')}</h1>
@@ -708,12 +768,6 @@
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
-	.note {
-		background: color-mix(in srgb, var(--figure) 10%, var(--surface));
-		border-radius: var(--radius);
-		padding: 8px 12px;
-		font-size: 14px;
-	}
 	.board {
 		display: grid;
 		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -727,7 +781,11 @@
 		padding: 14px 16px;
 		min-width: 0;
 	}
-	.card > header {
+	.board {
+		margin-bottom: 14px;
+	}
+	.card > header,
+	.valley > header {
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
@@ -756,6 +814,16 @@
 		position: relative;
 		margin: 0;
 		height: 300px;
+	}
+	/* As tall as the bulletin beside it. */
+	@media (min-width: 861px) {
+		.card:has(> figure) {
+			display: flex;
+			flex-direction: column;
+		}
+		.card > figure {
+			flex: 1 0 300px;
+		}
 	}
 	figure svg {
 		display: block;
@@ -1010,7 +1078,7 @@
 		padding-top: 12px;
 		border-top: 1px solid var(--line);
 	}
-	.hour h3 {
+	.hour-title {
 		margin: 0;
 		font-size: 14px;
 	}
@@ -1079,8 +1147,20 @@
 		grid-area: lifts;
 		text-align: right;
 	}
-	.bulletin {
-		margin-top: 14px;
+	.words {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin-top: 10px;
+	}
+	.words p {
+		margin: 0;
+	}
+	/* The cross-section writes both levels on its line; on a phone it has no room for the lower one. */
+	@media (min-width: 861px) {
+		.band.drawn {
+			display: none;
+		}
 	}
 	@media (max-width: 860px) {
 		.board {

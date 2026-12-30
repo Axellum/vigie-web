@@ -18,17 +18,20 @@
 		area,
 		below,
 		model,
+		failed = $bindable(false),
 		...board
 	}: {
 		scene: SceneOf | MountainOfKind;
 		area: SkiAreaSummary;
 		/** The levels of the snow model from the village up, where the page asked for them. */
 		below: SnowLevel[] | null;
-		/** The date of the snow model in words, with whether it stopped: « modèle du 16 décembre ». */
+		/** The date the snow model stopped at, in words; null while it runs: the cross-section gives the date of the day. */
 		model: string | null;
+		/** The browser cannot draw it: the block leaves the page. */
+		failed?: boolean;
 	} & Pick<
 		ComponentProps<typeof SceneBoard<MountainAsk>>,
-		'lang' | 'w' | 'waiting' | 'now' | 'f' | 'P' | 'where'
+		'lang' | 'w' | 'waiting' | 'now' | 'f' | 'P' | 'where' | 'dayNote' | 'first'
 	> = $props();
 	const tr = $derived(translator(board.lang));
 
@@ -86,6 +89,7 @@
 
 <SceneBoard
 	{...board}
+	bind:failed
 	id="mountain-scene"
 	subject={'kind' in scene ? tr('mountain.scene.any') : subjectOf(board.lang, scene)}
 	play={async (canvas, still, on) =>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './test';
-import { row } from './near';
+import { row, rowsLeftOpen } from './near';
 import { readFileSync } from 'node:fs';
 
 // The mountain view: the ski areas by massif and the page of one area. Les Grands Montets and its neighbours are the real areas
@@ -19,6 +19,7 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 }, info) => {
 	await at(page);
 	if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 900 });
+	await rowsLeftOpen(page, 'mountain.neighbours', 'mountain.model');
 	await page.goto(`${AREA}?lang=fr`);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Les Grands Montets');
 	await expect(page.getByText(n('massif Mont-Blanc · 1 242 m – 2 765 m · 7 remontées'))).toBeVisible();
@@ -35,21 +36,26 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	await expect(section).toContainText(n('Pied 1 242 m'));
 	await expect(section).toContainText('Neige : 8 cm');
 	await expect(section).toContainText(n('Au-dessus de 2 700 m : 3 · Marqué'));
-	await expect(section).toContainText(n('Limite d’enneigement (modèle) : 1 242 m'));
+	// Where the snow starts is said by the drawing of the mountain, once.
+	await expect(section).not.toContainText('Limite d’enneigement');
 
 	// The bulletin: its level, its two bands, the slopes its problems name, its own summary.
 	const bra = page.getByRole('region', { name: /Bulletin d’avalanches · Mont-Blanc/ });
 	await expect(bra).toContainText('3 · Marqué');
 	await expect(bra).toContainText('valable jusqu’au');
 	await expect(bra).not.toContainText('plus valable');
-	await expect(bra).toContainText(n('Au-dessous de 2 700 m : 2 · Limité'));
+	// Both levels: on the line of the cross-section, or in the card where it has no room (a phone).
+	const below = page.getByText(n('Au-dessous de 2 700 m : 2 · Limité')).filter({ visible: true });
+	await expect(below).toHaveCount(1);
 	await expect(bra).toContainText('Pentes nommées : N · NE · E · SE · S · SO · O · NO');
 	await expect(bra).toContainText('Au-dessus de 2700m indice de risque marqué');
 	await expect(bra.getByRole('img', { name: /Pentes nommées/ })).toBeVisible();
-	// The whole bulletin below, as the service wrote it.
-	await expect(page.getByRole('heading', { name: 'Bulletin d’avalanches', exact: true })).toBeVisible();
+	// The bulletin once: its problems and the words of its service are in this very card.
+	await expect(page.locator('section.avalanche')).toHaveCount(0);
+	await expect(bra.locator('.problems li')).not.toHaveCount(0);
+	await expect(bra.locator('details.texts')).toHaveCount(1);
 
-	// The valley: five days with the snow of those that have some, and the rain of the hour.
+	// The valley, on the page as this answer has no hours to draw: five days with the snow of those that have some, and the rain of the hour.
 	const valley = page.getByRole('region', { name: 'Prochains jours · vallée' });
 	await expect(valley.locator('.days li')).toHaveCount(5);
 	await expect(valley.locator('.days li').nth(2)).toContainText('5,7 cm');
@@ -98,11 +104,10 @@ test('the words of the danger never cover the label of the foot or of the top', 
 
 test('a ski area in English, and an address the API does not know', async ({ page }) => {
 	await at(page);
+	await rowsLeftOpen(page, 'mountain.neighbours');
 	await page.goto(`${AREA}?lang=en`);
 	await expect(page.getByText(n('Mont-Blanc massif · 1,242 m – 2,765 m'))).toBeVisible();
-	await expect(page.getByRole('region', { name: /Avalanche bulletin · Mont-Blanc/ })).toContainText(
-		n('Below 2,700 m: 2 · Moderate')
-	);
+	await expect(page.getByText(n('Below 2,700 m: 2 · Moderate')).filter({ visible: true })).toHaveCount(1);
 	await expect(page.getByRole('region', { name: 'Neighbouring areas' })).toContainText(
 		'model snow, foot → top'
 	);
@@ -216,17 +221,12 @@ test('a level that rises during the day: first 2, then 3, without an hour, the m
 		'Puis, à toutes les altitudes : 3 · Marqué'
 	]);
 	await expect(bra).toContainText('Indice de risque limité évoluant en marqué.');
-	// The end of its validity alone has an hour.
-	await expect(bra).not.toContainText(/matin|après-midi|(?<!décembre,\s)\b\d+\s*h\b/);
+	// No hour is said for the change; only the words of the service, folded below, speak of the morning.
+	await expect(bra.locator('.bra-main')).not.toContainText(/matin|après-midi|\b\d+\s*h\b/);
 	// No altitude drawn: the bulletin gives none, and its level is not one for the whole day.
 	await expect(page.getByRole('region', { name: 'Coupe d’altitude' })).not.toContainText('Au-dessus de');
-	// The whole bulletin below: the same two lines, in the order of the day.
-	const panel = page.locator('section.avalanche');
-	await expect(panel.locator('.head .pill')).toHaveText('3 · Marqué');
-	await expect(panel.locator('.band')).toHaveText([
-		/^2\s+d’abord, à toutes les altitudes$/,
-		/^3\s+puis, à toutes les altitudes$/
-	]);
+	await expect(bra.locator('.band').first()).toBeVisible();
+	await expect(page.locator('section.avalanche')).toHaveCount(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 		page.viewportSize()!.width
 	);
@@ -238,11 +238,7 @@ test('a level that rises during the day: first 2, then 3, without an hour, the m
 		'Earlier, at every altitude: 2 · Moderate',
 		'Later, at every altitude: 3 · Considerable'
 	]);
-	await expect(en).not.toContainText(/morning|afternoon|\d\s*(h|am|pm)\b/i);
-	await expect(page.locator('section.avalanche .band')).toHaveText([
-		/^2\s+earlier, at every altitude$/,
-		/^3\s+later, at every altitude$/
-	]);
+	await expect(en.locator('.bra-main')).not.toContainText(/morning|afternoon|\d\s*(h|am|pm)\b/i);
 });
 
 test('the list of the ski areas: the nearest to the place in the address first, the most snow, or by massif', async ({

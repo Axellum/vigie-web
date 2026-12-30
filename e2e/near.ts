@@ -13,6 +13,13 @@ export async function openRow(page: Page, id: string): Promise<Locator> {
 	return details.locator('section.near-card');
 }
 
+/**
+ * The folded rows of a page that says little (`MoreRow.svelte`), left open by this visitor from the start: `surf.hours`,
+ * `mountain.days`, `weather.charts`… To be called before the page is asked for.
+ */
+export const rowsLeftOpen = (page: Page, ...ids: string[]): Promise<unknown> =>
+	page.addInitScript((kept) => localStorage.setItem('vigie-open-rows', JSON.stringify(kept)), ids);
+
 /** Unfolds the search, the radius and the profile, which are one line once a place is chosen. */
 export async function openSettings(page: Page): Promise<void> {
 	const settings = page.locator('details.settings');

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './test';
-import { openRow } from './near';
+import { openRow, rowsLeftOpen } from './near';
 
 function collectErrors(page: Page): string[] {
 	const errors: string[] = [];
@@ -19,6 +19,7 @@ for (const width of [375, 1280]) {
 	test(`all weather chart tabs render cleanly without overflow at ${width} px`, async ({ page }) => {
 		const errors = collectErrors(page);
 		await page.setViewportSize({ width, height: 812 });
+		await rowsLeftOpen(page, 'weather.charts');
 		await page.goto('/near#42.306,9.15,300');
 
 		const weather = await openRow(page, 'weather');
@@ -62,6 +63,7 @@ for (const width of [375, 1280]) {
 
 test('English labels and graceful hiding when hourly/air/measured data are null', async ({ page }) => {
 	const errors = collectErrors(page);
+	await rowsLeftOpen(page, 'weather.charts');
 	await page.goto('/near?lang=en#42.306,9.15,300');
 	const weather = await openRow(page, 'weather');
 	const charts = weather.getByTestId('weather-charts');

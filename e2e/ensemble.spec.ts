@@ -78,8 +78,9 @@ for (const width of [375, 1280]) {
 		).toBeVisible();
 		await expect(ens.getByText(/alerte/i)).toHaveCount(0);
 
-		// The daily table of Open-Meteo (the "Risque" column) stays where it was.
-		await expect(weather.getByRole('columnheader', { name: /Risque/ }).first()).toBeAttached();
+		// The days below it have their rain, not a second chance of it.
+		await expect(weather.getByRole('columnheader', { name: 'Pluie' })).toBeAttached();
+		await expect(weather.getByRole('columnheader', { name: /Risque/ })).toHaveCount(0);
 		await noOverflow(page);
 		expect(errors).toEqual([]);
 	});

@@ -19,6 +19,7 @@
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import FogLine from '#lib/components/FogLine.svelte';
+	import PlaceWeather from '#lib/components/PlaceWeather.svelte';
 	import PointWeather from '#lib/components/PointWeather.svelte';
 	import SurfSpotRow from '#lib/components/SurfSpotRow.svelte';
 	import TideCurve from '#lib/components/TideCurve.svelte';
@@ -354,6 +355,23 @@
 	{/if}
 {/snippet}
 {#snippet weatherDetails()}
+	{#if flat && s.w}
+		<!-- In a row of « Le Lieu »: a page that says each thing once, the rest in folded rows. -->
+		<PlaceWeather
+			{lang}
+			{units}
+			weather={s.w}
+			measured={s.nearestMeasured}
+			now={s.now}
+			fine={s.shownFine}
+			node={weatherNode}
+		/>
+	{:else}
+		{@render weatherNode()}
+		{@render weatherWhole()}
+	{/if}
+{/snippet}
+{#snippet weatherNode()}
 	{#if s.shownFine && s.weatherNode && s.readAt}
 		<!-- A kept place: the node of about 1 km that was sent, when it was read, and what is still the 5 km cell's. The rain is
 		     said to be the point's only where PIAF gives its 5-minute steps there. -->
@@ -382,6 +400,8 @@
 			})}
 		</p>
 	{/if}
+{/snippet}
+{#snippet weatherWhole()}
 	{#if s.w}<PointWeather
 			{lang}
 			{units}
@@ -611,7 +631,7 @@
 	{@const summaries: Record<Card, Snippet> = {
 		official: officialSummary,
 		hazards: hazardsSummary,
-		weather: topic === 'river' ? nothing : weatherSummary,
+		weather: topic === 'river' || (flat && s.w) ? nothing : weatherSummary,
 		climate: topic === 'analysis' ? analysisSummary : climateSummary,
 		sea: seaSummary,
 		tide: tideSummary,

@@ -569,7 +569,8 @@ export function criterionValueText(lang: Lang, c: ActivityCriterion, wind: WindU
 
 const TEXT = {
 	fr: {
-		title: 'Aller à l’eau ?',
+		title: 'Les quatre activités',
+		titleHint: 'par heure',
 		intro:
 			'Un verdict par activité et par heure, d’après des règles écrites par Vigie (en bas de cette section) : elles ne connaissent ni la plage, ni le fond, ni la personne qui y va.',
 		'activity.surf': 'Surf',
@@ -631,7 +632,8 @@ const TEXT = {
 		windRange: 'Plage de vent du kite : {min} à {max} nœuds.'
 	},
 	en: {
-		title: 'Should you go?',
+		title: 'The four activities',
+		titleHint: 'by the hour',
 		intro:
 			'One verdict per activity and per hour, from rules written by Vigie (at the end of this section): they know neither the beach, the bottom nor the person who goes.',
 		'activity.surf': 'Surf',

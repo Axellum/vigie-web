@@ -78,7 +78,7 @@ test('the mountain of a ski area follows the hour chosen', async ({ page }) => {
 	await expect(hour).toContainText('maintenant · vallée');
 	await expect(hour).toContainText('Plutôt dégagé');
 	// There is snow at the foot of the area (1 047 m) already: the model is read down to the village.
-	await expect(scene(page)).toContainText(/Neige à partir de 1\s035\sm · modèle/);
+	await expect(scene(page)).toContainText(/Neige à partir de 1\s035\sm/);
 	const afternoon = await sky(page);
 
 	// The hours, by the keys as by the finger; the drawing goes dark with them.

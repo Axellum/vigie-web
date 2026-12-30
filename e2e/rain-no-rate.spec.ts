@@ -70,7 +70,7 @@ test('the page of a ski area draws the rain of now of its valley as a dashed mar
 	await showerAround(page, new Array(12).fill(0));
 	await page.goto('/mountain/ski-les-grands-montets-2b69?lang=fr');
 	const valley = page.getByRole('region', { name: 'Prochains jours · vallée' });
-	await expect(valley.locator('header .tag')).toHaveText(/^Il pleut$/, { timeout: 15_000 });
+	await expect(valley.locator('header .tag')).toHaveText(/^\s*Il pleut\s*$/, { timeout: 15_000 });
 	const mark = valley.locator('.hour svg rect.no-rate');
 	await expect(mark).toHaveCount(1);
 	await expect(mark).toHaveAttribute('fill', 'none');

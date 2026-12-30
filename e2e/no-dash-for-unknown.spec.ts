@@ -39,9 +39,8 @@ test('the weather card of a place writes no dash for its values of now and of it
 	const weather = await openRow(page, 'weather');
 	await expect(weather.locator('.weather-origin')).toBeVisible({ timeout: 15_000 });
 	// The figures: none of now known, so none written, nor their labels.
-	expect(await weather.locator('.figs').innerText()).not.toMatch(DASH);
-	await expect(weather.locator('.figs')).not.toContainText('ressenti');
-	await expect(weather.locator('ul.days li')).toHaveCount(0);
+	await expect(weather).not.toContainText('ressenti');
+	await expect(weather.locator('[data-row="weather.figures"] dt')).toHaveCount(0);
 
 	const ens = weather.getByRole('region', { name: 'Pluie probable, 24 prochaines heures' });
 	await expect(ens).toBeVisible({ timeout: 15_000 });

@@ -1,18 +1,25 @@
 <script lang="ts">
-	// The forecast of one spot for the next three days, as the API worked it out: at the top the sea of the hour, three days
-	// and the tide of the day chosen (BeachBoard, the sketch "Mer B"), then the best slot with its rating explained criterion by
-	// criterion, then every daylight hour (the night ones on demand), each one opening on its rating.
+	// The forecast of one spot for the next three days, as the API worked it out, each thing said once: the coastal warning, the sea
+	// of the hour with three days and the tide of the day chosen (BeachBoard, the sketch "Mer B"), one answer for the activity of the
+	// visitor, the three days in one chart, what the nearest station measures. The tables, the criteria and the facts of the beach
+	// wait in folded rows, which stay open once opened (`openRows`).
 	import { number } from '#lib/format.js';
 	import { rounded } from '#lib/rounded.js';
 	import { onMount } from 'svelte';
 	import ActivityVerdicts from '#lib/components/ActivityVerdicts.svelte';
 	import CoastalStation from '#lib/components/CoastalStation.svelte';
+	import CoastalWarning from '#lib/components/CoastalWarning.svelte';
 	import BeachBoard from '#lib/sea/BeachBoard.svelte';
 	import Credits from '#lib/components/Credits.svelte';
+	import MoreRow from '#lib/components/MoreRow.svelte';
+	import MoreRows from '#lib/components/MoreRows.svelte';
+	import NearestBuoy from '#lib/components/NearestBuoy.svelte';
 	import Seo from '#lib/components/Seo.svelte';
+	import StationLine from '#lib/components/StationLine.svelte';
 	import SurfChart from '#lib/components/SurfChart.svelte';
 	import { activityText, type ActivityId } from '#lib/activities.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
+	import { nearestHour } from '#lib/sea/beachBoard.js';
 	import { apiSentence } from '#lib/sea/text.js';
 	import PlaceAnswer from '#lib/sea/PlaceAnswer.svelte';
 	import { spotWeatherUrl } from '#lib/sea/spotRequests.js';
@@ -81,8 +88,28 @@
 					.join(' · ')
 			: ''
 	);
-	// Rounded as the card writes it (`rounded`): never « -0 m »; the sign of the tide only for a height written above 0.
 	const fmt = (v: number, digits = 1) => number(lang, v, digits);
+	const shortLine = $derived(
+		[f?.spot.place, f?.spot.lifeguarded === true && surfText(lang, 'lifeguardedShort')]
+			.filter(Boolean)
+			.join(' · ')
+	);
+	// The hour chosen on the board; that of the forecast until the page is up.
+	let board = $state<ReturnType<typeof BeachBoard> | null>(null);
+	const shown = $derived(board?.shown() ?? (f ? (nearestHour(f.hours, f.generated) ?? null) : null));
+	/** What the rose of the board leaves out of that hour: its other swells and its power. */
+	const swells = $derived(
+		shown
+			? (
+					[
+						[surfText(lang, 'secondary'), swellText(lang, shown.secondary)],
+						[surfText(lang, 'windSea'), shown.windWave == null ? null : `${fmt(shown.windWave)} m`],
+						[surfText(lang, 'power'), shown.power == null ? null : `${fmt(shown.power, 0)} kW/m`]
+					] as const
+				).filter((s): s is readonly [string, string] => s[1] != null)
+			: []
+	);
+	// Rounded as the card writes it (`rounded`): never « -0 m »; the sign of the tide only for a height written above 0.
 	const tideText = (h: SurfHour) =>
 		h.tide
 			? `${rounded(h.tide.height, 2) > 0 ? '+' : ''}${fmt(h.tide.height, 2)} m · ${surfText(lang, `trend.${h.tide.trend}`)}`
@@ -123,12 +150,24 @@
 	</ul>
 {/snippet}
 
+{#snippet best()}
+	{#if f?.best}
+		<p class="when">
+			<b>{surfText(lang, 'bestMoment')}</b>
+			{dayLabel(lang, f.best.t)}, {hourLabel(lang, f.best.t)}
+			{@render bar(f.best.rating)}
+		</p>
+	{:else}
+		<p class="muted small">{surfText(lang, 'bestNone')}</p>
+	{/if}
+{/snippet}
+
 <div class="page spot">
 	<header class="intro">
 		<p class="small"><a href="/surf">← {surfText(lang, 'back')}</a></p>
 		{#if f}
 			<h1>{f.spot.name}</h1>
-			<p class="muted">{spotLine}</p>
+			<p class="muted">{shortLine}</p>
 		{:else}
 			<h1>{surfText(lang, 'page')}</h1>
 		{/if}
@@ -137,129 +176,141 @@
 	{#if !f}
 		<p class="note">{surfText(lang, 'unavailable')}</p>
 	{:else}
-		<BeachBoard {lang} forecast={f} tides={data.tides} now={f.generated} />
+		{#if data.verdicts}<CoastalWarning {lang} vigilance={data.verdicts.vigilance} />{/if}
+
+		<BeachBoard bind:this={board} {lang} forecast={f} tides={data.tides} now={f.generated} />
 
 		{#if data.verdicts}
-			<PlaceAnswer {lang} v={data.verdicts} active={choice.activity} onpick={pick} />
-		{/if}
-
-		<section class="card best">
-			<h2>{surfText(lang, 'best')}</h2>
-			{#if f.best}
-				<p class="when">
-					<strong>{dayLabel(lang, f.best.t)}, {hourLabel(lang, f.best.t)}</strong>
-					{@render bar(f.best.rating)}
-				</p>
-				{@const hour = f.hours.find((h) => h.t === f.best?.t)}
-				{#if hour}
-					<p class="figs">
-						{#if swellText(lang, hour.swell)}<span
-								><b>{surfText(lang, 'swell')}</b> {swellText(lang, hour.swell)}</span
-							>{/if}
-						{#if windText(lang, hour.wind)}<span
-								><b>{surfText(lang, 'wind')}</b>
-								{windText(lang, hour.wind)}{#if hour.wind.relative}, {surfText(
-										lang,
-										`relative.${hour.wind.relative}`
-									)}{/if}</span
-							>{/if}
-						{#if tideText(hour)}<span><b>{surfText(lang, 'tide')}</b> {tideText(hour)}</span>{/if}
-					</p>
-				{/if}
-				<h3>{surfText(lang, 'why')}</h3>
-				{@render why(f.best.rating)}
-				<p class="muted small">
-					{surfText(lang, 'ours')}{#if ruleText(lang, f.rules, 'best_slot')}
-						{' '}{surfText(lang, 'bestRule')}{ruleText(lang, f.rules, 'best_slot')}.{/if}
-				</p>
-			{:else}
-				<p class="muted">{surfText(lang, 'bestNone')}</p>
-			{/if}
-		</section>
-
-		{#if data.verdicts}
-			<ActivityVerdicts
-				{lang}
-				v={data.verdicts}
-				buoy={data.buoy}
-				buoyAttribution={data.buoyAttribution}
-				buoyMaxKm={data.buoyMaxKm}
-				tides={data.tides}
-				windUnit={choice.unit}
-				bind:night
-			/>
+			<PlaceAnswer {lang} v={data.verdicts} active={choice.activity} onpick={pick} brief {best} />
+			{#if data.verdicts.stale}<p class="note small">{activityText(lang, 'stale')}</p>{/if}
 		{:else}
-			<p class="note">{activityText(lang, 'unavailable')}</p>
+			<section class="card best">
+				<p class="note">{activityText(lang, 'unavailable')}</p>
+				{@render best()}
+			</section>
 		{/if}
-
-		<CoastalStation {lang} station={data.station} windUnit={choice.unit} />
 
 		{#if f.hours.length}
 			<section class="block">
 				<h2>{surfText(lang, 'chart')}</h2>
 				<SurfChart {lang} hours={f.hours} best={f.best?.t ?? null} now={f.generated} />
-				<p class="muted small">{surfText(lang, 'chartNote')}</p>
+				<p class="muted small">
+					{surfText(lang, 'updated', {
+						time: `${dayLabel(lang, f.generated)}, ${hourLabel(lang, f.generated)}`
+					})}
+				</p>
 			</section>
 		{/if}
 
-		<section class="block">
-			<h2>{surfText(lang, 'hours')}</h2>
-			<p class="muted small">{surfText(lang, 'hoursNote')}</p>
-			<label class="small"><input type="checkbox" bind:checked={night} /> {surfText(lang, 'showNight')}</label
-			>
-			{#each days as day (day.key)}
-				<h3 class="day">{dayLabel(lang, day.t)}</h3>
-				<div class="hours">
-					{#each day.hours as h (h.t)}
-						<details class="hour" class:night={h.daylight === false} class:top={h.t === f.best?.t}>
-							<summary>
-								<span class="data t">{hourLabel(lang, h.t)}</span>
-								<span class="sw">{swellText(lang, h.swell) ?? ''}</span>
-								<span class="wd"
-									>{windText(lang, { ...h.wind, gust: null }) ?? ''}{#if h.wind.relative}
-										{' '}<span class="muted small">{surfText(lang, `relative.${h.wind.relative}`)}</span
-										>{/if}</span
-								>
-								<span class="rt">{@render bar(h.rating)}</span>
-							</summary>
-							<div class="more">
-								<p class="figs">
-									{#if h.sheltered === true}<span class="muted">{surfText(lang, 'sheltered')}</span>{/if}
-									{#if swellText(lang, h.secondary)}<span
-											><b>{surfText(lang, 'secondary')}</b> {swellText(lang, h.secondary)}</span
-										>{/if}
-									{#if h.power != null}<span><b>{surfText(lang, 'power')}</b> {fmt(h.power)} kW/m</span>{/if}
-									{#if h.wind.gust != null}<span
-											><b>{surfText(lang, 'gusts')}</b> {fmt(h.wind.gust, 0)} km/h</span
-										>{/if}
-									{#if tideText(h)}<span
-											><b>{surfText(lang, 'tide')}</b>
-											{tideText(h)}{#if h.tide?.stage}, {surfText(lang, `stage.${h.tide.stage}`)}{/if}</span
-										>{/if}
-								</p>
-								{#if h.rating}{@render why(h.rating)}{/if}
-							</div>
-						</details>
-					{/each}
-				</div>
-			{/each}
-		</section>
+		{#if data.station}<StationLine {lang} station={data.station} windUnit={choice.unit} />{/if}
 
-		<section class="block">
-			{#if f.model}<p class="muted small">{surfText(lang, 'model', { model: f.model })}</p>{/if}
-			<p class="muted small">
-				{surfText(lang, 'updated', {
-					time: `${dayLabel(lang, f.generated)}, ${hourLabel(lang, f.generated)}`
-				})}
-			</p>
-			{#if f.limits}
-				{@const said = apiSentence(lang, f.limits)}
-				<details class="limits">
-					<summary class="small">{surfText(lang, 'limits')}</summary>
-					<p class="small" lang={said.lang}>{said.text}</p>
-				</details>
+		<MoreRows {lang}>
+			<MoreRow id="surf.hours" title={surfText(lang, 'hours')} hint={surfText(lang, 'hoursHint')}>
+				<p class="muted small">{surfText(lang, 'hoursNote')}</p>
+				<label class="small"
+					><input type="checkbox" bind:checked={night} /> {surfText(lang, 'showNight')}</label
+				>
+				{#each days as day (day.key)}
+					<h4 class="day">{dayLabel(lang, day.t)}</h4>
+					<div class="hours">
+						{#each day.hours as h (h.t)}
+							<details class="hour" class:night={h.daylight === false} class:top={h.t === f.best?.t}>
+								<summary>
+									<span class="data t">{hourLabel(lang, h.t)}</span>
+									<span class="sw">{swellText(lang, h.swell) ?? ''}</span>
+									<span class="wd"
+										>{windText(lang, { ...h.wind, gust: null }) ?? ''}{#if h.wind.relative}
+											{' '}<span class="muted small">{surfText(lang, `relative.${h.wind.relative}`)}</span
+											>{/if}</span
+									>
+									<span class="rt">{@render bar(h.rating)}</span>
+								</summary>
+								<div class="more">
+									<p class="figs">
+										{#if h.sheltered === true}<span class="muted">{surfText(lang, 'sheltered')}</span>{/if}
+										{#if swellText(lang, h.secondary)}<span
+												><b>{surfText(lang, 'secondary')}</b> {swellText(lang, h.secondary)}</span
+											>{/if}
+										{#if h.power != null}<span><b>{surfText(lang, 'power')}</b> {fmt(h.power)} kW/m</span
+											>{/if}
+										{#if h.wind.gust != null}<span
+												><b>{surfText(lang, 'gusts')}</b> {fmt(h.wind.gust, 0)} km/h</span
+											>{/if}
+										{#if tideText(h)}<span
+												><b>{surfText(lang, 'tide')}</b>
+												{tideText(h)}{#if h.tide?.stage}, {surfText(lang, `stage.${h.tide.stage}`)}{/if}</span
+											>{/if}
+									</p>
+									{#if h.rating}{@render why(h.rating)}{/if}
+								</div>
+							</details>
+						{/each}
+					</div>
+				{/each}
+				<p class="muted small">{surfText(lang, 'chartNote')}</p>
+			</MoreRow>
+			{#if data.verdicts}
+				<MoreRow
+					id="surf.activities"
+					title={activityText(lang, 'title')}
+					hint={activityText(lang, 'titleHint')}
+				>
+					<ActivityVerdicts {lang} v={data.verdicts} tides={data.tides} windUnit={choice.unit} bind:night />
+				</MoreRow>
 			{/if}
-		</section>
+			{#if f.best}
+				<MoreRow id="surf.why" title={surfText(lang, 'why')} hint={surfText(lang, 'whyHint')}>
+					<p><strong>{dayLabel(lang, f.best.t)}, {hourLabel(lang, f.best.t)}</strong></p>
+					{@const hour = f.hours.find((h) => h.t === f.best?.t)}
+					{#if hour}
+						<p class="figs">
+							{#if swellText(lang, hour.swell)}<span
+									><b>{surfText(lang, 'swell')}</b> {swellText(lang, hour.swell)}</span
+								>{/if}
+							{#if windText(lang, hour.wind)}<span
+									><b>{surfText(lang, 'wind')}</b>
+									{windText(lang, hour.wind)}{#if hour.wind.relative}, {surfText(
+											lang,
+											`relative.${hour.wind.relative}`
+										)}{/if}</span
+								>{/if}
+							{#if tideText(hour)}<span><b>{surfText(lang, 'tide')}</b> {tideText(hour)}</span>{/if}
+						</p>
+					{/if}
+					{@render why(f.best.rating)}
+					<p class="muted small">
+						{surfText(lang, 'ours')}{#if ruleText(lang, f.rules, 'best_slot')}
+							{' '}{surfText(lang, 'bestRule')}{ruleText(lang, f.rules, 'best_slot')}.{/if}
+					</p>
+				</MoreRow>
+			{/if}
+			<MoreRow id="surf.more" title={surfText(lang, 'more')} hint={surfText(lang, 'moreHint')}>
+				<p>{spotLine}</p>
+				{#if shown && swells.length}
+					<div>
+						<h4>
+							{surfText(lang, 'moreAt', { hour: `${dayLabel(lang, shown.t)}, ${hourLabel(lang, shown.t)}` })}
+						</h4>
+						<p class="figs">
+							{#each swells as [name, value] (name)}<span><b>{name}</b> {value}</span>{/each}
+						</p>
+					</div>
+				{/if}
+				{#if data.buoy}
+					<NearestBuoy {lang} buoy={data.buoy} attribution={data.buoyAttribution} maxKm={data.buoyMaxKm} />
+				{/if}
+				<CoastalStation {lang} station={data.station} windUnit={choice.unit} />
+				<p class="muted small">{surfText(lang, 'tideNote')}</p>
+				{#if f.model}<p class="muted small">{surfText(lang, 'model', { model: f.model })}</p>{/if}
+				{#if f.limits}
+					{@const said = apiSentence(lang, f.limits)}
+					<details class="limits">
+						<summary class="small">{surfText(lang, 'limits')}</summary>
+						<p class="small" lang={said.lang}>{said.text}</p>
+					</details>
+				{/if}
+			</MoreRow>
+		</MoreRows>
 	{/if}
 
 	<Credits
@@ -289,13 +340,15 @@
 	.intro h1 {
 		margin: 0 0 4px;
 	}
-	.block h2,
-	.best h2 {
+	.block h2 {
 		margin: 0 0 8px;
 	}
-	h3 {
-		margin: 12px 0 6px;
+	h4 {
+		margin: 0;
 		font-size: 16px;
+	}
+	p {
+		margin: 0;
 	}
 	.day::first-letter {
 		text-transform: uppercase;
@@ -303,9 +356,10 @@
 	.when {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 10px;
+		gap: 6px 10px;
 		align-items: center;
-		margin: 0 0 6px;
+		margin: 4px 0;
+		font-size: 14px;
 	}
 	.figs {
 		display: flex;
