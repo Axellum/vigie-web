@@ -183,7 +183,8 @@ enum class HomeTemplate(val blocks: List<HomeBlock>, val lines: List<HourLine> =
  * The look of the Accueil: the style of its hours and of its days, how many of each it gives ([HOURS], [DAYS]), the blocks it shows
  * (at least one, see [last]) and the [order] it draws them in; for the drawn sky, its rain, its wind and whether it moves (the drops
  * fall and the bolt lights the cloud, never when the phone asks for less motion); [againstYesterday]: whether now is followed by
- * « 6° de moins qu'hier », off until it is asked for (chosen by the author on 27/12/2026).
+ * « 6° de moins qu'hier », off until it is asked for (chosen by the author on 27/12/2026); [farBeaches]: the followed beaches kept on the
+ * Accueil however far the place on show is ([FollowedBeach.key]), none until they are asked for (the author, 30/12/2026).
  */
 data class HomeLook(
   val hours: StripStyle = StripStyle.Clouds,
@@ -197,6 +198,7 @@ data class HomeLook(
   val daysShown: Int = DAYS.last(),
   val againstYesterday: Boolean = false,
   val lines: List<HourLine> = HourLine.START,
+  val farBeaches: Set<String> = emptySet(),
 ) {
   /** The blocks drawn, from top to bottom. */
   val drawn: List<HomeBlock>
@@ -232,6 +234,9 @@ data class HomeLook(
 
   /** With [block] shown or not; the last one stays. */
   fun show(block: HomeBlock, on: Boolean): HomeLook = if (on) copy(blocks = blocks + block) else if (last(block)) this else copy(blocks = blocks - block)
+
+  /** With the followed beach [key] kept on the Accueil from afar, or not. */
+  fun fromAfar(key: String, on: Boolean): HomeLook = copy(farBeaches = if (on) farBeaches + key else farBeaches - key)
 
   /** With [line] under the other lines of the hours, or without it; the last line stays. */
   fun show(line: HourLine, on: Boolean): HomeLook {
@@ -273,6 +278,7 @@ data class HomeLook(
           if (l.hoursShown != DEFAULT.hoursShown) put("hours_shown", l.hoursShown)
           if (l.daysShown != DEFAULT.daysShown) put("days_shown", l.daysShown)
           if (l.againstYesterday) put("against_yesterday", true)
+          if (l.farBeaches.isNotEmpty()) put("far_beaches", buildJsonArray { l.farBeaches.forEach { add(JsonPrimitive(it)) } })
           if (l.lines != DEFAULT.lines) put("hour_lines", linesOf(l.lines))
         }
         .toString()
@@ -298,6 +304,7 @@ data class HomeLook(
         daysShown = number("days_shown", DAYS, DEFAULT.daysShown),
         againstYesterday = (o["against_yesterday"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.againstYesterday,
         lines = linesOf(o),
+        farBeaches = (o["far_beaches"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty().toSet(),
       )
     }
 
@@ -449,6 +456,12 @@ class HomeLookStore(private val kv: KeyValue, private val clockMs: () -> Long = 
     if (before?.let { it.place !in known } == true) keep(null)
   }
 
+  /** Forgets, of the beaches kept from afar, those that are no longer [followed] (their keys): one that gets its star back months later starts anew. */
+  fun keepFar(followed: Collection<String>) {
+    val afar = state.value.farBeaches
+    if (!followed.containsAll(afar)) set(state.value.copy(farBeaches = afar.filter(followed::contains).toSet()))
+  }
+
   /** What was there before the changes made from [place], while they are recent ([SPELL_MS]): older, they were meant for every place. */
   private fun begun(place: String): Before? = before?.takeIf { it.place == place && clockMs() - it.ms in 0 until SPELL_MS }?.let { Before(it.place, it.others, it.mine, clockMs()) }
 
@@ -479,6 +492,9 @@ class HomeLookStore(private val kv: KeyValue, private val clockMs: () -> Long = 
     val touched = keys.keys + keys.values
     if (own.value.keys.any { it in touched }) write(follow(own.value))
     if (taken.value.keys.any { it in touched }) aside(follow(taken.value))
+    // A followed place that is at a beach is kept from afar by its point.
+    val afar = state.value.farBeaches
+    if (afar.any { it in touched }) set(state.value.copy(farBeaches = follow(afar.associateWith { true }).keys))
     before?.takeIf { it.place in keys }?.let { keep(Before(now(it.place), it.others, it.mine, it.ms)) }
   }
 

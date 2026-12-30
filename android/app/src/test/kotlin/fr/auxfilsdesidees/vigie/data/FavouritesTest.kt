@@ -77,6 +77,45 @@ class FavouritesTest {
   }
 
   @Test
+  fun `a followed beach over 60 km away is on the Accueil only where it is asked for`() {
+    fun beach(id: String, lat: Double, lon: Double) = FollowedBeach(Place(id, lat, lon), null, beachId = id)
+    val dax = Place("Dax", 43.71, -1.05)
+    val paris = Place("Paris", 48.86, 2.35)
+    val near = beach("near", 43.65, -1.44)
+    val royan = beach("royan", 45.62, -1.03)
+    val nice = beach("nice", 43.69, 7.26)
+    val all = listOf(nice, royan, near)
+    fun shown(place: Place, vararg afar: String) = GoOrNot.followedBeach(place, false, GoOrNot.onHome(place, all, afar.toSet()))?.beachId
+    // within 60 km, by itself; from Paris, none
+    assertEquals("near", shown(dax))
+    assertNull(shown(paris))
+    // the one asked for is there from Paris, though another followed one is nearer
+    assertEquals("near", shown(paris, "near"))
+    assertEquals("royan", shown(paris, "near", "royan"))
+    // one kept from afar does not take the place of one that is near
+    assertEquals("near", shown(dax, "nice"))
+    // the settings offer those that are far, once each, the nearest first
+    fun offered(place: Place, vararg afar: String, here: Boolean = true) = GoOrNot.far(place, all + nice, afar.toSet(), here).map { it.first.beachId }
+    assertEquals(listOf("royan", "nice"), offered(dax))
+    assertEquals(listOf("royan", "near", "nice"), offered(paris))
+    // one that is kept can be taken back from anywhere: near it, at a beach, or where the Accueil has no answer
+    assertEquals(listOf("near", "royan", "nice"), offered(dax, "near"))
+    assertEquals(listOf("near"), offered(dax, "near", here = false))
+    assertEquals(emptyList<String>(), offered(paris, here = false))
+    // at the edge: 60 km is near, a little more is not
+    val edge = 60 / Geo.km(0.0, 0.0, 1.0, 0.0)
+    assertEquals(1, GoOrNot.onHome(Place("", 0.0, 0.0), listOf(beach("in", edge - 1e-6, 0.0), beach("out", edge + 1e-4, 0.0)), emptySet()).size)
+  }
+
+  @Test
+  fun `a beach is kept from afar under its own id, a followed place under its point`() {
+    val at = Place("Plage", 43.4832, -1.5586) // vie-privee-ok
+    assertEquals(santocha.id, FollowedBeach(at, "x", spot = santocha).key)
+    assertEquals("b", FollowedBeach(at, "x", beachId = "b").key)
+    assertEquals(FollowedPlace(at, emptyList()).key, FollowedBeach(at, "x").key)
+  }
+
+  @Test
   fun `the star taken away from a spot takes it from wherever it is, the places stay`() {
     val c = choices(FollowedPlace(quiberon, listOf("a", grandePlage.id)), FollowedPlace(Place("", 47.0, -2.0, here = true), listOf("b"), parked = listOf(grandePlage.id)))
     val next = Favourites.unstarSpot(c, grandePlage.id)

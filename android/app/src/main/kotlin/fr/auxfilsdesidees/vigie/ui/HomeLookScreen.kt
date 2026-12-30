@@ -48,7 +48,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.BlockFamily
+import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
+import fr.auxfilsdesidees.vigie.data.GoOrNot
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.HomeLayout
 import fr.auxfilsdesidees.vigie.data.HomeLook
@@ -108,6 +110,8 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby:
         SwitchRow(stringResource(R.string.look_yesterday), look.againstYesterday, enabled = look.showsSomewhere(HomeBlock.Now, layouts)) { store.set(look.copy(againstYesterday = it)) }
       }
       Text(stringResource(R.string.look_yesterday_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+
+      home.choices.currentPlace?.let { FarBeaches(it, home.choices, nearby) }
 
       BlockTitle(stringResource(R.string.look_details_title))
       Glass(padding = 8.dp) { SwitchRow(stringResource(R.string.look_details_full), app.detailsFull, enabled = true) { appStore.set(app.copy(detailsFull = it)) } }
@@ -171,6 +175,31 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
     Text(stringResource(if (own) R.string.home_only_here_on else R.string.home_only_here_off), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
   }
   if (HomeTemplate.of(look) != HomeTemplate.Weather) AccentAction(R.drawable.ic_home, stringResource(R.string.home_first)) { store.start(place?.key, HomeTemplate.Weather) }
+}
+
+/**
+ * The followed beaches too far from [place] to be on its Accueil by themselves ([GoOrNot.far]), each with the switch that keeps it there all
+ * the same: from Paris, the beach one goes to every summer. The same for every place: one that is kept is there from any of them, to be taken
+ * back. Nothing where no Accueil has « J'y vais ou pas ? », or without such a beach.
+ */
+@Composable
+private fun FarBeaches(place: FollowedPlace, choices: Choices, nearby: NearbyViewModel) {
+  val store = HomeLookStore.of(LocalContext.current)
+  val look by store.look.collectAsStateWithLifecycle()
+  val layouts by store.layouts.collectAsStateWithLifecycle()
+  if (!look.showsSomewhere(HomeBlock.Go, layouts)) return
+  val offered = lookAt(place).shows(HomeBlock.Go)
+  val followed = followedBeaches(place, choices, nearby, anywhere = true)
+  // One that was kept when the page opened stays on the list once taken back, to be kept again.
+  val opened = remember { look.farBeaches }
+  val far = remember(followed, place.place, look.farBeaches, offered) { GoOrNot.far(place.place, followed.beaches, opened + look.farBeaches, offered && followed.inland) }.ifEmpty { return }
+  BlockTitle(stringResource(R.string.look_far_title))
+  Glass(padding = 8.dp) {
+    far.forEach { (beach, km) ->
+      SwitchRow("${GoBlock.nameOf(beach)} · ${Words.km(km)}", beach.key in look.farBeaches, enabled = true) { on -> store.set(store.look.value.fromAfar(beach.key, on)) }
+    }
+  }
+  Text(stringResource(R.string.look_far_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
 }
 
 /** The tabs of the drawer and the families each holds. */
