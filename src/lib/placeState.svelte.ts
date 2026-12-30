@@ -132,6 +132,8 @@ export interface PlaceInput {
 	 * warnings, read again at the pace of a beach, and nothing else of what the site knows about a place.
 	 */
 	answerOnly?: boolean;
+	/** A ski area the home page answers for (`followedMountain.svelte.ts`): its official warnings alone, with `answerOnly`. */
+	warningsOnly?: boolean;
 }
 
 /** How often the weather of a kept place is read again: PIAF's own pace. */
@@ -283,7 +285,7 @@ export class PlaceState {
 	readonly withSea = $derived(this.marine || wantsSea(this.profile));
 	/** Where the weather is asked: the cell's node, or for a kept place the node of the rain's grid. */
 	readonly weatherNode = $derived(
-		this.place ? (this.fine ? snapToGrid(this.place, RAIN_GRID_DEG) : this.cell) : null
+		this.place && !this.warningsOnly ? (this.fine ? snapToGrid(this.place, RAIN_GRID_DEG) : this.cell) : null
 	);
 	readonly weatherKey = $derived(
 		this.weatherNode ? `${this.weatherNode.lat},${this.weatherNode.lon},${this.withSea},${this.fine}` : null
@@ -920,6 +922,9 @@ export class PlaceState {
 	}
 	get answerOnly(): boolean {
 		return this.#input().answerOnly ?? false;
+	}
+	get warningsOnly(): boolean {
+		return this.#input().warningsOnly ?? false;
 	}
 	get served(): string[] {
 		return this.#input().served;

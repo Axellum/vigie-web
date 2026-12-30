@@ -115,6 +115,8 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   have a share of their own (`docs/configuration.md`, "Weather by place"); beyond it the place is read at its 5 km cell.
   On the home page of a place that is at no beach, "Shall I go or not?" reads one more place that way, with its warnings: the
   kept one that is at a beach, the nearest if several are (`src/lib/followedBeach.svelte.ts`).
+  From December to April it answers for a ski area too, that of the place or of the nearest kept place at one: its top and its foot,
+  its bulletin and its warnings, without a yes when any of them is missing (`src/lib/goMountain.ts`, `src/lib/followedMountain.svelte.ts`).
   On the home map a point is kept or opened by holding it, as on the Vigie card of Home Assistant (ADR 0081 of vigie-api): a
   double click, a right click or a finger kept still 550 ms (the map's zoom on a double click is then off) opens a sheet
   (`src/lib/components/HoldSheet.svelte`) that keeps it with a name, in this browser or in the account (`/me/places?/add`), or

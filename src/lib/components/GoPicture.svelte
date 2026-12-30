@@ -1,10 +1,13 @@
 <script lang="ts">
-	// The picture of a beach in "Shall I go or not?": the beach drawn once, still, at the hour and under the weather of the answer. The
-	// code that draws and the land of the beach come once the page is quiet, and nothing is kept running nor in memory once it is
+	// The picture of a beach or of a mountain in "Shall I go or not?": the place drawn once, still, at the hour and under the weather of the answer. The
+	// code that draws and the land of the place come once the page is quiet, and nothing is kept running nor in memory once it is
 	// painted. Where nothing can be drawn, and for a reader who saves data, the picture is one of the two of the site.
 	import type { BeachOf } from '#lib/scene/beaches.js';
 	import type { BeachOfKind } from '#lib/scene/beachKinds.js';
+	import type { MountainOfKind } from '#lib/scene/mountainKinds.js';
+	import type { MountainAsk } from '#lib/scene/mountainStage.js';
 	import type { HourAsk } from '#lib/scene/player.js';
+	import type { SceneOf } from '#lib/scene/scenes.js';
 	import { canShow } from '#lib/scene/canShow.js';
 	import { onMount, untrack } from 'svelte';
 
@@ -12,10 +15,14 @@
 		/** The picture without a drawing. */
 		src: string;
 		/** The beach to draw: undefined while it is looked for, null where there is none. */
-		scene: BeachOf | BeachOfKind | null | undefined;
-		ask: HourAsk | null;
+		scene?: BeachOf | BeachOfKind | null;
+		/** The mountain to draw, in the place of a beach; the same when it is not known, or not there. */
+		mountain?: SceneOf | MountainOfKind | null;
+		/** That of a mountain says where its snow starts. */
+		ask: HourAsk | MountainAsk | null;
 	}
-	let { src, scene, ask }: Props = $props();
+	let { src, scene, mountain, ask }: Props = $props();
+	const drawn = $derived(mountain ?? scene);
 
 	let canvas = $state<HTMLCanvasElement>();
 	/** The scene on the canvas: another beach never keeps the drawing of the one before. */
@@ -25,12 +32,14 @@
 		const { connection } = navigator as { connection?: { saveData?: boolean } };
 		failed = !canShow() || connection?.saveData === true;
 	});
-	const sceneKey = $derived(scene ? JSON.stringify(scene) : null);
+	const sceneKey = $derived(drawn ? JSON.stringify(drawn) : null);
 	const askKey = $derived(ask ? JSON.stringify(ask) : null);
-	const plain = $derived(failed || scene === null);
+	const plain = $derived(failed || drawn === null || (drawn === undefined && mountain === null));
 
 	/** The drawing is painted this much larger than the picture, then reduced: at its size the clouds would show their grain. */
 	const FINER = 2;
+	/** A mountain is drawn no wider than on its page for its height: past it its land would end inside the picture. */
+	const WIDEST = 7 / 4;
 
 	$effect(() => {
 		if (!canvas || !sceneKey || !askKey) return;
@@ -51,36 +60,48 @@
 			picture.height = Math.round(picture.clientHeight * ratio);
 			const context = picture.getContext('2d')!;
 			context.imageSmoothingQuality = 'high';
-			context.drawImage(from, 0, 0, picture.width, picture.height);
+			// Drawn higher than the picture, it is cut above and below, its proportions kept.
+			const high = (from.width * picture.height) / picture.width;
+			const top = Math.max(0, (from.height - high) / 2);
+			context.drawImage(from, 0, top, from.width, from.height - 2 * top, 0, 0, picture.width, picture.height);
 			shown = key;
 		};
 		const draw = async () => {
 			try {
-				const { playBeach } = await import('#lib/scene/beachStage.js');
+				const [peak, shore] = untrack(() => [mountain, scene]);
+				const stage = peak
+					? await import('#lib/scene/mountainStage.js')
+					: await import('#lib/scene/beachStage.js');
 				if (gone) return;
 				const on = document.createElement('canvas');
 				on.className = 'easel';
-				on.style.cssText = `width:${FINER * picture.clientWidth}px;height:${FINER * picture.clientHeight}px`;
+				const { clientWidth: wide, clientHeight } = picture;
+				const high = peak ? Math.max(clientHeight, wide / WIDEST) : clientHeight;
+				on.style.cssText = `width:${FINER * wide}px;height:${FINER * high}px`;
 				picture.after(on);
 				easel = on;
-				const player = await playBeach(
-					on,
-					untrack(() => scene)!,
-					true,
-					{
-						painted: () => {
-							keep(on);
-							end();
-						},
-						failed: () => {
-							failed = true;
-							end();
-						}
+				const told = {
+					painted: () => {
+						keep(on);
+						end();
+					},
+					failed: () => {
+						failed = true;
+						end();
 					}
-				);
-				close = () => player.close();
-				if (gone) return end();
-				player.show({ ...untrack(() => ask)!, waveM: null, periodS: null });
+				};
+				const hour = untrack(() => ask)!;
+				if ('playMountain' in stage) {
+					const player = await stage.playMountain(on, peak!, true, told);
+					close = () => player.close();
+					if (gone) return end();
+					player.show({ snowFromM: null, ...hour });
+				} else {
+					const player = await stage.playBeach(on, shore!, true, told);
+					close = () => player.close();
+					if (gone) return end();
+					player.show({ ...hour, waveM: null, periodS: null });
+				}
 			} catch {
 				failed = !gone;
 			}

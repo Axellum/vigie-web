@@ -411,6 +411,8 @@ describe('the answer of `/v1/points` at the top and at the foot', () => {
 	};
 	const area = { footM: 1031, topM: 2476 };
 
+	const unsaid = { windGustKmh: null, feelsLikeC: null, isDay: null };
+
 	it('joins the two ends by their hours, the one under way as it is now', () => {
 		expect(mountainEndsFromApi(body, area)).toEqual({
 			...area,
@@ -419,11 +421,12 @@ describe('the answer of `/v1/points` at the top and at the foot', () => {
 			hours: [
 				{
 					t: T,
-					top: { tempC: -6.4, weatherCode: 75, precipMm: 1 },
-					foot: { tempC: 3, weatherCode: 63, precipMm: 1 },
+					top: { tempC: -6.4, weatherCode: 75, precipMm: 1, ...unsaid },
+					foot: { tempC: 3, weatherCode: 63, precipMm: 1, ...unsaid },
 					isoM: 1600
 				}
-			]
+			],
+			readAt: body.server_utc
 		});
 	});
 

@@ -407,7 +407,10 @@ export function mountainEndsFromApi(
 		return {
 			tempC: num(current.temp_c) ?? h.tempC,
 			weatherCode: num(current.weather_code) ?? h.weatherCode,
-			precipMm: h.precipMm
+			precipMm: h.precipMm,
+			windGustKmh: h.windGustKmh,
+			feelsLikeC: h.feelsLikeC,
+			isDay: h.isDay
 		};
 	};
 	const feet = new Map(foot.hours.map((h) => [h.t, h]));
@@ -416,6 +419,7 @@ export function mountainEndsFromApi(
 		topM,
 		readFootM: foot.readM,
 		readTopM: top.readM,
+		readAt: now,
 		hours: top.hours.flatMap((h) => {
 			const low = feet.get(h.t);
 			if (!low) return [];

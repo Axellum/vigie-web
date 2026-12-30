@@ -30,14 +30,21 @@ export function goWords(lang: Lang, a: GoAnswer, hour: (t: number) => string): G
 			});
 		if (a.kind === 'unknown') return tr(`go.unread.${a.what}` as Key);
 		if (a.kind === 'yes')
-			return tr(a.cool ? 'go.windowCool' : 'go.window', { from: hour(a.from), to: hour(a.to) });
+			return tr(a.mountain?.veryCold ? 'go.windowVeryCold' : a.cool ? 'go.windowCool' : 'go.window', {
+				from: hour(a.from),
+				to: hour(a.to)
+			});
 		if (a.kind === 'wait') return a.minutes ? tr('go.minutes', { n: a.minutes }) : tr('go.shower');
-		if (a.kind === 'no') return tr(`go.why.${a.why}` as Key);
+		if (a.kind === 'no')
+			return a.why === 'avalanche' ? tr('go.why.avalanche', { n: a.level }) : tr(`go.why.${a.why}` as Key);
 		return a.kind === 'dry' ? tr('go.noRain') : null;
 	};
-	return {
-		head: tr(HEADS[a.kind]),
-		line: line(),
-		more: a.kind === 'yes' && a.rainAt != null ? tr('go.rainAt', { at: hour(a.rainAt) }) : null
+	const more = () => {
+		// The danger of a bulletin is that of the slopes nobody watches over, more than that of the runs.
+		if (a.kind === 'no' && a.why === 'avalanche') return tr('go.offPiste');
+		if (a.kind !== 'yes') return null;
+		if (a.mountain) return tr('go.topWind');
+		return a.rainAt != null ? tr('go.rainAt', { at: hour(a.rainAt) }) : null;
 	};
+	return { head: tr(HEADS[a.kind]), line: line(), more: more() };
 }

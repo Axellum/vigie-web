@@ -102,6 +102,10 @@ Le dessin d'une vraie montagne, sur la page de son domaine skiable, lit la mét�
 plus à `/v1/points` (`/data/mountain-ends.json`), hors de toute part et sans réglage : treize domaines, chacun gardé 20 minutes pour
 tous les visiteurs, un échec aussi longtemps, donc 39 requêtes par heure au plus pour tout le site.
 
+« J'y vais ou pas ? » lit la même chose du domaine skiable pour lequel il répond (`/data/go-mountain.json`), de décembre à avril : une
+montagne dessinée par cette même lecture, une autre sur une part du jour à elle, cinq fois `VIGIE_POINT_LOOKUPS_PER_DAY`, chaque domaine
+gardé 20 minutes pour tous les visiteurs. Épuisée, la réponse est que la météo n'a pas été lue.
+
 ## Réchauffer les lieux connus
 
 Avec `VIGIE_WARM_PLACES=1`, le serveur demande d'avance à l'API la météo des lieux qu'il connaît, pour que la première

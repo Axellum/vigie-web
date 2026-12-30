@@ -1,4 +1,5 @@
 // "Shall I go or not?": one short answer for the beach of a place and for a trip, from the hours already read for the page. Pure.
+// The mountain has its own rules (`goMountain.ts`).
 //
 // The order never changes: an official warning (orange or red) first, then what could not be read, then the rain, the storms and the
 // gusts; on a trip, hail or violent gusts already known come before what could not be read. An answer is never a promise: at most "rather yes", never beside such a warning, and nothing is said of the bathing.
@@ -36,13 +37,33 @@ export const BEACH_MAX_AGE_S = 3600;
 /** The rain of a trip is told by steps of 5 minutes: it grows old sooner. */
 export const TRIP_MAX_AGE_S = 900;
 
-export type GoUnknown = 'warnings' | 'rain' | 'gusts' | 'hail';
+export type GoUnknown =
+	| 'warnings'
+	| 'rain'
+	| 'gusts'
+	| 'hail'
+	/** A mountain: its bulletin was not read, or is over; there is none; the weather of its top, its sky, its cold. */
+	| 'bulletin'
+	| 'noBulletin'
+	| 'top'
+	| 'sky'
+	| 'cold';
 export type GoAnswer =
 	| { kind: 'warning'; warning: WarningSummary }
 	| { kind: 'unknown'; what: GoUnknown }
-	| { kind: 'yes'; from: number; to: number; rainAt: number | null; allDay: boolean; cool: boolean }
+	| {
+			kind: 'yes';
+			from: number;
+			to: number;
+			rainAt: number | null;
+			allDay: boolean;
+			cool: boolean;
+			/** A mountain, whose wind at the top is never read: whether it is very cold up there. */
+			mountain?: { veryCold: boolean };
+	  }
 	| { kind: 'wait'; minutes: number | null }
-	| { kind: 'no'; why: 'rain' | 'storm' | 'gusts' | 'hail' }
+	| { kind: 'no'; why: 'rain' | 'storm' | 'gusts' | 'hail' | 'snow' | 'fog' | 'cold' }
+	| { kind: 'no'; why: 'avalanche'; level: number }
 	/** A trip with rain on it that waiting does not clearly avoid: a fact, not an advice. */
 	| { kind: 'wet' }
 	| { kind: 'dry' };
@@ -76,7 +97,7 @@ export function followedBeach<T extends Place>(
 /** The offset (s) of a beach whose weather was not read, from its longitude alone. The Android app has the same. */
 export const roughOffsetS = (lon: number): number => Math.round(lon / 15) * HOUR || 0;
 
-const localDay = (t: number, offsetS: number) => Math.floor((t + offsetS) / 86_400) * 86_400 - offsetS;
+export const localDay = (t: number, offsetS: number) => Math.floor((t + offsetS) / 86_400) * 86_400 - offsetS;
 
 /** The orange and red warnings in force at some time between two instants. */
 export const strongWarnings = (warnings: readonly WarningSummary[], from: number, to: number) =>
@@ -86,7 +107,7 @@ export const strongWarnings = (warnings: readonly WarningSummary[], from: number
 			(w.onset ?? -Infinity) < to &&
 			(w.ends ?? w.expires ?? Infinity) > from
 	);
-const strongWarning = (warnings: readonly WarningSummary[], from: number, to: number) =>
+export const strongWarning = (warnings: readonly WarningSummary[], from: number, to: number) =>
 	strongWarnings(warnings, from, to).sort((a, b) => rank(b.level) - rank(a.level))[0] ?? null;
 
 const thunder = (h: HourlyWeatherPoint) => h.weatherCode != null && h.weatherCode >= 95;

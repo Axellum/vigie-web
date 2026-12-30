@@ -11,8 +11,10 @@ import {
 	tripAnswer,
 	type GoAnswer
 } from './goOrNot';
+import { areaFor, inSnowSeason, mountainAnswer, type Dangers } from './goMountain';
 import { goWords } from './goOrNotWords';
-import { beachSeenAt, darkAt, hourShown, weatherPicked, weatherShown } from './goScene';
+import { beachSeenAt, darkAt, hourShown, mountainShown, weatherPicked, weatherShown } from './goScene';
+import type { EndHour, MountainEnds } from './mountainEnds';
 import { placeFormat } from './placeFormat';
 import type { RouteProfile } from './route';
 import type { SceneWeather } from './scene/light';
@@ -46,6 +48,20 @@ interface BeachCase extends Expected {
 	hoursRead?: boolean;
 	old?: boolean;
 	wetNow?: boolean;
+	shown?: { h: number; sky: string };
+}
+type EndChange = Partial<EndHour> & { from: number; to: number };
+interface MountainCase extends Expected {
+	now: string;
+	tomorrow?: boolean;
+	top?: EndChange[];
+	foot?: EndChange[];
+	light?: { from: number; to: number };
+	bulletins?: { level: number | null; from: number | null; until: number | null }[] | 'none' | 'unread';
+	warnings?: Warned[];
+	warningsRead?: boolean;
+	endsRead?: boolean;
+	old?: boolean;
 	shown?: { h: number; sky: string };
 }
 interface FollowedCase {
@@ -101,6 +117,7 @@ const warnings = (list: Warned[] = []) =>
 function told(a: GoAnswer) {
 	if (a.kind === 'warning') return { kind: a.kind, level: a.warning.level };
 	if (a.kind !== 'yes') return a;
+	if (a.mountain) return { kind: a.kind, from: hourOf(a.from), to: hourOf(a.to), ...a.mountain };
 	const { allDay: _, ...rest } = a;
 	return {
 		...rest,
@@ -177,6 +194,66 @@ describe('the cases of the beach', () => {
 		const t = hourShown(said, hours, now, peak);
 		const sky = weatherShown(said, hours.get(t) ?? null, darkAt(list, t));
 		expect({ h: hourOf(t), sky: skyOf(sky) }).toEqual(c.shown);
+	});
+});
+
+describe('the cases of the mountain', () => {
+	it.each(doc.mountain as MountainCase[])('$name', (c) => {
+		const end = (h: number, tempC: number, changes: EndChange[] = []) => {
+			const isDay = !c.light || (h % 24 >= c.light.from && h % 24 < c.light.to);
+			const hour: EndHour = { tempC, feelsLikeC: tempC, precipMm: 0, windGustKmh: 20, weatherCode: 1, isDay };
+			for (const { from, to, ...change } of changes) if (h >= from && h < to) Object.assign(hour, change);
+			return hour;
+		};
+		const ends: MountainEnds | null =
+			c.endsRead === false
+				? null
+				: {
+						footM: 1000,
+						topM: 2000,
+						readFootM: 1000,
+						readTopM: 2000,
+						hours: Array.from({ length: 48 }, (_, h) => ({
+							t: at(h),
+							top: end(h, -5, c.top),
+							foot: end(h, 0, c.foot),
+							isoM: null
+						}))
+					};
+		const written = c.bulletins ?? [{ level: 2, from: -8, until: 18 }];
+		const dangers: Dangers =
+			typeof written === 'string'
+				? written
+				: written.map(({ level, from, until }) => ({
+						level,
+						from: from === null ? null : at(from),
+						until: until === null ? null : at(until)
+					}));
+		const [h, min] = c.now.split(':').map(Number);
+		const now = at(h) + min * 60;
+		const list = warnings(c.warnings);
+		const read = c.warningsRead !== false;
+		const official = !read ? 'failed' : list.length ? 'warnings' : 'none';
+		const said = mountainAnswer(ends, OFFSET, dangers, official, list, !read, now, c.old);
+		check(c, said.answer);
+		expect(said.tomorrow).toBe(c.tomorrow ?? false);
+		if (!c.shown) return;
+		const { t, weather } = mountainShown(said, ends, now, list);
+		const sky = weather.snow > 0 ? 'snow' : weather.fog ? 'fog' : skyOf(weather);
+		expect({ h: hourOf(t), sky }).toEqual(c.shown);
+	});
+	it.each(doc.snowSeason as [string, boolean][])('the season at %s: %s', (when, told) => {
+		expect(inSnowSeason(Date.parse(when) / 1000)).toBe(told);
+	});
+	type AreaCase = [string, [number, number], [number, number][], string | null];
+	it.each(doc.areas.cases as AreaCase[])('%s', (_, place, followed, name) => {
+		const [here, ...kept] = [place, ...followed].map(([lat, lon]) => ({ lat, lon }));
+		const areas = (doc.areas.areas as [string, number, number][]).map(([name, lat, lon]) => ({
+			name,
+			lat,
+			lon
+		}));
+		expect(areaFor(here, kept, areas)?.name ?? null).toBe(name);
 	});
 });
 

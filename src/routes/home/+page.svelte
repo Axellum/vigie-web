@@ -34,7 +34,8 @@
 	} from '#lib/dayPage.js';
 	import { BeachSight } from '#lib/beachSight.svelte.js';
 	import { FollowedBeach } from '#lib/followedBeach.svelte.js';
-	import { darkAt, hourShown, weatherShown } from '#lib/goScene.js';
+	import { FollowedMountain } from '#lib/followedMountain.svelte.js';
+	import { darkAt, hourShown, mountainShown, weatherShown } from '#lib/goScene.js';
 	import { BEACH_MAX_AGE_S, TRIP_MAX_AGE_S, beachAnswer, roughOffsetS, tripAnswer } from '#lib/goOrNot.js';
 	import { RouteFamily } from '#lib/families/routeFamily.svelte.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
@@ -340,6 +341,20 @@
 		const weather = weatherShown(beach, hours.get(t) ?? null, darkAt(goWarnings, t));
 		return { t: t + 1800, offsetS: goOffsetS, weather };
 	});
+	/** The ski area of the place, else that of the nearest kept place at one, beside the beach. */
+	const mountain = new FollowedMountain(() => ({
+		place,
+		kept: at.keeps,
+		lang,
+		now,
+		served: data.served,
+		uncovered: data.uncovered
+	}));
+	const mountainAsk = $derived.by(() => {
+		if (!mountain.answer) return null;
+		const { t, weather } = mountainShown(mountain.answer, mountain.ends, now, mountain.warnings);
+		return { t: t + 1800, offsetS: mountain.offsetS, weather, snowFromM: mountain.snowFromM };
+	});
 	let sceneOpen = $state(false);
 	$effect(() => {
 		// Another place: its landscape waits for a touch.
@@ -461,7 +476,7 @@
 				{#if figures.length}<p class="muted">{figures.join(' · ')}</p>{/if}
 			</div>
 
-			{#if go || tripShown}
+			{#if go || mountain.at || tripShown}
 				<section class="gos" aria-label={tr('go.title')} data-testid="start-go">
 					{#if go}<GoOrNot
 							{lang}
@@ -486,6 +501,17 @@
 							{f}
 							href={goHref}
 							onclose={() => (sceneOpen = false)}
+						/>{/if}
+					{#if mountain.at}<GoOrNot
+							{lang}
+							activity="mountain"
+							name={mountain.at.name}
+							answer={mountain.answer?.answer ?? null}
+							tomorrow={mountain.answer?.tomorrow}
+							href="/mountain/{mountain.at.id}"
+							hour={(t) => f.hour(t, mountain.offsetS)}
+							mountain={mountain.scene}
+							ask={mountainAsk}
 						/>{/if}
 					{#if tripShown}<GoOrNot
 							{lang}

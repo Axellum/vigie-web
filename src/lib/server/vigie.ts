@@ -369,6 +369,8 @@ const routeElevationCache = new TtlCache(Date.now, 15_000, 1000, 'route_elevatio
 // an answer, so that the number of requests has the same bound whatever the API answers.
 const MOUNTAIN_ENDS_TTL_S = 20 * 60;
 const mountainEndsCache = new TtlCache(Date.now, MOUNTAIN_ENDS_TTL_S * 1000, 16, 'mountain_ends');
+// The same for the other areas of France, which "Shall I go or not?" answers for: each reading is of their share (`goShare`).
+const goEndsCache = new TtlCache(Date.now, 60_000, 100, 'go_ends');
 // Pilot downhill ski piste catalogues (static files bundled in the API; capped to 32 entries).
 const skiPistesCache = new TtlCache(Date.now, 15_000, 32, 'ski_pistes');
 const imageTtl = (seconds: number) => (image: Uint8Array | null) =>
@@ -741,6 +743,20 @@ function sceneShare(): VisitorBudget {
 		sceneBudget = new VisitorBudget(SCENE_SHARES * pointBudgetLimit);
 	}
 	return sceneBudget;
+}
+
+/**
+ * The share of the day of the ski areas "Shall I go or not?" answers for, as large as the drawings' and apart from it: an area is read
+ * three times an hour while a page stays open on it, and must never stop the weather of the places. Used up, the answer is that the
+ * weather was not read.
+ */
+let goBudget: VisitorBudget | null = null;
+function goShare(): VisitorBudget {
+	if (!goBudget) {
+		budget();
+		goBudget = new VisitorBudget(SCENE_SHARES * pointBudgetLimit);
+	}
+	return goBudget;
 }
 
 /**
@@ -1482,22 +1498,43 @@ const unavailableSkiSummary = (): SkiSnowSummaryData => ({
  * its answer or its failure kept 20 minutes for every visitor, so 39 requests an hour at most for the thirteen areas together. Asked by
  * the browser once the page is there, and not by the page: a robot walking the areas costs nothing.
  */
-export function getMountainEnds(
-	area: Pick<SkiAreaSummary, 'id' | 'lat' | 'lon' | 'footM' | 'topM'>
-): Promise<Cached<MountainEnds>> | null {
-	const { footM, topM } = area;
-	if (!sceneOf(area.id) || footM === null || topM === null || topM <= footM) return null;
-	const at = `${area.lat.toFixed(4)},${area.lon.toFixed(4)}`;
-	return mountainEndsCache.get(
+export function getMountainEnds(area: EndsArea): Promise<Cached<MountainEnds>> | null {
+	if (!sceneOf(area.id)) return null;
+	const read = endsReader(area);
+	return read && mountainEndsCache.get(area.id, MOUNTAIN_ENDS_TTL_S * 1000, read, PAGE);
+}
+
+type EndsArea = Pick<SkiAreaSummary, 'id' | 'lat' | 'lon' | 'footM' | 'topM'>;
+
+/** The one request of the two ends of an area; null for one without altitudes. */
+function endsReader({ lat, lon, footM, topM }: EndsArea): (() => Promise<MountainEnds>) | null {
+	if (footM === null || topM === null || topM <= footM) return null;
+	const at = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+	return async () => {
+		const body = await getJson(`/v1/points?at=${at},${topM}&at=${at},${footM}&hours=72&days=1`, 30_000);
+		const ends = mountainEndsFromApi(body, { footM, topM });
+		if (!ends) throw new ApiError('Vigie API gave no weather at the top and the foot of the area', null);
+		return ends;
+	};
+}
+
+/**
+ * The same weather for any area, for "Shall I go or not?": that of a drawn mountain is the one of its page (`getMountainEnds`); each
+ * reading of another counts against a share of the day of its own (`goShare`), for the network address `asker` (none left: `BudgetError`).
+ */
+export function getGoEnds(area: EndsArea, asker?: string): Promise<Cached<MountainEnds>> | null {
+	const drawn = getMountainEnds(area);
+	if (drawn) return drawn;
+	const read = endsReader(area);
+	if (!read) return null;
+	return goEndsCache.getForCaller(
 		area.id,
 		MOUNTAIN_ENDS_TTL_S * 1000,
-		async () => {
-			const body = await getJson(`/v1/points?at=${at},${topM}&at=${at},${footM}&hours=72&days=1`, 30_000);
-			const ends = mountainEndsFromApi(body, { footM, topM });
-			if (!ends) throw new ApiError('Vigie API gave no weather at the top and the foot of the area', null);
-			return ends;
+		() => {
+			takeVisitorShare(goShare(), null, 'go_ends', asker);
+			return read();
 		},
-		PAGE
+		{ ...PAGE, ...OWN_SHARE }
 	);
 }
 

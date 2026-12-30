@@ -1,7 +1,9 @@
 // The drawing of "Shall I go or not?", in the block and in large: which beach stands at a place, and the hour and the weather shown.
 // Pure.
 import type { DayHour } from './dayPage';
+import { MOUNTAIN_FROM_H } from './goMountain';
 import { BEACH_FROM_H, strongWarnings, type BeachAnswer } from './goOrNot';
+import { mountainFall, type EndsHour, type MountainEnds } from './mountainEnds';
 import { distanceKm, type Place } from './near';
 import { BEACHES, type BeachOf } from './scene/beaches';
 import { STORM, weatherOf, withFall, type SceneWeather } from './scene/light';
@@ -114,4 +116,52 @@ export function weatherPicked(
 	const dark = darkAt(warnings, t);
 	if (t === shown) return weatherShown(said, hour, dark);
 	return dark ? covered(weatherOf(hour)) : weatherOf(hour);
+}
+
+/** The hour that shows how strong the reason of a no is on a mountain; the lost hours are those of its rule (`goMountain.ts`). */
+const sizeOf = (why: string, { top, foot }: EndsHour): number => {
+	const most = (of: (e: EndsHour['top']) => number | null | undefined) =>
+		Math.max(of(top) ?? 0, of(foot) ?? 0);
+	if (why === 'storm') return most((e) => ((e.weatherCode ?? 0) >= STORM ? 1 : 0));
+	if (why === 'gusts') return most((e) => e.windGustKmh);
+	if (why === 'fog') return top.weatherCode === 45 || top.weatherCode === 48 ? 1 : 0;
+	if (why === 'cold') return -(top.feelsLikeC ?? 0);
+	return most((e) => e.precipMm);
+};
+
+/**
+ * The hour and the weather that show an answer for a mountain: the first good hour of a yes, that of the most of what a no tells of,
+ * noon else. The sky is that of its foot, with what falls at each end; never a fine one where nothing is known, nor under a warning of
+ * storms, of rain, of snow or of violent wind. The Android app has the same (`DrawnScenes.mountainShown`).
+ */
+export function mountainShown(
+	{ answer, dayStart }: BeachAnswer,
+	ends: MountainEnds | null,
+	now: number,
+	warnings: readonly WarningSummary[]
+): { t: number; weather: SceneWeather } {
+	const from = Math.max(dayStart + MOUNTAIN_FROM_H * HOUR, Math.ceil(now / HOUR) * HOUR);
+	const day = (ends?.hours ?? []).filter(
+		(h) => h.t >= from && h.t < dayStart + 17 * HOUR && h.foot.isDay !== false
+	);
+	const noon = Math.max(from, dayStart + 12 * HOUR);
+	let t = noon;
+	if (answer.kind === 'yes') t = answer.from;
+	else if (answer.kind === 'no' && answer.why !== 'avalanche' && day.length)
+		t = day.reduce((a, b) => (sizeOf(answer.why, b) > sizeOf(answer.why, a) ? b : a)).t;
+	const hour = ends?.hours.find((h) => h.t === t);
+	if (answer.kind === 'unknown' || hour?.foot.weatherCode == null)
+		return { t, weather: covered(weatherOf(null)) };
+	const { weatherCode: code, precipMm: mm } = hour.foot;
+	const fall = mountainFall('en', ends, t, code, null);
+	const plain = weatherOf({ code: fall ? fall.code : code, mm, windKmh: null });
+	const sky = fall ? withFall(plain, fall) : plain;
+	if (answer.kind === 'no' && answer.why === 'storm') return { t, weather: covered({ ...sky, storm: true }) };
+	if (answer.kind === 'no' && (answer.why === 'rain' || answer.why === 'snow'))
+		return { t, weather: covered(sky) };
+	if (answer.kind === 'no' && answer.why === 'fog') return { t, weather: covered({ ...sky, fog: true }) };
+	return {
+		t,
+		weather: darkAt(warnings, t) || (answer.kind === 'warning' && isDark(answer.warning)) ? covered(sky) : sky
+	};
 }
