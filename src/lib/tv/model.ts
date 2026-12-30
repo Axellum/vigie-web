@@ -19,6 +19,7 @@ import { compass, hourLabel, SURF_TIME_ZONE, type SurfForecast, type SurfHour, t
 import { coefficientOf } from '../tidePorts';
 import { showsFrenchCoefficient, type TideCurve } from '../tides';
 import type { PointWeather } from '../types';
+import { withWeatherWind } from '../sea/spotWind';
 import { skyLabel } from '../weather';
 import type { TvParams } from './params';
 import { tvText, type TvKey } from './text';
@@ -625,7 +626,9 @@ export function buildScreen(input: TvInput): TvScreen {
 
 	const readings = [input.activities, input.forecast, input.tide].filter((r): r is Fresh<never> => r != null);
 	const fresh = readings.length ? Math.floor(Math.min(...readings.map((r) => r.fetchedAt)) / 1000) : null;
-	const wind = windView(forecast, now, lang);
+	// Where the sea has no wind or no gusts, those of the weather, which the screen reads anyway for its sky (`spotWind.ts`).
+	const said = forecast && withWeatherWind(forecast.hours, input.sky?.value.hourly).hours;
+	const wind = windView(forecast && said ? { ...forecast, hours: said } : null, now, lang);
 	const swell = swellView(forecast, now, lang);
 	const tide = tideView(input.tide?.value ?? null, now, lang, spot);
 	const activities = act
