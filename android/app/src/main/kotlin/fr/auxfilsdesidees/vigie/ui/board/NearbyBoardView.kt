@@ -72,7 +72,6 @@ import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 import fr.auxfilsdesidees.vigie.ui.scene.rememberDrawn
-import java.util.Locale
 
 /*
  * The Plages and Pistes tab, in the card of the head (the sketches chosen by the author on 28/11/2026): chips (« Autour »
@@ -102,7 +101,7 @@ internal fun BoardPalette.nearbyTone(t: String?, tempC: Double? = null): Color =
       else -> windStep(t) ?: text
     }
 
-private fun parts(list: List<NearbyBoard.Part>, pal: BoardPalette): AnnotatedString = buildAnnotatedString {
+internal fun parts(list: List<NearbyBoard.Part>, pal: BoardPalette): AnnotatedString = buildAnnotatedString {
   list.forEach { p ->
     if (p.tone == null && p.tempC == null && !p.bold) append(p.text)
     else withStyle(SpanStyle(color = pal.nearbyTone(p.tone, p.tempC), fontWeight = FontWeight.Bold)) { append(p.text) }
@@ -486,10 +485,10 @@ private fun SnowAlertButton(b: SnowButton) {
 }
 
 /**
- * A ski area: its name, lifts and heights, its star; the sentence; the top and the foot ([top], [foot], read at their
- * heights); the avalanche level on the area and the 0 °C; the bulletin ([bulletin], with its band of heights and the slopes
- * of its problems); 24 hours at the top, at the foot with the 0 °C, 7 days at the top with the snow. [snow]: the snow on the
- * ground from the foot to the top, under the tiles. [topFailed], [footFailed]: the last read of that end failed (its copy, if
+ * A ski area: its name, lifts and heights, its star; the sentence, with the avalanche level on the area; the mountain in section,
+ * the top and the foot ([top], [foot], read at their heights) with the 0 °C; the bulletin ([bulletin], with its band of heights and the
+ * slopes of its problems); 24 hours at the top, at the foot with the 0 °C, 7 days at the top with the snow. [snow]: the snow on the
+ * ground from the foot to the top, under the section. [topFailed], [footFailed]: the last read of that end failed (its copy, if
  * any, stays shown), said under the section while that end is missing. [snowBelow]: the snow under the foot, read for the drawing of
  * the area alone. [snowWaiting]: [snow], or that one, is still being read for the first time.
  */
@@ -560,8 +559,8 @@ private fun SkiBody(
         val sentence = NearbyBoard.areaSentence(area, top, foot, bulletin, now, off)
         if (sentence.isNotEmpty()) Text(parts(sentence, pal), color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
         snowAlert?.let { SnowAlertButton(it) }
-        // The mountain in section (sketch B of the Montagne page): its tiles of the top and of the foot at the hour chosen take
-        // the place of the two blocks of now, which stay where it cannot be drawn (no foot or no top to the area, or fewer than
+        // The mountain in section (sketch B of the Montagne page): the top and the foot at the hour chosen take the place there of
+        // the two blocks of now, which stay where it cannot be drawn (no foot or no top to the area, or fewer than
         // two hours to put on its ribbon). Drawn as soon as one end is read, the other said as being read until it comes.
         val footM = area.footM
         val topM = area.topM
@@ -583,19 +582,14 @@ private fun SkiBody(
             if (foot != null && foot !== top) HeightBlock(NearbyBoard.heightBottomTitle(area.footM), foot, pal, Modifier.weight(1f).fillMaxHeight())
           }
         }
-        val level = bulletin?.let { NearbyBoard.areaLevel(area, it) }?.takeIf { it in 1..5 }
-        val iso = NearbyBoard.freezingNow(top, foot, now)
-        if (level != null || iso != null) {
-          Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (level != null) LevelBlock(level, bulletin!!, pal, Modifier.weight(1f).fillMaxHeight())
-            if (iso != null) {
-              Frame(Modifier.weight(1f).fillMaxHeight()) {
-                Title(NearbyBoard.iso0Title(), "", pal)
-                Text(iso.first, color = pal.text, fontSize = fs(24f), fontWeight = FontWeight.Bold, maxLines = 1)
-                // What the temperatures say when the model's isotherm contradicted them, else the moment of the day.
-                Text(iso.second ?: NearbyBoard.moment(now, off), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
-              }
-            }
+        // The avalanche level is said by the sentence and the bulletin, and the isotherm by the section: a tile of it only where the
+        // section says none.
+        NearbyBoard.freezingNow(top, foot, now)?.takeIf { !MountainSection.saysIso(sectionHours, footM, topM) }?.let { iso ->
+          Frame(Modifier.fillMaxWidth()) {
+            Title(NearbyBoard.iso0Title(), "", pal)
+            Text(iso.first, color = pal.text, fontSize = fs(24f), fontWeight = FontWeight.Bold, maxLines = 1)
+            // What the temperatures say when the model's isotherm contradicted them, else the moment of the day.
+            Text(iso.second ?: NearbyBoard.moment(now, off), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
           }
         }
         val displayBands = bulletin?.let(NearbyBoard::ratingBands).orEmpty()
@@ -698,23 +692,6 @@ private fun HeightNow(p: PointNow, pal: BoardPalette) {
     val feels = p.feelsLikeC
     val text = if (feels != null) coloured(more, Units.deg(feels), pal.temperature(feels)) else AnnotatedString(more)
     if (more.isNotEmpty()) Text(text, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 2)
-  }
-}
-
-@Composable
-private fun LevelBlock(level: Int, b: AvalancheBulletin, pal: BoardPalette, modifier: Modifier) {
-  val col = pal.nearbyTone(HomeBoard.avalancheTone(level))
-  Frame(modifier) {
-    Title(NearbyBoard.avalanchesHereTitle(), "", pal)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Box(Modifier.size(36.dp).background(col, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-        Text("$level", color = pal.onPill, fontSize = fs(18f), fontWeight = FontWeight.Bold)
-      }
-      Column(Modifier.weight(1f)) {
-        Text(HomeBoard.avalancheWord(level, Lang.en), color = col, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(NearbyBoard.levelNote(level, b), color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 1.2.em, overflow = TextOverflow.Ellipsis)
-      }
-    }
   }
 }
 

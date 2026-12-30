@@ -9,7 +9,6 @@ import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.scene.SceneWeather
-import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -306,33 +305,49 @@ internal object MountainSection {
     )
       .joinToString(", ")
 
-  // ------------------------------------------------------------------------------------------------------- the tiles
+  // ------------------------------------------------------------------------------------- what the section does not draw
 
-  /** The three tiles at the hour: the top and the foot (temperature, feels-like), the 10 m wind (speed, gusts, where from). */
-  fun tiles(h: Hour, footM: Int, topM: Int): List<NearbyBoard.Tile> {
-    val out = ArrayList<NearbyBoard.Tile>()
-    fun height(key: String, m: Int, t: Double?, feels: Double?) {
-      if (t == null) return
-      // The height under the value, the key kept short (three tiles a row on a phone of 360 dp), each on its line.
-      val more = listOfNotNull(NearbyBoard.metres(m), feels?.let { Lang.pick("ressenti ${Units.deg(it)}", "feels like ${Units.deg(it)}") })
-      out += NearbyBoard.Tile(key, Units.deg(t), detail = more.joinToString("\n"), tempC = t, detailTempC = feels)
-    }
-    height(topWordTile(), topM, h.topC, h.topFeelsC)
-    height(footWordTile(), footM, h.footC, h.footFeelsC)
+  /**
+   * What the section does not write at the hour, in the words under its ribbon, one list each: the 10 m wind with where it comes from
+   * and its gusts (« Vent (10 m) 6 km/h du sud-ouest, rafales 12 »: the model's 10 m above the ground of its cell, never « au
+   * sommet »), and the feels-like at the top and at the foot (« Ressenti −12° en haut, 0° au pied »). The speeds in the colour of
+   * their step, the temperatures in theirs; what the API does not give is left out, never a dash.
+   */
+  fun undrawn(h: Hour): List<List<NearbyBoard.Part>> {
+    val out = ArrayList<List<NearbyBoard.Part>>()
     h.windKmh?.let { w ->
-      val more = listOfNotNull(h.windDeg?.let(SeaBoard::from), h.gustKmh?.let { Lang.pick("rafales ${Units.windFigure(it)}", "gusts ${Units.windFigure(it)}") })
-      out += NearbyBoard.Tile(windKey(), Units.windFigure(w), Units.windUnit(), more.joinToString("\n"), WindScale.tileTone(w), detailGustKmh = h.gustKmh)
+      out.add(
+        buildList<NearbyBoard.Part> {
+          add(NearbyBoard.Part(Lang.pick("Vent (10${NBSP}m) ", "Wind (10${NBSP}m) ")))
+          add(NearbyBoard.Part(Units.speed(w), WindScale.tone(w)))
+          h.windDeg?.let { add(NearbyBoard.Part(" ${SeaBoard.from(it)}")) }
+          h.gustKmh?.let {
+            add(NearbyBoard.Part(Lang.pick(", rafales ", ", gusts ")))
+            add(NearbyBoard.Part(Units.windFigure(it), WindScale.tone(it)))
+          }
+        }
+      )
+    }
+    val ends = listOfNotNull(h.topFeelsC?.let { it to Lang.pick(" en haut", " at the top") }, h.footFeelsC?.let { it to Lang.pick(" au pied", " at the base") })
+    if (ends.isNotEmpty()) {
+      out.add(
+        buildList<NearbyBoard.Part> {
+          add(NearbyBoard.Part(Lang.pick("Ressenti ", "Feels like ")))
+          ends.forEachIndexed { i, (t, where) ->
+            add(NearbyBoard.Part(Units.deg(t), tempC = t))
+            add(NearbyBoard.Part(where + if (i < ends.lastIndex) ", " else ""))
+          }
+        }
+      )
     }
     return out
   }
 
-  /** The keys of the tiles of the top and of the foot. */
-  fun topWordTile(): String = Lang.pick("Haut", "Top")
-
-  fun footWordTile(): String = Lang.pick("Pied", "Base")
-
-  /** « Vent (10 m) »: the model's wind 10 m above the ground of its cell, never « au sommet ». */
-  fun windKey(): String = Lang.pick("Vent (10${NBSP}m)", "Wind (10${NBSP}m)")
+  /**
+   * Whether the section says the 0 °C isotherm of now, on its line or, folded, beside what falls: a sheet then has no tile of it. Not
+   * without a section ([hours] too few), nor where the hour under way has no isotherm.
+   */
+  fun saysIso(hours: List<Hour>, footM: Int?, topM: Int?): Boolean = draws(hours, footM, topM) && hours.first().iso != null
 
   // ---------------------------------------------------------------------------------------------------- the geometry
 
@@ -560,48 +575,6 @@ internal object MountainSection {
     val rain = falls(h)?.let { f -> listOfNotNull(f.above, f.under).any { it != Fall.FLAKES } } == true
     return if (rain || (m.streaks > 0 && m.streakDps >= 80f)) 33L else 66L
   }
-
-  /** The time each hour stays on screen while « ▶ 72 h » plays (ms): the 72 hours in about 22 s. */
-  const val PLAY_STEP_MS = 300L
-
-  /** The hour a play starts from: the one shown, or the first again when the last is shown. */
-  fun playFrom(index: Int, last: Int): Int = if (index >= last) 0 else index.coerceAtLeast(0)
-
-  /** The hour after [index] while playing; null after the last: the play stops there. */
-  fun playNext(index: Int, last: Int): Int? = if (index >= last) null else index + 1
-
-  /**
-   * The play of the hours: from the one shown ([shown]), the next one each [PLAY_STEP_MS] ([show]) up to the last ([last]); none
-   * where the section cannot move ([runs]: out of sight, in the background, the animations off or the battery saver on), where the
-   * play stops at once instead of waiting. Returns when the play is over.
-   */
-  suspend fun play(runs: Boolean, shown: () -> Int, last: Int, show: (Int) -> Unit) {
-    if (!runs) return
-    while (true) {
-      delay(PLAY_STEP_MS)
-      show(playNext(shown(), last) ?: return)
-    }
-  }
-
-  /**
-   * The hours a play reads from the hour [index] shown, of the [count] of the ribbon: from it to the last, all of them again when
-   * the last is shown ([playFrom]); two at least where there are two.
-   */
-  fun playHours(index: Int, count: Int): Int = count - playFrom(index, count - 1)
-
-  /** The words of the button for the [hours] a play reads from the hour shown ([playHours]): « ▶ 69 h », « ▶ 12 h », « ❚❚ Pause » while it plays. */
-  fun playLabel(playing: Boolean, hours: Int): String = if (playing) Lang.pick("❚❚ Pause", "❚❚ Pause") else "▶ $hours${NBSP}h"
-
-  /**
-   * What a screen reader says of the button: « Lire les 69 heures » when the play reads all the [count] hours, « Lire les 12
-   * heures restantes » when it starts further on, « Arrêter la lecture des heures » while it plays.
-   */
-  fun playWords(playing: Boolean, hours: Int, count: Int): String =
-    when {
-      playing -> Lang.pick("Arrêter la lecture des heures", "Stop playing the hours")
-      hours >= count -> Lang.pick("Lire les $hours heures", "Play the $hours hours")
-      else -> Lang.pick("Lire les $hours heures restantes", "Play the $hours hours left")
-    }
 
   /** [v] brought back into [lo] … [lo] + [span] (a thing leaving one side comes back on the other). */
   fun wrap(v: Float, lo: Float, span: Float): Float = lo + (((v - lo) % span) + span) % span

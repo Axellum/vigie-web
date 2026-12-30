@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.PlaceParser
 import fr.auxfilsdesidees.vigie.data.VigieParser
+import fr.auxfilsdesidees.vigie.ui.Units
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -87,9 +88,12 @@ class MountainSectionTest {
     assertTrue(withFoot.all { it.topC == null && it.topFeelsC == null && it.topMm == null && it.topCode == null })
     // the wind is the top's: none without it
     assertTrue(withFoot.all { it.windKmh == null && it.gustKmh == null && it.windDeg == null })
-    // the tiles of the end read only, no tile for the other
-    assertEquals(listOf("Haut", "Vent (10${nb}m)"), MountainSection.tiles(withTop[0], 1047, 2486).map { it.key })
-    assertEquals(listOf("Pied"), MountainSection.tiles(withFoot[0], 1047, 2486).map { it.key })
+    // the words of the end read only, nothing of the other
+    assertEquals(2, undrawn(withTop[0]).size)
+    assertTrue(undrawn(withTop[0])[0].startsWith("Vent (10${nb}m) "))
+    assertEquals("Ressenti −12° en haut", undrawn(withTop[0])[1])
+    assertEquals(1, undrawn(withFoot[0]).size)
+    assertTrue(undrawn(withFoot[0])[0].let { it.startsWith("Ressenti ") && it.endsWith("° au pied") && "en haut" !in it })
     // what falls is said of both ends together: nothing while one is not read (« Neige en haut » would say the foot dry)
     assertTrue((withTop + withFoot).all { MountainSection.phase(it) == null })
     val snowy = both.firstOrNull { MountainSection.phase(it) != null }
@@ -342,32 +346,53 @@ class MountainSectionTest {
     assertEquals(200f - 5.5f, MountainSection.isoWordsBaseline(200f, yTop), 1e-4f)
   }
 
+  /** The words under the ribbon at an hour, one line each. */
+  private fun undrawn(h: MountainSection.Hour): List<String> = MountainSection.undrawn(h).map { line -> line.joinToString("") { it.text } }
+
   @Test
-  fun `the tiles are the top, the foot and the 10 m wind, never the summit's`() {
+  fun `what the section does not draw is said under its ribbon, the 10 m wind and the feels-like, never the summit's`() {
     val hs = MountainSection.hours(top, foot, now)
-    val tiles = MountainSection.tiles(hs[0], 1047, 2486)
-    assertEquals(listOf("Haut", "Pied", "Vent (10${nb}m)"), tiles.map { it.key })
-    // the height under the value, the feels-like after it
-    assertEquals("2${nb}486${nb}m\nressenti −12°", tiles[0].detail)
-    assertTrue(tiles[1].detail.startsWith("1${nb}047${nb}m\nressenti "))
-    assertTrue(tiles[2].detail.contains("\nrafales "))
-    assertEquals(hs[0].gustKmh, tiles[2].detailGustKmh)
-    assertEquals("−8°", tiles[0].value)
-    assertEquals(-8.3, tiles[0].tempC!!, 1e-9)
-    assertEquals("0°", tiles[1].value)
-    assertEquals("km/h", tiles[2].unit)
-    // the wind in the colour of its step, the ink of the text under the first
-    fun blown(kmh: Double) = MountainSection.tiles(hs[0].copy(windKmh = kmh), 1047, 2486)[2].tone
-    assertEquals(listOf("text", "wind1", "wind4", "wind6"), listOf(19.9, 20.0, 55.0, 90.0).map(::blown))
+    val h = hs[0]
+    val said = undrawn(h)
+    // every value the tiles had and the section has not: the wind, where it comes from, its gusts, the feels-like of both ends
+    assertEquals("Vent (10${nb}m) ${Units.speed(h.windKmh!!)} ${SeaBoard.from(h.windDeg!!)}, rafales ${Units.windFigure(h.gustKmh)}", said[0])
+    assertEquals("Ressenti −12° en haut, ${Units.deg(h.footFeelsC!!)} au pied", said[1])
+    assertEquals(listOf(h.topFeelsC, h.footFeelsC), MountainSection.undrawn(h)[1].mapNotNull { it.tempC })
+    // it follows the hour chosen
+    assertEquals("Ressenti ${Units.deg(hs[30].topFeelsC!!)} en haut, ${Units.deg(hs[30].footFeelsC!!)} au pied", undrawn(hs[30])[1])
+    // the wind and the gust each in the colour of its step, the ink of the line under the first
+    fun blown(kmh: Double, gust: Double) = MountainSection.undrawn(h.copy(windKmh = kmh, gustKmh = gust))[0].mapNotNull { it.tone }
+    assertEquals(emptyList<String>(), blown(6.0, 19.9))
+    assertEquals(listOf("wind1"), blown(12.0, 20.0))
+    assertEquals(listOf("wind4", "wind6"), blown(55.0, 90.0))
     LangRes.english()
-    assertEquals("Wind (10${nb}m)", MountainSection.windKey())
+    assertEquals("Wind (10${nb}m) ${Units.speed(h.windKmh)} ${SeaBoard.from(h.windDeg)}, gusts ${Units.windFigure(h.gustKmh)}", undrawn(h)[0])
+    assertEquals("Feels like −12° at the top, ${Units.deg(h.footFeelsC)} at the base", undrawn(h)[1])
     assertEquals("Snow down to the base", MountainSection.phase(hs[0]))
     assertEquals("Snow down to the base", MountainSection.phase(hs[2]))
-    // a value the API does not give takes its tile away, never a dash
+    // a value the API does not give is left out, never a dash
     val bare = MountainSection.Hour(start, null, 1.0, null, null, null, null, null, 0.0, true, null, null, null)
-    val alone = MountainSection.tiles(bare, 1047, 2486)
-    assertEquals(listOf("Base"), alone.map { it.key })
-    assertEquals("1,047${nb}m", alone[0].detail)
+    assertTrue(undrawn(bare).isEmpty())
+    assertEquals(listOf("Wind (10${nb}m) 6${nb}km/h"), undrawn(bare.copy(windKmh = 6.0)))
+  }
+
+  @Test
+  fun `the isotherm of now has its tile only where the section does not say it`() {
+    // both ends read, or one: the section draws it
+    val both = MountainSection.hours(top, foot, now)
+    assertNotNull(both[0].iso)
+    assertTrue(MountainSection.saysIso(both, 1047, 2486))
+    assertNotNull(NearbyBoard.freezingNow(top, foot, now))
+    // no section: an area without its heights, fewer than two hours, or no hour at all
+    assertFalse(MountainSection.saysIso(both, null, 2486))
+    assertFalse(MountainSection.saysIso(both, 1047, null))
+    assertFalse(MountainSection.saysIso(both.take(1), 1047, 2486))
+    assertFalse(MountainSection.saysIso(emptyList(), 1047, 2486))
+    // a section whose hour under way has none: the tile, which looks at the hours around, says it
+    val holed = foot.copy(hours = foot.hours.map { if (it.timeUtc == start) it.copy(freezingLevelM = null) else it })
+    val bareTop = top.copy(hours = top.hours.map { it.copy(freezingLevelM = null) })
+    assertFalse(MountainSection.saysIso(MountainSection.hours(bareTop, holed, now), 1047, 2486))
+    assertNotNull(NearbyBoard.freezingNow(bareTop, holed, now))
   }
 
   @Test
@@ -391,7 +416,7 @@ class MountainSectionTest {
               MountainSection.bulletinUntil(bulletin.copy(validUntilUtc = null), hr.ts, now, 3600),
               MountainSection.waiting(t != null, f != null, false, false),
               MountainSection.waiting(t != null, f != null, true, true),
-            ) + MountainSection.tiles(hr, fm, tm).flatMap { listOfNotNull(it.key, it.value, it.unit, it.detail) }
+            ) + undrawn(hr)
           words.forEach { w ->
             assertFalse("dash in « $w »", '–' in w || '—' in w)
             assertFalse("summit in « $w »", "sommet" in w.lowercase() || "summit" in w.lowercase() || "crête" in w.lowercase() || "ridge" in w.lowercase())

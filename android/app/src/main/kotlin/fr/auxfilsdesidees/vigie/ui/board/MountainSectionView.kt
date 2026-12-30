@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,8 +51,6 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -93,7 +88,7 @@ import kotlin.math.roundToInt
 /*
  * The mountain in section ([MountainSection]) as the sheet of a ski area draws it: a line of the hour chosen and what falls
  * then, the section, the ribbon of the 72 hours with its one cursor (a finger, a touch, the arrows of its pill or « Maintenant »),
- * the tiles of the top, the foot and the 10 m wind, and the notes. The section is a dark pane in both themes (the sketch's): its
+ * the 10 m wind and the feels-like in a line of words, and the notes. The section is a dark pane in both themes (the sketch's): its
  * words stand on dark chips, so each reads at 4.5 to 1 or more whatever the sky behind it.
  */
 
@@ -137,12 +132,13 @@ internal object MountainInk {
 }
 
 /**
- * The section of an area from [footM] to [topM] at the hour chosen on its ribbon, the ribbon, the tiles and the notes. [hours] are
+ * The section of an area from [footM] to [topM] at the hour chosen on its ribbon, the ribbon, what it does not draw and the notes. [hours] are
  * the area's ([MountainSection.hours], two at least: the sheet keeps its two blocks of now otherwise, [MountainSection.draws]);
  * [bulletin] and [snow] the sheet's; [offsetS] the offset of the place; [waiting] the end not read yet, said first under it.
  * [drawing]: what the area has over its section, given the same hour and its words (the mountain drawn as its village
- * sees it, for the areas that have one). The ribbon, what falls and the play then stand under that drawing, which they move too,
- * and the section folds under them with its tiles and its notes, folded until it is opened.
+ * sees it, for the areas that have one). The ribbon and what falls then stand under that drawing, which the ribbon moves too, and the
+ * section folds under them with its words and its notes, folded until it is opened: the 0 °C isotherm, which it draws, is said
+ * beside what falls until then.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -168,32 +164,15 @@ internal fun MountainSectionView(
   // The one cursor: the hour chosen (null: now), kept as its time so that it stays on its hour.
   var chosen by rememberSaveable(areaId) { mutableStateOf<Long?>(null) }
   val index = SeaBoard.ribbonIndex(ribbon.hours, chosen)
-  // « ▶ 72 h » plays the hours one after the other, the section moving with them; a finger on the ribbon stops it.
-  var playing by remember(areaId) { mutableStateOf(false) }
-  val choose = { i: Int ->
-    playing = false
-    chosen = if (i <= 0) null else ribbon.hours[i]
-  }
+  val choose = { i: Int -> chosen = if (i <= 0) null else ribbon.hours[i] }
   // Under a drawing the section opens at a touch, for this visit of the page.
   var opened by rememberSaveable(areaId) { mutableStateOf(false) }
   val open = drawing == null || opened
   // Whether the section can move: on screen, the app in front, the animations on and no battery saver (the Mer's rule).
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
   var seen by remember { mutableStateOf(false) }
-  // The drawing and its section are played together: either on screen is enough.
-  var anySeen by remember { mutableStateOf(false) }
   val gate = rememberMotionGate(lifecycle)
-  val still = gate.still
-  val saving = gate.saving
-  val started = lifecycle.isAtLeast(Lifecycle.State.STARTED)
-  val runs = SeaScene.runs(seen, still, started, saving)
-  val plays = SeaScene.runs(if (drawing == null) seen else anySeen, still, started, saving)
-  // Out of sight, in the background, with the animations off or the battery saver on, the play stops (it does not wait).
-  LaunchedEffect(playing, plays) {
-    if (!playing) return@LaunchedEffect
-    MountainSection.play(plays, { SeaBoard.ribbonIndex(ribbon.hours, chosen) }, ribbon.hours.lastIndex) { chosen = ribbon.hours[it] }
-    playing = false
-  }
+  val runs = SeaScene.runs(seen, gate.still, lifecycle.isAtLeast(Lifecycle.State.STARTED), gate.saving)
   val h = hours[index]
   // Both ends read: what is said of the two together (what falls, the notes) waits for both.
   val whole = waiting == null
@@ -202,56 +181,25 @@ internal fun MountainSectionView(
   val bands = MountainSection.bandsAt(bulletin, span, h.ts, now, off)
   val until = bulletin?.let { MountainSection.bulletinUntil(it, h.ts, now, off) }
   val dated = remember(snow, now, off, Lang.en) { MountainSection.groundDate(snow?.takeIf { it.levels.isNotEmpty() }?.modelDate, now, off) }
-  // While « ▶ 72 h » plays, the section keeps the tallest height it has had (its words and notes change with the hours), so
-  // that the sheet under it does not jump three times a second, nor is laid out and drawn again each time.
-  var tallest by remember(areaId, open) { mutableIntStateOf(0) }
-  LaunchedEffect(playing) { if (!playing) tallest = 0 }
-  val density = LocalDensity.current
-  // Its own layer: an hour that changes (by a finger, or while « ▶ 72 h » plays) draws again the section, its words and its
-  // ribbon, not the whole sheet around it.
-  Column(
-    Modifier.graphicsLayer()
-      .onGloballyPositioned { anySeen = !it.boundsInWindow().isEmpty }
-      .onSizeChanged { if (playing && it.height > tallest) tallest = it.height }
-      .heightIn(min = with(density) { (if (playing) tallest else 0).toDp() }),
-    verticalArrangement = Arrangement.spacedBy(6.dp),
-  ) {
-    // « ▶ 69 h » for the hours read, only where the hours can move (not with the animations off or the battery saver on) and where
-    // there are two at least to play.
-    val play: @Composable () -> Unit = {
-      if (!still && !saving && ribbon.hours.size >= 2) {
-        // The hours the play reads from the one shown, not all of them when it starts further on.
-        PlayButton(playing, MountainSection.playHours(index, ribbon.hours.size), ribbon.hours.size, pal) {
-          if (playing) playing = false
-          else {
-            val from = MountainSection.playFrom(index, ribbon.hours.lastIndex)
-            chosen = if (from <= 0) null else ribbon.hours[from]
-            playing = true
-          }
-        }
-      }
-    }
+  // Its own layer: an hour that changes (by a finger) draws again the section, its words and its ribbon, not the whole sheet around
+  // it.
+  Column(Modifier.graphicsLayer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     val falls = MountainSection.phase(h, whole)
     val hours: @Composable () -> Unit = { SectionRibbon(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, off), pal, choose) }
     if (drawing != null) {
       drawing(h, MountainSection.whenLabel(h, now, off))
       hours()
-      // What falls at the top and at the base is said nowhere else: it stays with the ribbon, or why it is not said yet.
-      Row(Modifier.heightIn(min = if (icy) 32.dp else 26.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(falls ?: waiting ?: "", color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        play()
-      }
+      // What falls at the top and at the base is said nowhere else: it stays with the ribbon, or why it is not said yet. So does the
+      // isotherm while the section that draws it is folded.
+      val said = listOfNotNull(h.iso?.takeIf { !open }?.let(MountainSection::isoLabel), falls ?: waiting)
+      Text(said.joinToString(" · "), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.heightIn(min = if (icy) 34.dp else 18.dp))
       FoldTitle(MountainSection.sectionTitle(), open, pal) { opened = !opened }
     } else {
       SectionHeader(MountainSection.sectionTitle(), pal) {}
-      // The hour, then what falls: on the same line where both fit, the words on the next one otherwise (never cut); the play on
-      // the right.
-      Row(Modifier.heightIn(min = if (icy) 48.dp else 26.dp), verticalAlignment = Alignment.CenterVertically) {
-        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-          Text(MountainSection.whenLabel(h, now, off), color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
-          falls?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
-        }
-        play()
+      // The hour, then what falls: on the same line where both fit, the words on the next one otherwise (never cut).
+      FlowRow(Modifier.fillMaxWidth().heightIn(min = if (icy) 34.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(MountainSection.whenLabel(h, now, off), color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
+        falls?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
       }
     }
     if (open) SectionPane(h, footM, topM, span, ground, dated, bands, now, off, w, pal, runs, whole, gate::refresh) { seen = it }
@@ -260,11 +208,12 @@ internal fun MountainSectionView(
       hours()
     }
     if (open) {
-      val tiles = MountainSection.tiles(h, footM, topM)
-      if (tiles.isNotEmpty()) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          tiles.forEach { t -> TileView(t, pal, Modifier.weight(1f).fillMaxHeight()) }
-          repeat(3 - tiles.size) { Spacer(Modifier.weight(1f)) }
+      // What the section does not draw: the wind and the feels-like of the hour, under the ribbon so that nothing moves under the
+      // finger that slides over the hours.
+      val undrawn = MountainSection.undrawn(h)
+      if (undrawn.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          undrawn.forEach { Text(parts(it, pal), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
         }
       }
       // First, the end not read yet ([MountainSection.waiting]), where it is not said above: the section is drawn without it,
@@ -278,23 +227,6 @@ internal fun MountainSectionView(
         )
       if (notes.isNotEmpty()) Text(notes.joinToString(" "), color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = fs(14.5f))
     }
-  }
-}
-
-/** « ▶ 69 h », which plays the hours one after the other, or « ❚❚ Pause » while it does. */
-@Composable
-private fun PlayButton(playing: Boolean, left: Int, count: Int, pal: BoardPalette, onClick: () -> Unit) {
-  Box(
-    Modifier.padding(start = 6.dp)
-      .height(26.dp)
-      .clip(RoundedCornerShape(8.dp))
-      .border(1.dp, pal.rule, RoundedCornerShape(8.dp))
-      .clickable(role = Role.Button, onClick = onClick)
-      .semantics { contentDescription = MountainSection.playWords(playing, left, count) }
-      .padding(horizontal = 10.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    Text(MountainSection.playLabel(playing, left), color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.SemiBold, maxLines = 1)
   }
 }
 

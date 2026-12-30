@@ -1,14 +1,10 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
-import fr.auxfilsdesidees.vigie.LangRes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
-import kotlinx.coroutines.test.currentTime
-import kotlinx.coroutines.test.runTest
 
 /** The motion of the mountain in section (its second piece): what falls, the wind, the clouds and the stars, hour by hour. */
 class MountainSectionMotionTest {
@@ -180,66 +176,6 @@ class MountainSectionMotionTest {
       if (h != null) assertTrue("$i at ${k * 0.37f}: y ${h.y}", h.y >= limit - 0.01f && h.drop)
     }
     assertEquals((0 until 70).count { grainOf(it, 2f, x0, x1, top, limit, bottom, m, flakesOverDrops).y < limit }, (0 until 70).count { MountainSection.grain(it, 2f, x0, x1, top, limit, bottom, m, topOnly) != null })
-  }
-
-  @Test
-  fun `the play of the 72 hours goes hour by hour from the one shown and stops after the last`() {
-    LangRes.french()
-    // from the hour shown, or from the first again when the last is shown
-    assertEquals(0, MountainSection.playFrom(0, 71))
-    assertEquals(30, MountainSection.playFrom(30, 71))
-    assertEquals(0, MountainSection.playFrom(71, 71))
-    assertEquals(1, MountainSection.playNext(0, 71))
-    assertEquals(71, MountainSection.playNext(70, 71))
-    assertNull(MountainSection.playNext(71, 71))
-    // played through, the 72 hours in about 22 s
-    var i: Int? = MountainSection.playFrom(0, 71)
-    var steps = 0
-    while (true) {
-      i = MountainSection.playNext(i!!, 71) ?: break
-      steps++
-    }
-    assertEquals(71, steps)
-    assertEquals(21.3, steps * MountainSection.PLAY_STEP_MS / 1000.0, 0.01)
-    // The button says the hours a play reads from the hour shown: all of them from now (72 at most, 69 when the answers end
-    // sooner, from « Lun 14 h » to « Jeu 10 h »), those left from an hour further on, all again from the last.
-    assertEquals(69, MountainSection.playHours(0, 69))
-    assertEquals(12, MountainSection.playHours(57, 69))
-    assertEquals(2, MountainSection.playHours(67, 69))
-    assertEquals(69, MountainSection.playHours(68, 69))
-    assertEquals("▶ 72\u00A0h", MountainSection.playLabel(false, MountainSection.playHours(0, 72)))
-    assertEquals("▶ 69\u00A0h", MountainSection.playLabel(false, 69))
-    assertEquals("▶ 12\u00A0h", MountainSection.playLabel(false, MountainSection.playHours(57, 69)))
-    assertEquals("❚❚ Pause", MountainSection.playLabel(true, 12))
-    assertEquals("Lire les 69 heures", MountainSection.playWords(false, 69, 69))
-    assertEquals("Lire les 12 heures restantes", MountainSection.playWords(false, 12, 69))
-    assertEquals("Arrêter la lecture des heures", MountainSection.playWords(true, 12, 69))
-    LangRes.english()
-    assertEquals("Play the 69 hours", MountainSection.playWords(false, 69, 69))
-    assertEquals("Play the 12 hours left", MountainSection.playWords(false, 12, 69))
-    assertEquals("Stop playing the hours", MountainSection.playWords(true, 12, 69))
-    assertEquals("▶ 72\u00A0h", MountainSection.playLabel(false, 72))
-    LangRes.french()
-  }
-
-  @Test
-  fun `a play shows the next hour each 300 ms up to the last, and stops at once where the section cannot move`() = runTest {
-    var shown = 68
-    val seen = mutableListOf<Pair<Int, Long>>()
-    MountainSection.play(true, { shown }, 71) { shown = it; seen += it to currentTime }
-    assertEquals(listOf(69 to 300L, 70 to 600L, 71 to 900L), seen)
-    // A finger on another hour: the play goes on from there.
-    seen.clear()
-    shown = 10
-    val from = currentTime
-    MountainSection.play(true, { shown }, 12) { shown = it; seen += it to currentTime - from }
-    assertEquals(listOf(11 to 300L, 12 to 600L), seen)
-    // Out of sight, in the background, the animations off or the battery saver on: no hour shown, and no wait.
-    seen.clear()
-    val before = currentTime
-    MountainSection.play(false, { 0 }, 71) { seen += it to currentTime }
-    assertTrue(seen.isEmpty())
-    assertEquals(before, currentTime)
   }
 
   @Test

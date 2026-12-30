@@ -212,8 +212,6 @@ object NearbyBoard {
       )
       .joinToString(" · ")
 
-  fun avalanchesHereTitle(): String = Lang.pick("Avalanches ici", "Avalanches here")
-
   fun higherUpLabel(max: Int): String = Lang.pick("$max plus haut", "$max higher up")
 
   fun massifLabel(region: String): String = Lang.pick("massif $region", "$region massif")
@@ -735,6 +733,9 @@ object NearbyBoard {
       out += Part(
         if (max != null && max > level && above != null)
           Lang.pick(" sur ce domaine, $max au-dessus de ${metres(above)}. ", " on this area, $max above ${metres(above)}. ")
+        // Split at the treeline, which has no height here: the higher level is said all the same. One of a part of the day has its lines.
+        else if (max != null && max > level && !changesInTheDay(ratingBands(b)))
+          Lang.pick(" sur ce domaine, jusqu’à $max dans le massif. ", " on this area, up to $max in the massif. ")
         else Lang.pick(" sur ce domaine. ", " on this area. ")
       )
     }
