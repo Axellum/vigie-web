@@ -370,10 +370,12 @@ class SeaSurfTest {
     assertEquals("wind2", p.tiles[1].tone)
     assertEquals("NO · 254${nb}kW/m", p.tiles[0].detail.joinToString("") { it.text })
     assertEquals("rafales 79 · de mer", p.tiles[1].detail.joinToString("") { it.text })
-    // The gust written small on the same scale, the words around in the ink of the line; without one, the side of the wind alone.
+    // The gust written small on the same scale, the words around in the ink of the line; that of the weather where the sea has none, as on the
+    // Plage tab; without either, the side of the wind alone.
     assertEquals(listOf(null, "wind6", null), p.tiles[1].detail.map { it.tone })
-    val still = SeaSurf.page(beach.copy(hours = beach.hours.map { it.copy(gustKmh = null) }), now, now, offset)
-    assertEquals(listOf("de mer"), still.tiles[1].detail.map { it.text })
+    val noGust = beach.copy(hours = beach.hours.map { it.copy(gustKmh = null) })
+    assertEquals("rafales 90 · de mer", SeaSurf.page(noGust, now, now, offset).tiles[1].detail.joinToString("") { it.text })
+    assertEquals(listOf("de mer"), SeaSurf.page(noGust.copy(weather = null), now, now, offset).tiles[1].detail.map { it.text })
     assertTrue(p.tiles[2].detail.joinToString("") { it.text }.startsWith("montante · pleine mer 1${nb}h${nb}30"))
     assertEquals("levé 2020-2022", p.tiles[3].detail.joinToString("") { it.text })
     // The survey: its years as the API gives them, its credit whole with its licence, not for navigation, under the section.
@@ -527,6 +529,21 @@ class SeaSurfTest {
     // The colour of a speed is the one of its km/h, whatever the unit.
     assertEquals(p.tiles.map { it.tone }, kn.tiles.map { it.tone })
     assertEquals(36.2, inKnots.columns[0].cells[1]!!.v!!, 0.0)
+  }
+
+  @Test
+  fun `the Vent tab says the gusts of the weather where the sea has the wind without them, but no spread between two sources`() {
+    val b = beach.copy(hours = beach.hours.map { it.copy(gustKmh = null) })
+    val p = SeaWind.page(b, now, knots = false)
+    assertEquals(listOf("Vent" to "36${nb}km/h", "Rafales" to "90${nb}km/h"), p.tiles.take(2).map { t -> t.key.joinToString("") { it.text } to t.value })
+    assertFalse(p.tiles.any { t -> t.key.any { "Écart" in it.text } })
+    val hs = SeaBoard.ribbonHours(b, now)
+    val t = SeaWind.table(b, hs, 0, 355f, offset, now, knots = false)!!
+    assertEquals("90", t.columns.first().cells[t.rows.indexOfFirst { it.first == "Rafales" }]!!.text)
+    // neither the sea nor the weather: no gust, and no row for it
+    val none = b.copy(weather = null)
+    assertFalse(SeaWind.page(none, now, knots = false).tiles.any { x -> x.key.any { it.text == "Rafales" } })
+    assertFalse(SeaWind.table(none, hs, 0, 355f, offset, now, knots = false)!!.rows.any { it.first == "Rafales" })
   }
 
   @Test
