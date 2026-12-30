@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.AlertZones
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.RainAlert
@@ -378,6 +379,8 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
   }
   val place = choices.places.firstOrNull { it.key == key }
   var lead by rememberSaveable(key) { mutableIntStateOf(place?.rain?.leadMinutes ?: RainAlert.DEFAULT_LEAD) }
+  // Where the rain is not watched, the sheet says so in place of its promise, and makes no alert.
+  val watched = place != null && AlertZones.rain(place.place)
   var denied by remember { mutableStateOf(false) }
   var what by rememberSaveable { mutableStateOf(RAIN) }
   val askPermission =
@@ -459,10 +462,12 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
                 if (saved.isEmpty()) SaveHere(viewModel, here) { k -> key = k }
                 Question(AlertSheetWords.qRainLead())
                 Leads(lead) { lead = it }
-                if (place != null && !place.place.here) SummaryBox(RainWords.summary(lead, place.place.label))
+                val saveable = place != null && !place.place.here
+                if (saveable && watched) SummaryBox(RainWords.summary(lead, place.place.label))
+                if (saveable && !watched) SheetHint(RainWords.OUTSIDE, VigieColors.Warning)
                 if (denied) SheetHint(DENIED, VigieColors.Warning)
-                AmberButton(AlertSheetWords.createAlert(), enabled = place != null && !place.place.here) { make() }
-                if (place != null && !place.place.here) SheetHint(RainWords.privacy(place.place.label))
+                AmberButton(AlertSheetWords.createAlert(), enabled = saveable && watched) { make() }
+                if (saveable && watched) SheetHint(RainWords.privacy(place.place.label))
               }
             }
           }
@@ -481,10 +486,10 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
             Text(AlertSheetWords.rainSheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
             Question(AlertSheetWords.qRainLead(numbered = false))
             Leads(lead) { lead = it }
-            SummaryBox(RainWords.RULES)
+            if (watched) SummaryBox(RainWords.RULES) else SheetHint(RainWords.OUTSIDE, VigieColors.Warning)
             if (denied) SheetHint(DENIED, VigieColors.Warning)
             val set = place.rain
-            AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true)) { make() }
+            AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true), enabled = watched) { make() }
             if (set != null) {
               Box(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
@@ -496,7 +501,7 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
                 Text(AlertSheetWords.removeAlert(), color = VigieColors.Poor, style = MaterialTheme.typography.titleSmall)
               }
             }
-            SheetHint(RainWords.privacy(place.place.label))
+            if (watched || set != null) SheetHint(RainWords.privacy(place.place.label))
           }
         }
       }

@@ -93,6 +93,13 @@ object GustWords {
       "From Météo-France's AROME-PI model.",
     )
 
+  /** Said of an alert the server cannot watch, and of one about to be made there ([fr.auxfilsdesidees.vigie.data.AlertZones]). */
+  val OUTSIDE: String
+    get() = Lang.pick(
+      "Hors zone : AROME-PI ne couvre que la France métropolitaine et la Corse",
+      "Outside coverage: AROME-PI covers mainland France and Corsica only",
+    )
+
   /**
    * The state of an alert from what the server keeps of it ([rule], null when it keeps none): [on] false, « Coupée ». The
    * times are the phone's ([offsetS], its time zone now).
@@ -113,14 +120,7 @@ object GustWords {
             ?: Lang.pick("En pause : prévision non lue", "Paused: forecast unread"),
           RainWords.Kind.Paused,
         )
-      rule.state == "outside" ->
-        RainWords.State(
-          Lang.pick(
-            "Hors zone : AROME-PI ne couvre que la France métropolitaine et la Corse",
-            "Outside coverage: AROME-PI covers mainland France and Corsica only",
-          ),
-          RainWords.Kind.Paused,
-        )
+      rule.state == "outside" -> RainWords.State(OUTSIDE, RainWords.Kind.Paused)
       else -> RainWords.State(Lang.pick("En attente : première lecture dans 5${NBSP}min au plus", "Waiting: first read within 5${NBSP}min"), RainWords.Kind.Waiting)
     }
 

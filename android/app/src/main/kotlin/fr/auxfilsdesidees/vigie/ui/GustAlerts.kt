@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.AlertZones
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.GustAlert
 import fr.auxfilsdesidees.vigie.data.HailAlert
@@ -92,12 +93,14 @@ internal fun GustHailQuestions(viewModel: HomeViewModel, place: FollowedPlace, g
     }
     TickBox(GustSheetWords.hailLabel(), GustSheetWords.hailNote(), hail, enabled = true) { hail = it }
   }
-  GustWords.summary(kmh.takeIf { gusts }, hail, label)?.let { SummaryBox(it) }
+  // Where they are not watched, the sheet says so in place of its promise, and makes no alert.
+  val watched = AlertZones.gustsAndHail(place.place)
+  if (watched) GustWords.summary(kmh.takeIf { gusts }, hail, label)?.let { SummaryBox(it) } else SheetHint(GustWords.OUTSIDE, VigieColors.Warning)
   if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
   val on = (place.gusts?.on ?: true) && (place.hail?.on ?: true)
   AmberButton(
     AlertSheetWords.alertAction(exists = set, on = on),
-    enabled = gusts || hail,
+    enabled = watched && (gusts || hail),
   ) {
     gate {
       viewModel.setGustHail(place.key, if (gusts) GustAlert(kmh) else null, if (hail) HailAlert() else null)
@@ -110,7 +113,7 @@ internal fun GustHailQuestions(viewModel: HomeViewModel, place: FollowedPlace, g
       onClose()
     }
   }
-  SheetHint(GustWords.privacy(label))
+  if (watched || set) SheetHint(GustWords.privacy(label))
 }
 
 /**
