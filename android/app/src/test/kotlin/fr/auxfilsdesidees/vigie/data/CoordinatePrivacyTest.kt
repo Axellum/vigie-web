@@ -130,7 +130,7 @@ class CoordinatePrivacyTest {
     assertEquals("https://api.test/v1/avalanches?lat=45.2513&lon=6.7391", NearbyReader.avalanches("https://api.test", listedArea).second)
     // In France that of Météo-France alone: beside the border the API gives that of Switzerland first.
     assertEquals(
-      "https://api.test/v1/avalanches?lat=45.2513&lon=6.7391&source=meteofrance",
+      "https://api.test/v1/avalanches?lat=45.2513&lon=6.7391&source=meteofrance", // vie-privee-ok: a ski area of the public list
       NearbyReader.avalanches("https://api.test", listedArea.copy(country = "FR")).second,
     )
     assertEquals(
