@@ -47,11 +47,12 @@ internal object SeaWind {
   fun page(b: Beach, at: Long, knots: Boolean): Page {
     val h = seaAt(b, at)
     val mean = h?.windKmh
-    val gust = h?.gustKmh
+    val gust = SeaScene.gustAt(b, at)
     val tiles = buildList {
       mean?.let { add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), speed(it, knots), WindScale.tileTone(it), null, listOfNotNull(SeaScene.relWord(h.windRelative)?.let { r -> SeaBoard.Part(r) }))) }
       gust?.let { add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Rafales", "Gusts"))), speed(it, knots), WindScale.tileTone(it), null, emptyList())) }
-      if (mean != null && gust != null) add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Écart des rafales", "Gust spread"))), speed(gust - mean, knots), "text", null, emptyList()))
+      // The spread within one forecast: the gust of the weather over the wind of the sea says nothing of how gusty it is.
+      if (mean != null && gust != null && h.gustKmh != null) add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Écart des rafales", "Gust spread"))), speed(gust - mean, knots), "text", null, emptyList()))
       h?.windWaveM?.let { add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Mer du vent", "Wind sea"))), Units.sea(it), "text", null, emptyList())) }
     }
     val facing = b.spot.facingDeg
@@ -67,7 +68,8 @@ internal object SeaWind {
    * The card's table of the wind (`marineTable(…, windOnly)`): the direction, the wind and the gusts in the unit chosen, the
    * waves and the tide, a row only when one hour gives it; as many columns of 54 dp as the width holds ([w] in dp, 3 at least),
    * around the hour chosen ([index] among the [hours] of the ribbon), stopped at the ends of the 72 hours. The tide is the one of
-   * the table of the Plage tab ([SeaScene.tideAt], of [now] in the hour under way): the page never gives two for the same time.
+   * the table of the Plage tab ([SeaScene.tideAt], of [now] in the hour under way), the gusts too ([SeaScene.gustAt]): the page never gives two
+   * for the same time.
    */
   fun table(b: Beach, hours: List<Long>, index: Int, w: Float, offsetS: Int, now: Long, knots: Boolean): SeaScene.Table? {
     if (hours.isEmpty()) return null
@@ -78,7 +80,7 @@ internal object SeaWind {
       listOf(
         Triple(Lang.pick("Direction", "Direction"), "°") { s: SeaHour?, _: Long -> s?.windFromDeg?.let { SeaScene.Cell(HomeBoard.fmt(it, 0)) } },
         Triple(Lang.pick("Vent", "Wind"), unit(knots)) { s: SeaHour?, _: Long -> s?.windKmh?.let { SeaScene.Cell(sp(it)!!, "wind", it) } },
-        Triple(Lang.pick("Rafales", "Gusts"), unit(knots)) { s: SeaHour?, _: Long -> s?.gustKmh?.let { SeaScene.Cell(sp(it)!!, "gust", it) } },
+        Triple(Lang.pick("Rafales", "Gusts"), unit(knots)) { _: SeaHour?, t: Long -> SeaScene.gustAt(b, t)?.let { SeaScene.Cell(sp(it)!!, "gust", it) } },
         Triple(Lang.pick("Vagues", "Waves"), Units.seaUnit()) { s: SeaHour?, _: Long -> s?.waveM?.let { SeaScene.Cell(Units.seaFigure(it), "waves", it) } },
         Triple(Lang.pick("Marée", "Tide"), Units.seaUnit()) { _: SeaHour?, t: Long -> SeaScene.tideAt(b, t)?.let { SeaScene.Cell(Units.seaFigure(it, 2)) } },
       ).filter { r -> hours.indices.any { r.third(sea[it], at[it]) != null } }

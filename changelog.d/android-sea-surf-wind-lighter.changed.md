@@ -4,3 +4,5 @@
   comes back with the one of the Beach tab, "Table hour by hour" in the settings of the Home page.
 - Android app, Sea page: the table of the Wind tab reads the height of the water as the one of the Beach tab, from the high
   and low waters around each hour.
+- Android app, Sea page: the Surf and Wind tabs say the gusts of the weather too where the forecast of the sea has the wind
+  without them, as the Beach tab.

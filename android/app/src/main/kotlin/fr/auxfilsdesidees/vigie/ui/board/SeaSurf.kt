@@ -432,7 +432,7 @@ internal object SeaSurf {
         add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Houle", "Swell"))), m(sw, 1) + (h.swellPeriodS?.let { " · ${HomeBoard.fmt(it)}${NBSP}s" } ?: ""), "text", h.swellFromDeg, parts(detail)))
       }
       h?.windKmh?.let { v ->
-        val gust = h.gustKmh?.let(SeaBoard::gustParts).orEmpty()
+        val gust = SeaScene.gustAt(b, at)?.let(SeaBoard::gustParts).orEmpty()
         val detail = gust + parts(SeaScene.relWord(rel)?.let { if (gust.isEmpty()) it else " · $it" }.orEmpty())
         add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), Units.speed(v), WindScale.tileTone(v), h.windFromDeg, detail))
       }
