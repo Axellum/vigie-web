@@ -93,6 +93,7 @@ import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.ClimateNormals
+import fr.auxfilsdesidees.vigie.data.FollowedArea
 import fr.auxfilsdesidees.vigie.data.FollowedBeach
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.HomeBlock
@@ -252,6 +253,11 @@ fun VigieApp(
         viewModel.askSea()
       }
     },
+    LocalOpenArea provides { a ->
+      nearby.askArea(a.area.id)
+      viewModel.show(a.holder)
+      viewModel.askSea()
+    },
     LocalOpenHomeLook provides onHomeLook,
     LocalSettings provides settings,
     LocalSpotAlerts provides spots,
@@ -348,6 +354,9 @@ private val LocalOpenPlaces = staticCompositionLocalOf<() -> Unit> { {} }
 
 /** Opens a followed beach: the fourth tab of the place that shows it, or its sheet on the map. */
 private val LocalOpenBeach = staticCompositionLocalOf<(FollowedBeach) -> Unit> { {} }
+
+/** Opens a ski area « J'y vais ou pas ? » answered for, on the Pistes page of its place. */
+private val LocalOpenArea = staticCompositionLocalOf<(FollowedArea) -> Unit> { {} }
 
 /** Opens the settings of the Accueil. */
 private val LocalOpenHomeLook = staticCompositionLocalOf<() -> Unit> { {} }
@@ -877,6 +886,7 @@ private fun HomeTab(
       places = openPlaces,
       trip = { trip, leavesUtc -> openSavedRoute(trip, GoBlock.WAY, leavesUtc) },
       beach = LocalOpenBeach.current,
+      area = LocalOpenArea.current,
     )
   val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, choices, then?.at) else null
   CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = board && DetailsBoard.inFrance(p), then = then?.at, onNow = { chosen.choose(null, null) }, onBeachWarning = opens.hours) {

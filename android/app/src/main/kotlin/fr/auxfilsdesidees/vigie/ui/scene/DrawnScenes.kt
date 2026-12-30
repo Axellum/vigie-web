@@ -481,6 +481,24 @@ internal object DrawnScenes {
     }
   }
 
+  /**
+   * The weather that shows an answer for a mountain at the hour of [ts] of its section: the sky of its foot with what falls at each end;
+   * never a fine one where nothing is known, nor under a warning of storms, of rain, of snow or of violent wind ([dark]: one is in force
+   * then). As on the site (`mountainShown`). [villageM]: as in [mountainWeather].
+   */
+  fun mountainShown(answer: GoAnswer, top: PointNow?, foot: PointNow?, footM: Int?, topM: Int?, villageM: Int?, ts: Long, now: Long, dark: Boolean): SceneWeather {
+    val h = if (top == null || foot == null) null else MountainSection.hours(top, foot, now).firstOrNull { MountainSection.hourFrom(it.ts) == ts }
+    if (answer is GoAnswer.Unknown || foot == null || h?.footCode == null) return SceneWeather.UNKNOWN.copy(cloud = COVERED)
+    val sky = mountainWeather(foot, h, atFoot = true, footM, topM, villageM, now)
+    val covered = sky.copy(cloud = max(sky.cloud, COVERED))
+    return when ((answer as? GoAnswer.No)?.why) {
+      GoAnswer.Why.Storm -> covered.copy(storm = true)
+      GoAnswer.Why.Fog -> covered.copy(fog = true)
+      GoAnswer.Why.Rain, GoAnswer.Why.Snow -> covered
+      else -> if (dark || (answer is GoAnswer.Warned && GoOrNot.isDark(answer.warning))) covered else sky
+    }
+  }
+
   private fun codeOn(h: MountainSection.Hour?, atFoot: Boolean): Int? = if (atFoot) h?.footCode else h?.topCode
 
   /**

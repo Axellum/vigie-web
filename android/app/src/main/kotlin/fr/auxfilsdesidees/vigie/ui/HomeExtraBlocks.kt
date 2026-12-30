@@ -25,8 +25,10 @@ import fr.auxfilsdesidees.vigie.data.Catalogue
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.Favourites
+import fr.auxfilsdesidees.vigie.data.FollowedArea
 import fr.auxfilsdesidees.vigie.data.FollowedBeach
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
+import fr.auxfilsdesidees.vigie.data.GoMountain
 import fr.auxfilsdesidees.vigie.data.GoOrNot
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.HomeLook
@@ -36,10 +38,13 @@ import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.PlaceAsks
+import fr.auxfilsdesidees.vigie.data.PlaceParser
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeExtras
@@ -50,6 +55,7 @@ import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SectionHeader
 import fr.auxfilsdesidees.vigie.ui.board.StaysNow
 import fr.auxfilsdesidees.vigie.ui.board.SwellBlock
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 
 private const val MIN = 60L
 
@@ -75,7 +81,7 @@ internal fun skiAreaOf(place: FollowedPlace, nearby: NearbyViewModel): SkiArea? 
 private val STAY_NOW = setOf(HomeBlock.Water, HomeBlock.Avalanches, HomeBlock.FreshSnow)
 
 /** What a page of the Accueil opens from its blocks; null: nothing (the small Accueil of the settings). */
-internal class HomeOpens(val hours: () -> Unit, val fourth: () -> Unit, val places: () -> Unit, val trip: (SavedRoute, leavesUtc: Long?) -> Unit, val beach: (FollowedBeach) -> Unit)
+internal class HomeOpens(val hours: () -> Unit, val fourth: () -> Unit, val places: () -> Unit, val trip: (SavedRoute, leavesUtc: Long?) -> Unit, val beach: (FollowedBeach) -> Unit, val area: (FollowedArea) -> Unit)
 
 /** The answers of « J'y vais ou pas ? » to draw, and the trip it tells of ([GoBlock.told]). */
 private class GoShown(val cards: List<GoBlock.Card>, val trip: SavedRoute? = null)
@@ -130,9 +136,74 @@ private fun followedCard(place: FollowedPlace, choices: Choices, now: Long, near
   return remember(beach, reads[point.first], reads[warnings.first], now) { GoBlock.followed(beach, reads[point.first], reads[warnings.first], now) }
 }
 
+/** The ski areas followed, as far as they are read: that of the place on show ([own]), and once those around it are read ([known]) the [areas] of the others. */
+internal class FollowedAreas(val known: Boolean, val own: FollowedArea?, val areas: List<FollowedArea>)
+
 /**
- * What « J'y vais ou pas ? » answers at [place]: for its beach when it is at one, else for a followed one ([followedCard]);
- * for the saved trip when there is one. Its own reads, only while the block is drawn: the beaches around a place whose spots are
+ * The ski areas followed ([Favourites.mountains]), for [place], in the season of the snow. Where they are is read once a day, with a copy
+ * on the phone: the areas around [place], and those around the other followed places of France only while it is at none itself, but for the
+ * settings ([anywhere]). Out of the season nothing is asked.
+ */
+@Composable
+internal fun followedAreas(place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyViewModel, anywhere: Boolean = false): FollowedAreas {
+  val base = nearby.baseUrl
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val kept by nearby.kept.collectAsStateWithLifecycle()
+  val season = GoMountain.inSnowSeason(now)
+  fun around(at: Place) = NearbyReader.areas(base, at.lat, at.lon)
+  fun areas(at: Place) = reads[around(at).first].of<Catalogue<SkiArea>>()?.items
+  val here = areas(place.place)
+  val own = here?.let { GoMountain.areaAt(place.place, it, kept) }
+  val others = (here != null && own == null) || anywhere
+  LaunchedEffect(place.place.pointKey, season) { if (season) nearby.ask(around(place.place), 24 * 60 * MIN, NearbyParser::areas) }
+  LaunchedEffect(choices.places, others, season) {
+    if (others && season) choices.places.map { it.place }.filter { NearbyParser.inMainland(it.lat, it.lon) }.forEach { nearby.ask(around(it), 24 * 60 * MIN, NearbyParser::areas) }
+  }
+  return remember(choices.places, place.key, kept, reads, others, own, season) {
+    if (!season) FollowedAreas(false, null, emptyList())
+    else FollowedAreas(here != null, own?.let { FollowedArea(it, place.key, it.id in kept) }, if (others) Favourites.mountains(choices, kept) { areas(it).orEmpty() } else emptyList())
+  }
+}
+
+/**
+ * The answer of the ski area of [place], else of the nearest followed one within [GoOrNot.NEAR_KM] or kept from [afar]: its weather, its
+ * bulletin and its warnings are read as often as on the site, and have their copy on the phone; the snow of its drawing once an hour. Null,
+ * and nothing of an area is asked, without one.
+ */
+@Composable
+private fun mountainCard(place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyViewModel, afar: Set<String>): GoBlock.Card? {
+  val base = nearby.baseUrl
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val followed = followedAreas(place, choices, now, nearby)
+  val told =
+    remember(followed, place.place, afar) { GoMountain.areaFor(place.place, followed.own, if (followed.known) GoOrNot.onHome(place.place, followed.areas, afar) else emptyList()) } ?: return null
+  val a = told.area
+  val heights = GoMountain.tellsHeights(a)
+  val drawn = heights && DrawnScenes.mountainOf(a.id) != null
+  val top = NearbyReader.height(base, a, a.topM).first
+  val foot = NearbyReader.height(base, a, a.footM).first
+  val bulletin = NearbyReader.avalanches(base, a)
+  val warnings = NearbyReader.followedWarnings(base, told.at)
+  val snowAsk = if (drawn) PlaceAsks.snow(base, a, requireNotNull(a.footM), requireNotNull(a.topM)) else null
+  val snow = snowAsk?.let { reads[it.first].of<SnowDepth>() }
+  val belowAsk = if (drawn) snowBelowAsk(base, a, snow) else null
+  LaunchedEffect(a.id, now, belowAsk) {
+    if (heights) nearby.askEnds(a, 15 * MIN)
+    // One past its validity is asked again sooner, as on the Pistes page: that of tomorrow comes out in the afternoon.
+    nearby.ask(bulletin, 15 * MIN, NearbyParser::bulletin, dangerOver(reads[bulletin.first], now))
+    nearby.ask(warnings, 15 * MIN, VigieParser::vigilances)
+    snowAsk?.let { nearby.ask(it, 60 * MIN, PlaceParser::snow) }
+    belowAsk?.let { nearby.ask(it, 60 * MIN, PlaceParser::snow) }
+  }
+  val below = belowAsk?.let { reads[it.first].of<SnowDepth>() }
+  return remember(told, reads[top], reads[foot], reads[bulletin.first], reads[warnings.first], snow, below, now) {
+    GoBlock.mountain(told, reads[top], reads[foot], reads[bulletin.first], reads[warnings.first], DrawnScenes.snowFromM(snow, below), now)
+  }
+}
+
+/**
+ * What « J'y vais ou pas ? » answers at [place]: for its beach when it is at one, else for a followed one ([followedCard]); for its ski
+ * area or a followed one, in the season of the snow ([mountainCard]); for the saved trip when there is one. Its own reads, only while the block is drawn: the beaches around a place whose spots are
  * followed, once a day (elsewhere they are read already, for the fourth tab), those of the followed beach, and the weather along the
  * trip, in front of the reader alone ([GoTripViewModel.follow]).
  */
@@ -146,7 +217,9 @@ private fun goCards(state: HomeState.Ready, place: FollowedPlace, choices: Choic
   val beach =
     remember(state, place.place, reads[around.first], now) { GoBlock.beach(snap, place.place, reads[around.first].of<Catalogue<NearBeach>>()?.items.orEmpty(), state.warningsFailed, now) } ?: followedCard(place, choices, now, nearby, afar)
 
-  val trips = LocalGoTrip.current ?: return GoShown(listOfNotNull(beach))
+  val mountain = mountainCard(place, choices, now, nearby, afar)
+
+  val trips = LocalGoTrip.current ?: return GoShown(listOfNotNull(beach, mountain))
   val saved by trips.routes.collectAsStateWithLifecycle()
   val trip = remember(saved) { GoOrNot.tripOf(saved) }
   val owner = LocalLifecycleOwner.current
@@ -156,7 +229,7 @@ private fun goCards(state: HomeState.Ready, place: FollowedPlace, choices: Choic
   LaunchedEffect(trip, leaves, trips, owner) { if (trip != null) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { trips.follow(trip, leaves) { ahead } } }
   val read by trips.read.collectAsStateWithLifecycle()
   val road = remember(state, read, trip, now) { read?.takeIf { it.trip == trip }?.let { GoBlock.trip(it, snap, now) } }
-  return GoShown(listOfNotNull(beach, road), GoBlock.told(trip, road, trips.signedIn()))
+  return GoShown(listOfNotNull(beach, mountain, road), GoBlock.told(trip, road, trips.signedIn()))
 }
 
 /**
@@ -255,7 +328,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
         // A trip answered for its departure, which it tells, is not « maintenant ».
         block == HomeBlock.Go ->
           StaysNow(then != null && go.cards.any { it.leavesUtc == null }, modifier) {
-            GoBlockView(go.cards, off, open = opens?.let { o -> { card -> card.trip?.let { o.trip(it, card.leavesUtc) } ?: card.followed?.let(o.beach) ?: o.fourth() } })
+            GoBlockView(go.cards, off, open = opens?.let { o -> { card -> card.trip?.let { o.trip(it, card.leavesUtc) } ?: card.area?.let(o.area) ?: card.followed?.let(o.beach) ?: o.fourth() } })
           }
         block == HomeBlock.DayHours ->
           Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {

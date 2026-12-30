@@ -101,6 +101,17 @@ class NearbyTest {
   }
 
   @Test
+  fun `every bulletin of the answer says its danger and when it holds, one without an end a day and two hours`() {
+    val b =
+      NearbyParser.bulletin(
+        """{"status":"active","bulletins":[{"max_danger_level":2,"valid_from":"2027-01-14T00:00:00Z","valid_until":"2027-01-14T17:00:00Z"},
+        {"max_danger_level":3,"valid_from":"2027-01-14T00:00:00Z","valid_until":null},{"max_danger_level":null,"valid_from":null,"valid_until":null}]}"""
+      )!!
+    val from = 1799884800L
+    assertEquals(listOf(Danger(2, from, from + 17 * 3600), Danger(3, from, from + 26 * 3600), Danger(null, null, null)), b.dangers)
+  }
+
+  @Test
   fun `no bulletin where no service covers the point`() {
     assertNull(NearbyParser.bulletin("""{"status":"not_covered","bulletins":[]}"""))
   }

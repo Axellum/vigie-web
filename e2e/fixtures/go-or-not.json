@@ -1,5 +1,5 @@
 {
-	"about": "« J'y vais ou pas ? » (\"Shall I go or not?\"), one set of cases for the site and the Android app: the same answer from the same data, and the same words. Hours are those of the place on the day that starts at `dayStart` (24 and over: the day after). beach: 48 hours of 0 mm, gusts of 20 km/h, weather code 1, in daylight all along but outside `light` when it is given; `hours` changes some of them (`every`: one hour in that many); warningsRead and hoursRead are true when not given. trip: the peak of rain (mm/h) of each departure, one every 5 minutes from 12 h, whose score is four times that rain; the trip lasts 40 minutes; the other fields are given to every departure. route: the answer of the server for a trip that leaves at `leave` (`/api/route/weather`), where `set` changes a value; score: what each complete departure costs. shown: the hour the drawing of the beach shows, and its sky (`dry`, `grey`: covered, `rain`, `storm`), which is never a fine one beside a warning of storms, rain, flood, snow or wind. skies: that sky, on a fine day, under an orange warning of a phenomenon. followed: the beach answered for at a place (latitude, longitude) among the kept ones (name, latitude, longitude), those within 300 m of one of `beaches` being at a beach, but not those at one of `lakes`, the beaches of a lake or a river; null: none beside its own. drawn: the drawing of the block at a place (name, latitude, longitude), by its file; null: that beach is not drawn. `sites` and `listed`: where the bathing sites and the beaches of the API that decide it are, by their ids. offsets: the offset (s) of a beach nothing else is known of, from its longitude. names: what a followed beach is called, from its name and its commune. ages: when a reading of `s` seconds is no longer taken for one (`old`). from, to, rainAt: hours; fr, en: the head, the line and what is added under it.",
+	"about": "« J'y vais ou pas ? » (\"Shall I go or not?\"), one set of cases for the site and the Android app: the same answer from the same data, and the same words. Hours are those of the place on the day that starts at `dayStart` (24 and over: the day after). beach: 48 hours of 0 mm, gusts of 20 km/h, weather code 1, in daylight all along but outside `light` when it is given; `hours` changes some of them (`every`: one hour in that many); warningsRead and hoursRead are true when not given. trip: the peak of rain (mm/h) of each departure, one every 5 minutes from 12 h, whose score is four times that rain; the trip lasts 40 minutes; the other fields are given to every departure. route: the answer of the server for a trip that leaves at `leave` (`/api/route/weather`), where `set` changes a value; score: what each complete departure costs. shown: the hour the drawing of the beach shows, and its sky (`dry`, `grey`: covered, `rain`, `storm`), which is never a fine one beside a warning of storms, rain, flood, snow or wind. skies: that sky, on a fine day, under an orange warning of a phenomenon. followed: the beach answered for at a place (latitude, longitude) among the kept ones (name, latitude, longitude), those within 300 m of one of `beaches` being at a beach, but not those at one of `lakes`, the beaches of a lake or a river; null: none beside its own. drawn: the drawing of the block at a place (name, latitude, longitude), by its file; null: that beach is not drawn. `sites` and `listed`: where the bathing sites and the beaches of the API that decide it are, by their ids. offsets: the offset (s) of a beach nothing else is known of, from its longitude. names: what a followed beach is called, from its name and its commune. ages: when a reading of `s` seconds is no longer taken for one (`old`). mountain: a ski area whose foot is at 1000 m and its top at 2000 m, on 48 hours without rain or snow, gusts of 20 km/h, weather code 1, 0 °C at the foot and -5 °C at the top, felt as such, in daylight as for the beach; `foot` and `top` change some hours of that end; `bulletins`: the danger of each bulletin of its massif and the hours it holds (null: not said), `none`, `unread`, or, when not given, one of 2 from 16:00 the day before to 18:00; endsRead, warningsRead: true when not given; its skies are `snow` and `fog` too. snowSeason: whether the block tells of a mountain at an instant. areas: the area answered for at a place (latitude, longitude), with the followed places, among `areas` (name, latitude, longitude, metres from its foot to its top, null: it does not say its altitudes). from, to, rainAt: hours; fr, en: the head, the line and what is added under it.",
 	"utcOffsetS": 7200,
 	"dayStart": 1783980000,
 	"ages": {
@@ -509,6 +509,579 @@
 			"en": ["Rather yes", "from 10:00 to 20:00", null]
 		}
 	],
+	"mountain": [
+		{
+			"name": "the gusts of one hour are missing at the foot",
+			"now": "08:00",
+			"foot": [{"from": 12, "to": 13, "windGustKmh": null}],
+			"answer": {"kind": "unknown", "what": "gusts"},
+			"fr": ["On ne sait pas", "Vent non lu", null],
+			"en": ["We don’t know", "Wind not read", null]
+		},
+		{
+			"name": "the sky of one hour is missing at the foot",
+			"now": "08:00",
+			"foot": [{"from": 12, "to": 13, "weatherCode": null}],
+			"answer": {"kind": "unknown", "what": "sky"},
+			"fr": ["On ne sait pas", "Ciel du sommet non lu", null],
+			"en": ["We don’t know", "Sky at the top not read", null]
+		},
+		{
+			"name": "a danger of 3 that ends before the hours told do",
+			"now": "08:00",
+			"bulletins": [{"level": 3, "from": -8, "until": 12}, {"level": 2, "from": -8, "until": 18}],
+			"answer": {"kind": "no", "why": "avalanche", "level": 3},
+			"fr": ["Plutôt non", "Avalanches : 3 sur 5", "Surtout hors des pistes"],
+			"en": ["Rather not", "Avalanches: 3 out of 5", "Mostly off the runs"]
+		},
+		{
+			"name": "a warning still in force, over before the next full hour",
+			"now": "10:30",
+			"warnings": [{"level": "ORANGE", "phenomenon": "wind", "from": 6, "to": 10.75}],
+			"answer": {"kind": "warning", "level": "ORANGE"},
+			"fr": ["Plutôt non", "Vigilance orange : Vent", null],
+			"en": ["Rather not", "Orange warning: Wind", null]
+		},
+		{
+			"name": "rain that freezes counts however little it is",
+			"now": "08:00",
+			"foot": [{"from": 0, "to": 48, "precipMm": 0.05, "tempC": -2, "weatherCode": 66}],
+			"answer": {"kind": "no", "why": "rain"},
+			"fr": ["Plutôt non", "Trop de pluie", null],
+			"en": ["Rather not", "Too much rain", null]
+		},
+		{
+			"name": "nothing stands in the day",
+			"now": "08:00",
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": false},
+			"shown": {"h": 9, "sky": "dry"},
+			"fr": ["Plutôt oui", "de 9 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "the danger of 1 out of 5 is no more of a yes",
+			"now": "08:00",
+			"bulletins": [{"level": 1, "from": -8, "until": 18}],
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "a danger of 3 is a no, on a fine day",
+			"now": "08:00",
+			"bulletins": [{"level": 3, "from": -8, "until": 18}],
+			"answer": {"kind": "no", "why": "avalanche", "level": 3},
+			"shown": {"h": 12, "sky": "dry"},
+			"fr": ["Plutôt non", "Avalanches : 3 sur 5", "Surtout hors des pistes"],
+			"en": ["Rather not", "Avalanches: 3 out of 5", "Mostly off the runs"]
+		},
+		{
+			"name": "a danger of 4",
+			"now": "08:00",
+			"bulletins": [{"level": 4, "from": -8, "until": 18}],
+			"answer": {"kind": "no", "why": "avalanche", "level": 4},
+			"fr": ["Plutôt non", "Avalanches : 4 sur 5", "Surtout hors des pistes"],
+			"en": ["Rather not", "Avalanches: 4 out of 5", "Mostly off the runs"]
+		},
+		{
+			"name": "a danger of 5",
+			"now": "08:00",
+			"bulletins": [{"level": 5, "from": -8, "until": 18}],
+			"answer": {"kind": "no", "why": "avalanche", "level": 5},
+			"fr": ["Plutôt non", "Avalanches : 5 sur 5", "Surtout hors des pistes"],
+			"en": ["Rather not", "Avalanches: 5 out of 5", "Mostly off the runs"]
+		},
+		{
+			"name": "the highest of two bulletins in force",
+			"now": "08:00",
+			"bulletins": [{"level": 2, "from": -8, "until": 18}, {"level": 3, "from": -8, "until": 18}],
+			"answer": {"kind": "no", "why": "avalanche", "level": 3},
+			"fr": ["Plutôt non", "Avalanches : 3 sur 5", "Surtout hors des pistes"],
+			"en": ["Rather not", "Avalanches: 3 out of 5", "Mostly off the runs"]
+		},
+		{
+			"name": "a danger of 3 that does not say when it ends",
+			"now": "08:00",
+			"bulletins": [{"level": 3, "from": null, "until": null}],
+			"answer": {"kind": "no", "why": "avalanche", "level": 3},
+			"fr": ["Plutôt non", "Avalanches : 3 sur 5", "Surtout hors des pistes"],
+			"en": ["Rather not", "Avalanches: 3 out of 5", "Mostly off the runs"]
+		},
+		{
+			"name": "a danger of 3 is said without the weather",
+			"now": "08:00",
+			"bulletins": [{"level": 3, "from": -8, "until": 18}],
+			"endsRead": false,
+			"answer": {"kind": "no", "why": "avalanche", "level": 3},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["Plutôt non", "Avalanches : 3 sur 5", "Surtout hors des pistes"],
+			"en": ["Rather not", "Avalanches: 3 out of 5", "Mostly off the runs"]
+		},
+		{
+			"name": "a danger of 3 is said while the warnings are not read",
+			"now": "08:00",
+			"bulletins": [{"level": 3, "from": -8, "until": 18}],
+			"warningsRead": false,
+			"answer": {"kind": "no", "why": "avalanche", "level": 3},
+			"fr": ["Plutôt non", "Avalanches : 3 sur 5", "Surtout hors des pistes"],
+			"en": ["Rather not", "Avalanches: 3 out of 5", "Mostly off the runs"]
+		},
+		{
+			"name": "a danger of 3 goes before the rain",
+			"now": "08:00",
+			"bulletins": [{"level": 3, "from": -8, "until": 18}],
+			"foot": [{"from": 0, "to": 48, "precipMm": 2, "tempC": 5, "weatherCode": 63}],
+			"answer": {"kind": "no", "why": "avalanche", "level": 3},
+			"fr": ["Plutôt non", "Avalanches : 3 sur 5", "Surtout hors des pistes"],
+			"en": ["Rather not", "Avalanches: 3 out of 5", "Mostly off the runs"]
+		},
+		{
+			"name": "a red warning goes before a danger of 5",
+			"now": "08:00",
+			"bulletins": [{"level": 5, "from": -8, "until": 18}],
+			"warnings": [{"level": "RED", "phenomenon": "avalanche", "from": 6, "to": 30}],
+			"answer": {"kind": "warning", "level": "RED"},
+			"fr": ["Plutôt non", "Vigilance rouge : Avalanches", null],
+			"en": ["Rather not", "Red warning: Avalanches", null]
+		},
+		{
+			"name": "the red one of two warnings",
+			"now": "08:00",
+			"warnings": [{"level": "ORANGE", "phenomenon": "wind", "from": 6, "to": 30}, {"level": "RED", "phenomenon": "avalanche", "from": 6, "to": 30}],
+			"answer": {"kind": "warning", "level": "RED"},
+			"fr": ["Plutôt non", "Vigilance rouge : Avalanches", null],
+			"en": ["Rather not", "Red warning: Avalanches", null]
+		},
+		{
+			"name": "an orange warning, with nothing else read",
+			"now": "08:00",
+			"warnings": [{"level": "ORANGE", "phenomenon": "wind", "from": 6, "to": 30}],
+			"endsRead": false,
+			"bulletins": "unread",
+			"warningsRead": false,
+			"answer": {"kind": "warning", "level": "ORANGE"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["Plutôt non", "Vigilance orange : Vent", null],
+			"en": ["Rather not", "Orange warning: Wind", null]
+		},
+		{
+			"name": "no fine sky beside a warning of wind",
+			"now": "08:00",
+			"warnings": [{"level": "ORANGE", "phenomenon": "wind", "from": 6, "to": 30}],
+			"answer": {"kind": "warning", "level": "ORANGE"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["Plutôt non", "Vigilance orange : Vent", null],
+			"en": ["Rather not", "Orange warning: Wind", null]
+		},
+		{
+			"name": "a warning over before the day says nothing of it",
+			"now": "08:00",
+			"warnings": [{"level": "ORANGE", "phenomenon": "wind", "from": 0, "to": 7}],
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "a yellow warning changes nothing",
+			"now": "08:00",
+			"warnings": [{"level": "YELLOW", "phenomenon": "avalanche", "from": 6, "to": 30}],
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "the warnings are not read",
+			"now": "08:00",
+			"warningsRead": false,
+			"answer": {"kind": "unknown", "what": "warnings"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Vigilances non lues", null],
+			"en": ["We don’t know", "Warnings not read", null]
+		},
+		{
+			"name": "the bulletin is not read",
+			"now": "08:00",
+			"bulletins": "unread",
+			"answer": {"kind": "unknown", "what": "bulletin"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Bulletin d’avalanche pas lu", null],
+			"en": ["We don’t know", "Avalanche bulletin not read", null]
+		},
+		{
+			"name": "no bulletin is in force, or no massif is covered: never a low danger",
+			"now": "08:00",
+			"bulletins": "none",
+			"answer": {"kind": "unknown", "what": "noBulletin"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Pas de bulletin d’avalanche", null],
+			"en": ["We don’t know", "No avalanche bulletin", null]
+		},
+		{
+			"name": "the bulletin of the day before is over",
+			"now": "08:00",
+			"bulletins": [{"level": 1, "from": -32, "until": -6}],
+			"answer": {"kind": "unknown", "what": "bulletin"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Bulletin d’avalanche pas lu", null],
+			"en": ["We don’t know", "Avalanche bulletin not read", null]
+		},
+		{
+			"name": "a bulletin that ends before the day does",
+			"now": "08:00",
+			"bulletins": [{"level": 1, "from": -8, "until": 16}],
+			"answer": {"kind": "unknown", "what": "bulletin"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Bulletin d’avalanche pas lu", null],
+			"en": ["We don’t know", "Avalanche bulletin not read", null]
+		},
+		{
+			"name": "a bulletin that starts after the day does",
+			"now": "08:00",
+			"bulletins": [{"level": 1, "from": 10, "until": 18}],
+			"answer": {"kind": "unknown", "what": "bulletin"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Bulletin d’avalanche pas lu", null],
+			"en": ["We don’t know", "Avalanche bulletin not read", null]
+		},
+		{
+			"name": "a bulletin that does not say when it ends",
+			"now": "08:00",
+			"bulletins": [{"level": 1, "from": -8, "until": null}],
+			"answer": {"kind": "unknown", "what": "bulletin"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Bulletin d’avalanche pas lu", null],
+			"en": ["We don’t know", "Avalanche bulletin not read", null]
+		},
+		{
+			"name": "a bulletin without its danger",
+			"now": "08:00",
+			"bulletins": [{"level": null, "from": -8, "until": 18}],
+			"answer": {"kind": "unknown", "what": "bulletin"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Bulletin d’avalanche pas lu", null],
+			"en": ["We don’t know", "Avalanche bulletin not read", null]
+		},
+		{
+			"name": "the weather is not read, or the area does not say its altitudes",
+			"now": "08:00",
+			"endsRead": false,
+			"answer": {"kind": "unknown", "what": "top"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Météo du sommet non lue", null],
+			"en": ["We don’t know", "Weather at the top not read", null]
+		},
+		{
+			"name": "the weather is too old",
+			"now": "08:00",
+			"old": true,
+			"answer": {"kind": "unknown", "what": "top"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Météo du sommet non lue", null],
+			"en": ["We don’t know", "Weather at the top not read", null]
+		},
+		{
+			"name": "the snow of one hour at the top is missing",
+			"now": "08:00",
+			"top": [{"from": 12, "to": 13, "precipMm": null}],
+			"answer": {"kind": "unknown", "what": "top"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Météo du sommet non lue", null],
+			"en": ["We don’t know", "Weather at the top not read", null]
+		},
+		{
+			"name": "the rain of one hour at the foot is missing",
+			"now": "08:00",
+			"foot": [{"from": 16, "to": 17, "precipMm": null}],
+			"answer": {"kind": "unknown", "what": "top"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Météo du sommet non lue", null],
+			"en": ["We don’t know", "Weather at the top not read", null]
+		},
+		{
+			"name": "the gusts of one hour are missing",
+			"now": "08:00",
+			"top": [{"from": 12, "to": 13, "windGustKmh": null}],
+			"answer": {"kind": "unknown", "what": "gusts"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Vent non lu", null],
+			"en": ["We don’t know", "Wind not read", null]
+		},
+		{
+			"name": "the sky of one hour at the top is missing",
+			"now": "08:00",
+			"top": [{"from": 12, "to": 13, "weatherCode": null}],
+			"answer": {"kind": "unknown", "what": "sky"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Ciel du sommet non lu", null],
+			"en": ["We don’t know", "Sky at the top not read", null]
+		},
+		{
+			"name": "the cold of one hour at the top is missing",
+			"now": "08:00",
+			"top": [{"from": 12, "to": 13, "feelsLikeC": null}],
+			"answer": {"kind": "unknown", "what": "cold"},
+			"shown": {"h": 12, "sky": "grey"},
+			"fr": ["On ne sait pas", "Froid du sommet non lu", null],
+			"en": ["We don’t know", "Cold at the top not read", null]
+		},
+		{
+			"name": "the cold at the foot is not looked at",
+			"now": "08:00",
+			"foot": [{"from": 0, "to": 48, "feelsLikeC": null}],
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "a missing hour after the day says nothing of it",
+			"now": "08:00",
+			"top": [{"from": 17, "to": 24, "precipMm": null}],
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "rain at the foot loses its hours, and one beside",
+			"now": "08:00",
+			"foot": [{"from": 14, "to": 17, "precipMm": 0.1, "tempC": 5, "weatherCode": 61}],
+			"answer": {"kind": "yes", "from": 9, "to": 13, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 13 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 13:00", "Wind at the top not read"]
+		},
+		{
+			"name": "less than 0.1 mm is dry",
+			"now": "08:00",
+			"foot": [{"from": 0, "to": 48, "precipMm": 0.09, "tempC": 5}],
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "light snow loses nothing",
+			"now": "08:00",
+			"foot": [{"from": 0, "to": 48, "precipMm": 1.9, "weatherCode": 71}],
+			"top": [{"from": 0, "to": 48, "precipMm": 1.9, "weatherCode": 71}],
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": false},
+			"shown": {"h": 9, "sky": "snow"},
+			"fr": ["Plutôt oui", "de 9 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "heavy snow at the top does",
+			"now": "08:00",
+			"foot": [{"from": 0, "to": 48, "precipMm": 1, "weatherCode": 73}],
+			"top": [{"from": 0, "to": 48, "precipMm": 2, "weatherCode": 75}],
+			"answer": {"kind": "no", "why": "snow"},
+			"shown": {"h": 9, "sky": "snow"},
+			"fr": ["Plutôt non", "Forte neige", null],
+			"en": ["Rather not", "Heavy snow", null]
+		},
+		{
+			"name": "rain all day",
+			"now": "08:00",
+			"foot": [{"from": 0, "to": 48, "precipMm": 0.5, "tempC": 5, "weatherCode": 61}, {"from": 12, "to": 13, "precipMm": 3}],
+			"answer": {"kind": "no", "why": "rain"},
+			"shown": {"h": 12, "sky": "rain"},
+			"fr": ["Plutôt non", "Trop de pluie", null],
+			"en": ["Rather not", "Too much rain", null]
+		},
+		{
+			"name": "rain that freezes is rain",
+			"now": "08:00",
+			"foot": [{"from": 0, "to": 48, "precipMm": 0.2, "tempC": -2, "weatherCode": 66}],
+			"answer": {"kind": "no", "why": "rain"},
+			"fr": ["Plutôt non", "Trop de pluie", null],
+			"en": ["Rather not", "Too much rain", null]
+		},
+		{
+			"name": "gusts of 50 km/h",
+			"now": "08:00",
+			"top": [{"from": 0, "to": 48, "windGustKmh": 50}, {"from": 14, "to": 15, "windGustKmh": 80}],
+			"answer": {"kind": "no", "why": "gusts"},
+			"shown": {"h": 14, "sky": "dry"},
+			"fr": ["Plutôt non", "Fortes rafales", null],
+			"en": ["Rather not", "Strong gusts", null]
+		},
+		{
+			"name": "gusts of 49 km/h",
+			"now": "08:00",
+			"top": [{"from": 0, "to": 48, "windGustKmh": 49}],
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "fog at the top",
+			"now": "08:00",
+			"top": [{"from": 0, "to": 48, "weatherCode": 45}],
+			"answer": {"kind": "no", "why": "fog"},
+			"shown": {"h": 9, "sky": "fog"},
+			"fr": ["Plutôt non", "Brouillard au sommet", null],
+			"en": ["Rather not", "Fog at the top", null]
+		},
+		{
+			"name": "fog at the foot alone, a sea of clouds",
+			"now": "08:00",
+			"foot": [{"from": 0, "to": 48, "weatherCode": 45}],
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "felt at -15 °C at the top",
+			"now": "08:00",
+			"top": [{"from": 0, "to": 48, "feelsLikeC": -15}],
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": true},
+			"fr": ["Plutôt oui", "de 9 h à 17 h, très froid", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00, very cold", "Wind at the top not read"]
+		},
+		{
+			"name": "felt at -14 °C",
+			"now": "08:00",
+			"top": [{"from": 0, "to": 48, "feelsLikeC": -14}],
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "felt at -28 °C",
+			"now": "08:00",
+			"top": [{"from": 0, "to": 48, "feelsLikeC": -28}],
+			"answer": {"kind": "no", "why": "cold"},
+			"fr": ["Plutôt non", "Froid extrême", null],
+			"en": ["Rather not", "Extreme cold", null]
+		},
+		{
+			"name": "felt at -27 °C",
+			"now": "08:00",
+			"top": [{"from": 0, "to": 48, "feelsLikeC": -27}],
+			"answer": {"kind": "yes", "from": 9, "to": 17, "veryCold": true},
+			"fr": ["Plutôt oui", "de 9 h à 17 h, très froid", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00, very cold", "Wind at the top not read"]
+		},
+		{
+			"name": "a storm at the top",
+			"now": "08:00",
+			"top": [{"from": 9, "to": 16, "precipMm": 1, "weatherCode": 73, "windGustKmh": 60}, {"from": 12, "to": 13, "weatherCode": 95}],
+			"answer": {"kind": "no", "why": "storm"},
+			"shown": {"h": 12, "sky": "storm"},
+			"fr": ["Plutôt non", "Orages prévus", null],
+			"en": ["Rather not", "Storms forecast", null]
+		},
+		{
+			"name": "what takes the most hours is told",
+			"now": "08:00",
+			"top": [{"from": 9, "to": 16, "windGustKmh": 60}],
+			"foot": [{"from": 12, "to": 14, "precipMm": 1, "tempC": 5, "weatherCode": 61}],
+			"answer": {"kind": "no", "why": "gusts"},
+			"fr": ["Plutôt non", "Fortes rafales", null],
+			"en": ["Rather not", "Strong gusts", null]
+		},
+		{
+			"name": "two good hours in a row are not enough",
+			"now": "08:00",
+			"top": [{"from": 11, "to": 14, "windGustKmh": 60}, {"from": 16, "to": 17, "windGustKmh": 60}],
+			"answer": {"kind": "no", "why": "gusts"},
+			"fr": ["Plutôt non", "Fortes rafales", null],
+			"en": ["Rather not", "Strong gusts", null]
+		},
+		{
+			"name": "three are, less the hour beside",
+			"now": "08:00",
+			"top": [{"from": 12, "to": 17, "windGustKmh": 60}],
+			"answer": {"kind": "yes", "from": 9, "to": 11, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 11 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 11:00", "Wind at the top not read"]
+		},
+		{
+			"name": "the day ends with the night",
+			"now": "08:00",
+			"light": {"from": 8, "to": 16},
+			"answer": {"kind": "yes", "from": 9, "to": 16, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 16 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 16:00", "Wind at the top not read"]
+		},
+		{
+			"name": "the hours gone by are not told",
+			"now": "11:20",
+			"answer": {"kind": "yes", "from": 12, "to": 17, "veryCold": false},
+			"fr": ["Plutôt oui", "de 12 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 12:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "three hours are left",
+			"now": "14:00",
+			"answer": {"kind": "yes", "from": 14, "to": 17, "veryCold": false},
+			"fr": ["Plutôt oui", "de 14 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 14:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "tomorrow, once they are not",
+			"now": "14:01",
+			"tomorrow": true,
+			"bulletins": [{"level": 2, "from": 16, "until": 42}],
+			"answer": {"kind": "yes", "from": 33, "to": 41, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 17 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 17:00", "Wind at the top not read"]
+		},
+		{
+			"name": "tomorrow, by the night",
+			"now": "13:10",
+			"tomorrow": true,
+			"light": {"from": 8, "to": 16},
+			"bulletins": [{"level": 2, "from": 13, "until": 42}],
+			"answer": {"kind": "yes", "from": 33, "to": 40, "veryCold": false},
+			"fr": ["Plutôt oui", "de 9 h à 16 h", "Vent au sommet non lu"],
+			"en": ["Rather yes", "from 09:00 to 16:00", "Wind at the top not read"]
+		},
+		{
+			"name": "the bulletin of tomorrow is not out yet",
+			"now": "15:00",
+			"tomorrow": true,
+			"answer": {"kind": "unknown", "what": "bulletin"},
+			"fr": ["On ne sait pas", "Bulletin d’avalanche pas lu", null],
+			"en": ["We don’t know", "Avalanche bulletin not read", null]
+		},
+		{
+			"name": "nor is a danger of 3 of today that of tomorrow",
+			"now": "15:00",
+			"tomorrow": true,
+			"bulletins": [{"level": 3, "from": -8, "until": 18}],
+			"answer": {"kind": "unknown", "what": "bulletin"},
+			"fr": ["On ne sait pas", "Bulletin d’avalanche pas lu", null],
+			"en": ["We don’t know", "Avalanche bulletin not read", null]
+		},
+		{
+			"name": "the danger of tomorrow",
+			"now": "19:00",
+			"tomorrow": true,
+			"bulletins": [{"level": 3, "from": 16, "until": 42}],
+			"answer": {"kind": "no", "why": "avalanche", "level": 3},
+			"fr": ["Plutôt non", "Avalanches : 3 sur 5", "Surtout hors des pistes"],
+			"en": ["Rather not", "Avalanches: 3 out of 5", "Mostly off the runs"]
+		}
+	],
+	"snowSeason": [
+		["2027-11-30T22:59:00Z", false],
+		["2027-11-30T23:00:00Z", true],
+		["2027-12-31T12:00:00Z", true],
+		["2027-04-30T12:00:00Z", true],
+		["2027-04-30T23:00:00Z", false],
+		["2027-07-14T12:00:00Z", false]
+	],
+	"areas": {
+		"areas": [["La Clusaz", 45.9, 6.45, 1445], ["Le Grand-Bornand", 45.94, 6.45, 1097], ["Chamrousse", 45.12, 5.88, 1000], ["Snowpark", 45.906, 6.425, null], ["Les Glières", 45.96, 6.33, null]],
+		"cases": [
+			["the area of the place, not the nearer one that does not say its altitudes", [45.905, 6.424], [], "La Clusaz"],
+			["the nearest of two", [45.925, 6.45], [], "Le Grand-Bornand"],
+			["one that does not say its altitudes, alone there", [45.96, 6.33], [], "Les Glières"],
+			["a place near none", [45.9, 6.13], [], null],
+			["its own area goes before a followed one", [45.905, 6.424], [[45.12, 5.88]], "La Clusaz"],
+			["a followed place at one, from afar", [48.85, 2.35], [[45.905, 6.424]], "La Clusaz"],
+			["the followed one nearest to the place on show", [45.19, 5.72], [[45.905, 6.424], [45.11, 5.9]], "Chamrousse"],
+			["a followed place near none", [48.85, 2.35], [[45.9, 6.13]], null]
+		]
+	},
 	"skies": [
 		["thunderstorm", "grey"],
 		["rain", "grey"],

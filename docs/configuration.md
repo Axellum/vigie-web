@@ -109,6 +109,10 @@ The drawing of a real mountain, on the page of its ski area, reads the weather a
 request to `/v1/points` (`/data/mountain-ends.json`), of no share and without a setting: thirteen areas, each kept 20 minutes for every
 visitor, a failure as long, so 39 requests an hour at most for the whole site.
 
+"Shall I go or not?" reads the same of the ski area it answers for (`/data/go-mountain.json`), from December to April: a drawn mountain
+by that very reading, another one on a share of the day of its own, five times `VIGIE_POINT_LOOKUPS_PER_DAY`, each area kept 20 minutes for
+every visitor. Used up, the answer is that the weather was not read.
+
 ## Warming the known places
 
 With `VIGIE_WARM_PLACES=1` the server asks the API ahead of time for the weather of the places it knows, so that the first opening of

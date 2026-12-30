@@ -15,21 +15,27 @@ data class GoWarning(val level: String?, val phenomenon: String?, val event: Str
 
 /** One answer of « J'y vais ou pas ? »: at most « Plutôt oui », never beside an orange or red warning. */
 sealed interface GoAnswer {
-  enum class Unread { Warnings, Rain, Gusts, Hail }
+  /** The last five are of a mountain ([GoMountain]): its bulletin; that there is none; its weather, its sky or its cold at the top. */
+  enum class Unread { Warnings, Rain, Gusts, Hail, Bulletin, NoBulletin, Top, Sky, Cold }
 
-  enum class Why { Rain, Storm, Gusts, Hail }
+  /** The last four are of a mountain. */
+  enum class Why { Rain, Storm, Gusts, Hail, Avalanche, Snow, Fog, Cold }
+
+  /** What a yes of a mountain says beside its hours: [veryCold], and that the wind of the top is not read. */
+  data class UpThere(val veryCold: Boolean)
 
   data class Warned(val warning: GoWarning) : GoAnswer
 
   data class Unknown(val what: Unread) : GoAnswer
 
-  /** Good from [fromUtc] to [toUtc], the rain coming back at [rainUtc] when it does before the evening; [cool]: under 20° as felt. */
-  data class Yes(val fromUtc: Long, val toUtc: Long, val rainUtc: Long?, val cool: Boolean) : GoAnswer
+  /** Good from [fromUtc] to [toUtc], the rain coming back at [rainUtc] when it does before the evening; [cool]: under 20° as felt; [mountain]: that of a ski area. */
+  data class Yes(val fromUtc: Long, val toUtc: Long, val rainUtc: Long?, val cool: Boolean, val mountain: UpThere? = null) : GoAnswer
 
   /** [minutes] null: it rains on the place now, nobody says until when. */
   data class Wait(val minutes: Int?) : GoAnswer
 
-  data class No(val why: Why) : GoAnswer
+  /** [level]: the danger of avalanche, for that reason alone. */
+  data class No(val why: Why, val level: Int? = null) : GoAnswer
 
   /** A trip with rain on it that waiting does not clearly avoid: a fact, not an advice. */
   data object Wet : GoAnswer
@@ -37,17 +43,33 @@ sealed interface GoAnswer {
   data object Dry : GoAnswer
 }
 
-/** The [answer] of a beach and the day it is for, which starts at [dayStartUtc] at the place. */
+/** The [answer] of a beach or of a mountain and the day it is for, which starts at [dayStartUtc] at the place. */
 data class GoBeach(val dayStartUtc: Long, val tomorrow: Boolean, val answer: GoAnswer)
+
+/** What « J'y vais ou pas ? » may answer for from afar: where it is, and what the choice to keep it there is kept under ([HomeLook.farBeaches]). */
+interface Followed {
+  val at: Place
+  val key: String
+}
+
+/**
+ * A ski area the user follows ([Favourites.mountains]). A touch opens it on the Pistes page of the followed place that shows it ([holder],
+ * its key). [starred]: by its own star, and kept from afar under its id; else by that place, and under the place's key.
+ */
+data class FollowedArea(val area: SkiArea, val holder: String, val starred: Boolean) : Followed {
+  override val at: Place = Place(area.name, area.lat, area.lon)
+  override val key: String
+    get() = if (starred) area.id else holder
+}
 
 /**
  * A beach the user follows, by whichever star ([Favourites.beaches]): [at], its name and where it is; [commune], or else the followed
  * place it is [near], when they are known. A touch opens it on the pages of the followed place that shows it ([holder], its key), as a
  * surf [spot] or as a beach of its list ([beachId]); a spot no page shows, parked by « Ici », has no holder.
  */
-data class FollowedBeach(val at: Place, val holder: String?, val commune: String? = null, val near: String? = null, val spot: CatalogueSpot? = null, val beachId: String? = null) {
+data class FollowedBeach(override val at: Place, val holder: String?, val commune: String? = null, val near: String? = null, val spot: CatalogueSpot? = null, val beachId: String? = null) : Followed {
   /** What the choice to keep it on the Accueil from afar is kept under ([HomeLook.farBeaches]): its id in the lists, else its point. */
-  val key: String
+  override val key: String
     get() = spot?.id ?: beachId ?: at.pointKey
 }
 
@@ -130,20 +152,20 @@ object GoOrNot {
   fun followedBeach(place: Place, atBeach: Boolean, followed: List<FollowedBeach>): FollowedBeach? =
     if (atBeach) null else followed.minByOrNull { Geo.km(place.lat, place.lon, it.at.lat, it.at.lon) }
 
-  /** Further than this from the place on show, a followed beach is not on its Accueil unless it is asked for (the author, 30/12/2026). */
+  /** Further than this from the place on show, a followed beach or ski area is not on its Accueil unless it is asked for (the author, 30/12/2026). */
   const val NEAR_KM = 60.0
 
-  private fun km(place: Place, b: FollowedBeach): Double = Geo.km(place.lat, place.lon, b.at.lat, b.at.lon)
+  private fun km(place: Place, b: Followed): Double = Geo.km(place.lat, place.lon, b.at.lat, b.at.lon)
 
   /** Those of [followed] that « J'y vais ou pas ? » may answer for at [place]: within [NEAR_KM], and those kept from [afar] (their keys). */
-  fun onHome(place: Place, followed: List<FollowedBeach>, afar: Set<String>): List<FollowedBeach> = followed.filter { it.key in afar || km(place, it) <= NEAR_KM }
+  fun <T : Followed> onHome(place: Place, followed: List<T>, afar: Set<String>): List<T> = followed.filter { it.key in afar || km(place, it) <= NEAR_KM }
 
   /**
    * Those of [followed] a setting may keep on the Accueil of [place], with how far (km) they are: over [NEAR_KM], once each, the nearest first.
    * With those kept already ([afar]) however near they are: the choice is the same for every place, and is taken back from any. They alone
    * where no other is [offered]: [place] is itself at a beach, or its Accueil is without « J'y vais ou pas ? ».
    */
-  fun far(place: Place, followed: List<FollowedBeach>, afar: Set<String>, offered: Boolean): List<Pair<FollowedBeach, Double>> =
+  fun <T : Followed> far(place: Place, followed: List<T>, afar: Set<String>, offered: Boolean): List<Pair<T, Double>> =
     followed.map { it to km(place, it) }.filter { (b, km) -> b.key in afar || (offered && km > NEAR_KM) }.distinctBy { it.first.key }.sortedBy { it.second }
 
   /** The hours of the day a drawing of the answer may show: from 8:00 to 20:00 at the place. */
@@ -195,7 +217,7 @@ object GoOrNot {
   private fun strongWarnings(warnings: List<GoWarning>, from: Long, to: Long): List<GoWarning> =
     warnings.filter { (it.level == "ORANGE" || it.level == "RED") && (it.onsetUtc ?: Long.MIN_VALUE) < to && (it.endUtc ?: Long.MAX_VALUE) > from }
 
-  private fun strongWarning(warnings: List<GoWarning>, from: Long, to: Long): GoWarning? {
+  fun strongWarning(warnings: List<GoWarning>, from: Long, to: Long): GoWarning? {
     val strong = strongWarnings(warnings, from, to)
     return strong.firstOrNull { it.level == "RED" } ?: strong.firstOrNull()
   }

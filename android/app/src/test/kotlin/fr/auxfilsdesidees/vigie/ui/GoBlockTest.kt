@@ -1,7 +1,10 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
+import fr.auxfilsdesidees.vigie.data.Danger
+import fr.auxfilsdesidees.vigie.data.FollowedArea
 import fr.auxfilsdesidees.vigie.data.FollowedBeach
 import fr.auxfilsdesidees.vigie.data.GoAnswer
 import fr.auxfilsdesidees.vigie.data.HourWeather
@@ -10,15 +13,16 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RouteDeparture
 import fr.auxfilsdesidees.vigie.data.RouteDirection
-import fr.auxfilsdesidees.vigie.data.RouteSchedule
 import fr.auxfilsdesidees.vigie.data.RouteGustHailSeries
 import fr.auxfilsdesidees.vigie.data.RouteHourlyPoint
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteRainSeries
 import fr.auxfilsdesidees.vigie.data.RouteSample
+import fr.auxfilsdesidees.vigie.data.RouteSchedule
 import fr.auxfilsdesidees.vigie.data.RouteWarning
 import fr.auxfilsdesidees.vigie.data.RouteWeatherResponse
 import fr.auxfilsdesidees.vigie.data.SavedRoute
+import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
@@ -494,5 +498,99 @@ class GoBlockTest {
     fun snap(vararg w: Vigilance) = snapshot(at(9), warnings(at(8, 55), *w).copy(fetchedAtUtc = at(8, 55), kept = true))
     assertEquals(unread, said(snap(), at(9)))
     assertTrue(said(snap(warning("ORANGE", at(8), at(17))), at(9)) is GoAnswer.Warned)
+  }
+
+  // ------------------------------------------------------------------------------------------------------------ the mountain
+
+  private val winter = 1799881200L // 14 January 2027, midnight in Paris
+
+  private fun snowy(h: Int, min: Int = 0) = winter + h * 3600L + min * 60
+
+  private val chalet = FollowedArea(SkiArea("ski-x", "La Clusaz", 45.9, 6.45, 1.0, 1050, 2450, 40, country = "FR"), "chalet", starred = false)
+
+  /** What the phone holds of an end of the area, read at [readUtc]; [wallUtc]: by its own clock. */
+  private fun end(readUtc: Long, tempC: Double, wallUtc: Long = readUtc, gustKmh: Double? = 20.0) =
+    NearbyRead(point(readUtc).copy(utcOffsetS = 3600, tempC = tempC, hours = (0 until 96).map { HourWeather(snowy(it), tempC, 0.0, 10.0, gustKmh, 270.0, 1, it % 24 in 8..16, feelsLikeC = tempC) }), wallUtc, known = true)
+
+  private fun bulletin(level: Int?, until: Long, from: Long = snowy(-8)) =
+    NearbyRead(AvalancheBulletin("Aravis", level, emptyList(), emptyList(), null, null, emptyList(), from, until, null, null, listOf(Danger(level, from, until))), from, known = true)
+
+  private fun allClear(readUtc: Long, vararg w: Vigilance, wallUtc: Long = readUtc) = NearbyRead(warnings(readUtc, *w), wallUtc, known = true)
+
+  private fun mountain(readUtc: Long, nowUtc: Long, bulletin: NearbyRead? = bulletin(2, snowy(18)), warnings: NearbyRead? = allClear(readUtc), area: FollowedArea = chalet) =
+    GoBlock.mountain(area, end(readUtc, -5.0), end(readUtc, 0.0), bulletin, warnings, null, nowUtc)
+
+  private fun unknown(what: GoAnswer.Unread) = GoAnswer.Unknown(what)
+
+  @Test
+  fun `a mountain waits for all its first reads, and says it does not know when they bring nothing`() {
+    val now = snowy(8)
+    val failed = NearbyRead(failed = true)
+    assertNull(GoBlock.mountain(chalet, null, null, null, null, null, now))
+    assertNull(mountain(now, now, bulletin = null))
+    assertNull(mountain(now, now, warnings = null))
+    assertEquals(unread, GoBlock.mountain(chalet, failed, failed, failed, failed, null, now)?.answer)
+    assertEquals(unknown(GoAnswer.Unread.Bulletin), mountain(now, now, bulletin = failed)?.answer)
+    assertEquals(unknown(GoAnswer.Unread.NoBulletin), mountain(now, now, bulletin = NearbyRead(null, now, known = true))?.answer)
+    assertEquals(unknown(GoAnswer.Unread.Top), GoBlock.mountain(chalet, failed, end(now, 0.0), bulletin(2, snowy(18)), allClear(now), null, now)?.answer)
+    // A danger is said without the weather nor the warnings, and a red warning before it.
+    assertEquals(GoAnswer.No(GoAnswer.Why.Avalanche, 3), GoBlock.mountain(chalet, failed, failed, bulletin(3, snowy(18)), failed, null, now)?.answer)
+    assertTrue(mountain(now, now, bulletin(5, snowy(18)), allClear(now, warning("RED", snowy(6), snowy(30), "avalanche")))?.answer is GoAnswer.Warned)
+  }
+
+  @Test
+  fun `an area that does not say both its altitudes has no weather of its own, never a yes`() {
+    val flat = chalet.copy(area = chalet.area.copy(topM = null))
+    assertEquals(unknown(GoAnswer.Unread.Top), mountain(snowy(8), snowy(8), area = flat)?.answer)
+  }
+
+  @Test
+  fun `a page of a mountain left open minute after minute never says yes from what is old`() {
+    val yes = (0..12 * 60).filter { mountain(snowy(8), snowy(8, it))?.answer is GoAnswer.Yes }
+    // The warnings hold half an hour, as on the head of the page.
+    assertEquals((0..29).toList(), yes)
+    // Warnings read again alone do not make the weather younger: an hour, to the minute.
+    fun later(min: Int) = mountain(snowy(8), snowy(8, min), warnings = allClear(snowy(8, min)))?.answer
+    assertTrue(later(60) is GoAnswer.Yes)
+    for (min in 61..180) assertEquals("$min", unknown(GoAnswer.Unread.Top), later(min))
+  }
+
+  @Test
+  fun `a copy kept on the phone says nothing the days after, but the danger until its bulletin ends`() {
+    val high = bulletin(4, snowy(18))
+    for (hour in 9..72) {
+      val now = snowy(hour)
+      assertFalse("$hour", mountain(snowy(8), now)?.answer is GoAnswer.Yes)
+      // From 14:01 on it is the day after that is told, which this bulletin is not of.
+      assertEquals("$hour", hour <= 14, mountain(snowy(8), now, high)?.answer is GoAnswer.No)
+    }
+  }
+
+  @Test
+  fun `the bulletin ends while everything else is read again`() {
+    val answers = (9..40).associateWith { mountain(snowy(it), snowy(it), bulletin(1, snowy(18)))?.answer }
+    assertEquals((9..14).toList(), answers.filterValues { it is GoAnswer.Yes }.keys.toList())
+    for (h in 15..40) assertEquals("$h", unknown(GoAnswer.Unread.Bulletin), answers[h])
+    // That of the evening covers the day after.
+    assertTrue(mountain(snowy(20), snowy(20), bulletin(2, snowy(42), from = snowy(16)))?.answer is GoAnswer.Yes)
+  }
+
+  @Test
+  fun `a phone whose clock is wrong or was put back says no yes for a mountain from it`() {
+    fun at(wallRead: Long, wall: Long) = GoBlock.mountain(chalet, end(snowy(9), -5.0, wallRead), end(snowy(9), 0.0, wallRead), bulletin(2, snowy(18)), allClear(snowy(9), wallUtc = wallRead), null, wall)?.answer
+    assertTrue(at(snowy(7), snowy(7, 10)) is GoAnswer.Yes)
+    assertEquals(unread, at(snowy(7), snowy(7, 31)))
+    assertFalse(at(snowy(9), snowy(7)) is GoAnswer.Yes)
+  }
+
+  @Test
+  fun `a mountain has its own picture, its name and its day, and the real one is drawn`() {
+    val now = snowy(8)
+    val fine = requireNotNull(mountain(now, now))
+    assertEquals(listOf("La Clusaz", R.drawable.go_mountain_clear, GoSubject.Mountain, null, 3600), listOf(fine.name, fine.picture, fine.subject, fine.still, fine.offsetS))
+    assertEquals(R.drawable.go_mountain_grey, mountain(now, now, bulletin(3, snowy(18)))?.picture)
+    val brevent = chalet.copy(area = chalet.area.copy(id = "ski-brevent-flegere-chamonix-b29b"))
+    val still = requireNotNull(GoBlock.mountain(brevent, end(now, -5.0), end(now, 0.0), bulletin(2, snowy(18)), allClear(now), 1200.0, now)?.still)
+    assertEquals(listOf("chamonix", snowy(9, 30), 1200.0), listOf(still.place.file, still.ask.t, still.ask.snowFromM))
   }
 }

@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
+import fr.auxfilsdesidees.vigie.data.GoMountain
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainNowcast
 import fr.auxfilsdesidees.vigie.data.SnowDepth
@@ -164,24 +165,8 @@ internal object MountainSection {
   /** A height to 100 m, as the tile of the 0 °C isotherm writes it (« 1 400 m »). */
   fun hundreds(m: Double): String = NearbyBoard.metres((m / 100).roundToInt() * 100)
 
-  /** The weather codes of snow (WMO: snow, snow grains, snow showers), the Home Assistant card's `SNOW_CODES`. */
-  private val SNOW_CODES = setOf(71, 73, 75, 77, 85, 86)
-
-  /** Those of the drizzle and of the rain that freeze where they fall. */
-  private val FREEZING_CODES = setOf(56, 57, 66, 67)
-
-  /**
-   * Whether it snows at an end of the area by its temperature and the model's weather code there, the card's `snowAt`: at 1 °C
-   * or under, or a code of snow at 3 °C or under; by the code alone without the temperature; null without either. But rain that
-   * freezes is rain, whatever the cold: called snow, its ice would be hidden.
-   */
-  fun snowAt(c: Double?, code: Int?): Boolean? =
-    when {
-      code in FREEZING_CODES -> false
-      c != null -> c <= 1 || (code in SNOW_CODES && c <= 3)
-      code != null -> code in SNOW_CODES
-      else -> null
-    }
+  /** Whether it snows at an end of the area by its temperature and the model's weather code there, the card's `snowAt`: [GoMountain.snows]. */
+  fun snowAt(c: Double?, code: Int?): Boolean? = GoMountain.snows(c, code)
 
   /**
    * What falls at the hour in a few words, only where something falls, by what [falling] says at each end: « Neige jusqu’au pied »,
@@ -477,7 +462,7 @@ internal object MountainSection {
 
   /** What falls at an end, [mm] in the hour; however little of it there is, rain that freezes falls: its code is never erased. */
   private fun fallen(mm: Double?, c: Double?, code: Int?): Fallen? {
-    val freezing = code.takeIf(FREEZING_CODES::contains)
+    val freezing = code.takeIf(GoMountain.FREEZING_CODES::contains)
     return if (mm == null || !(wet(mm) || freezing != null)) null else snowAt(c, code)?.let { Fallen(mm, it, freezing) }
   }
 

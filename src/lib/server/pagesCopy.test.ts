@@ -492,6 +492,9 @@ const DATA: Record<string, Case> = {
 			return { id: hazard.id };
 		}
 	},
+	'go-mountain.json': {
+		url: () => '/data/go-mountain.json?area=ski-brevent-flegere-chamonix-b29b'
+	},
 	'hazards.json': { url: () => '/data/hazards.json' },
 	'mountain-ends.json': {
 		url: () => '/data/mountain-ends.json?area=ski-brevent-flegere-chamonix-b29b'

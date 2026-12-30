@@ -178,9 +178,9 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
 }
 
 /**
- * The followed beaches too far from [place] to be on its Accueil by themselves ([GoOrNot.far]), each with the switch that keeps it there all
- * the same: from Paris, the beach one goes to every summer. The same for every place: one that is kept is there from any of them, to be taken
- * back. Nothing where no Accueil has « J'y vais ou pas ? », or without such a beach.
+ * The followed beaches, and in the season of the snow the followed ski areas, too far from [place] to be on its Accueil by themselves ([GoOrNot.far]), each with the switch that keeps it there all
+ * the same: from Paris, the beach one goes to every summer, the village one skis in. The same for every place: one that is kept is there from any of them, to be taken
+ * back. Nothing where no Accueil has « J'y vais ou pas ? », or without any of them.
  */
 @Composable
 private fun FarBeaches(place: FollowedPlace, choices: Choices, nearby: NearbyViewModel) {
@@ -192,11 +192,19 @@ private fun FarBeaches(place: FollowedPlace, choices: Choices, nearby: NearbyVie
   val followed = followedBeaches(place, choices, nearby, anywhere = true)
   // One that was kept when the page opened stays on the list once taken back, to be kept again.
   val opened = remember { look.farBeaches }
-  val far = remember(followed, place.place, look.farBeaches, offered) { GoOrNot.far(place.place, followed.beaches, opened + look.farBeaches, offered && followed.inland) }.ifEmpty { return }
+  val mountains = followedAreas(place, choices, rememberWallNowUtc(), nearby, anywhere = true)
+  val far =
+    remember(followed, mountains, place.place, look.farBeaches, offered) {
+        val afar = opened + look.farBeaches
+        val beaches = GoOrNot.far(place.place, followed.beaches, afar, offered && followed.inland).map { (b, km) -> Triple(b.key, GoBlock.nameOf(b), km) }
+        val areas = GoOrNot.far(place.place, mountains.areas, afar, offered && mountains.known && mountains.own == null).map { (a, km) -> Triple(a.key, a.area.name, km) }
+        (beaches + areas).distinctBy { it.first }.sortedBy { it.third }
+      }
+      .ifEmpty { return }
   BlockTitle(stringResource(R.string.look_far_title))
   Glass(padding = 8.dp) {
-    far.forEach { (beach, km) ->
-      SwitchRow("${GoBlock.nameOf(beach)} · ${Words.km(km)}", beach.key in look.farBeaches, enabled = true) { on -> store.set(store.look.value.fromAfar(beach.key, on)) }
+    far.forEach { (key, name, km) ->
+      SwitchRow("$name · ${Words.km(km)}", key in look.farBeaches, enabled = true) { on -> store.set(store.look.value.fromAfar(key, on)) }
     }
   }
   Text(stringResource(R.string.look_far_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)

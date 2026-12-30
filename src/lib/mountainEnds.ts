@@ -9,7 +9,9 @@ import type { HourlyWeatherPoint } from './types';
 import { skyLabel } from './weather';
 
 /** An end of the area in an hour. */
-export type EndHour = Pick<HourlyWeatherPoint, 'tempC' | 'weatherCode' | 'precipMm'>;
+export type EndHour = Pick<HourlyWeatherPoint, 'tempC' | 'weatherCode' | 'precipMm'> &
+	/** What « Shall I go or not? » looks at too (`goMountain.ts`); the gusts are those over the ground of the model at both ends. */
+	Partial<Pick<HourlyWeatherPoint, 'windGustKmh' | 'feelsLikeC' | 'isDay'>>;
 export interface EndsHour {
 	/** Its start (epoch seconds). */
 	t: number;
@@ -26,12 +28,14 @@ export interface MountainEnds {
 	readFootM: number;
 	readTopM: number;
 	hours: EndsHour[];
+	/** When the API gave this weather (epoch seconds, its clock); null when it did not say. */
+	readAt?: number | null;
 }
 
 /** A village drawn no higher than this above the foot of its area is at that foot (m): the weather there is read to 50 m. */
 const AT_FOOT_M = 50;
 /** The drizzle and the rain that freeze where they fall. */
-const FREEZING = new Set([56, 57, 66, 67]);
+export const FREEZING = new Set([56, 57, 66, 67]);
 const OVERCAST = 3;
 
 /** What the radar measured of the rain of now on the place, when it was last read: whether it falls, and how much (mm/h). */
@@ -61,7 +65,7 @@ const freezes = (code: number | null): boolean => FREEZING.has(code ?? -1);
  * Whether what falls is snow: at 1 °C or below, or up to 3 °C where the code of the model says so; null, nothing tells. But rain that
  * freezes is rain, whatever the cold: called snow, its ice would be hidden.
  */
-function snows({ tempC, weatherCode }: EndHour): boolean | null {
+export function snows({ tempC, weatherCode }: EndHour): boolean | null {
 	if (freezes(weatherCode)) return false;
 	if (tempC != null) return tempC <= 1 || (SNOW.has(weatherCode ?? -1) && tempC <= 3);
 	return weatherCode != null ? SNOW.has(weatherCode) : null;
