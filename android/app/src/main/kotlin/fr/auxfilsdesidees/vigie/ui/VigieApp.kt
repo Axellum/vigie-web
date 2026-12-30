@@ -903,7 +903,7 @@ private fun HomeTab(
         Text(stringResource(R.string.routes_home_card_open), color = VigieColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
       }
     }
-    if (!board) DetailsBoardView(p, now, rainAlert = button, rainPill = pill, gustBells = gusts)
+    if (!board) DetailsBoardView(p, now, rainAlert = button, rainPill = pill, gustBells = gusts, full = settings.detailsFull)
     else
       CompositionLocalProvider(LocalOpenWords provides if (settings.tapStrip == Tap.Details && hasDetails) R.string.details_open else R.string.day_open) {
         HomeBoardView(p, now, onRain = onRain, rainAlert = pill, look = look, onDay = onDay, place = place.place, extras = more?.first, then = then, onTemperature = onTemperature)

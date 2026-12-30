@@ -761,6 +761,9 @@
     <string name="order_move">Déplacer %1$s</string>
     <string name="order_up">Monter</string>
     <string name="order_down">Descendre</string>
+    <string name="look_details_title">Page Détails</string>
+    <string name="look_details_full">Tout garder par temps calme</string>
+    <string name="look_details_full_hint">Sans pluie, grêle, orage ni rafale forte dans les 6 heures, la page Détails tient en une carte. Allumé, elle garde aussi la pluie jusqu\'à midi, l\'heure par 5 minutes et les quarts d\'heure.</string>
     <string name="tap_title">Ce qu\'ouvre un toucher</string>
     <string name="tap_strip">Sur une heure ou un jour</string>
     <string name="tap_rain">Sur la pluie</string>
