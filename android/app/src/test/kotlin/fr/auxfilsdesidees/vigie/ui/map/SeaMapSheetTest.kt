@@ -1,5 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
+import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Place
@@ -7,6 +9,7 @@ import fr.auxfilsdesidees.vigie.data.PointGate
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.TownKind
+import fr.auxfilsdesidees.vigie.ui.ErrorWords
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -423,6 +426,40 @@ class SeaMapSheetTest {
     assertEquals("La Grande Plage", hit.name)
     assertEquals("plouharnel-la-grande-plage", hit.id)
     assertEquals("Plouharnel", vm.spot(hit.id!!)?.place)
+  }
+
+  @Test
+  fun `a search the site did not answer says so, with the spots the phone knows`() = runTest {
+    val reader =
+      SeaMapReader("https://api.test", "https://site.test") { url ->
+        when {
+          url.endsWith("/data/basemap/dark.json") -> fixture("basemap_dark.json")
+          url.endsWith("/v1/activities/overview") -> fixture("overview_three_spots.json")
+          else -> fixture("surf_overview_three_spots.json")
+        }
+      }
+    var error: Exception? = java.io.IOException("offline")
+    val vm = SeaMapViewModel(reader, { error?.let { throw it }; emptyList() }, work = UnconfinedTestDispatcher(testScheduler))
+    vm.load()
+    advanceUntilIdle()
+    // « Limoges » without a network: it said « Aucune plage, ville ni domaine trouvé » (seen on 30/12/2026).
+    vm.search("limoges")
+    advanceUntilIdle()
+    assertEquals(SeaMapViewModel.Search("limoges", done = true, error = error), vm.search.value)
+    assertEquals(ErrorWords(R.string.error_network), ErrorWords.of(vm.search.value.error!!))
+    vm.search("plouharnel")
+    advanceUntilIdle()
+    assertEquals(listOf("La Grande Plage"), vm.search.value.hits.map { it.name })
+    assertNotNull(vm.search.value.error)
+    // The server answered an error: the connection of the phone has nothing to do with it.
+    error = ApiException(502)
+    vm.search("limoges")
+    advanceUntilIdle()
+    assertEquals(ErrorWords(R.string.error_server_status, 502), ErrorWords.of(vm.search.value.error!!))
+    error = null
+    vm.search("limoges")
+    advanceUntilIdle()
+    assertEquals(SeaMapViewModel.Search("limoges", done = true), vm.search.value)
   }
 
   @Test

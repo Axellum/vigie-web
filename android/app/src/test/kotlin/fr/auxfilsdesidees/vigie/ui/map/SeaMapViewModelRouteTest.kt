@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
 import fr.auxfilsdesidees.vigie.data.HikingPace
 import fr.auxfilsdesidees.vigie.data.KeyValue
+import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.RouteApiException
 import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RouteGpxParser
@@ -11,12 +12,14 @@ import fr.auxfilsdesidees.vigie.data.RoutePoint3D
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteRepository
 import fr.auxfilsdesidees.vigie.data.RouteSample
+import fr.auxfilsdesidees.vigie.data.RouteStopSearch
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.RouteWarning
 import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.notify.Answer
+import fr.auxfilsdesidees.vigie.ui.ErrorWords
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -810,5 +813,42 @@ class SeaMapViewModelRouteTest {
     assertEquals("Vigilance jaune · Crues, inondations", warningWords(bare))
     assertEquals("Vigilance jaune", warningWords(bare.copy(phenomenon = "unheard")))
     assertEquals("Vigilance jaune avalanches", warningWords(bare.copy(headline = "Vigilance jaune avalanches")))
+  }
+
+  @Test
+  fun `a stop no service could look for is not said to be found nowhere`() = runTest {
+    var site = true
+    var routes: Answer? = Answer(200, """{"results":[]}""")
+    val asked = mutableListOf<String>()
+    val repo = RouteRepository("https://vigie.test") { _, _, _, body -> asked += body.orEmpty(); routes ?: throw IOException("offline") }
+    val vm =
+      SeaMapViewModel(
+        reader = SeaMapReader("https://api.test", "https://site.test") { "" },
+        searchPlaces = { q -> if (!site) throw IOException("no town") else if (q == "Limoges") listOf(PlaceHit("Limoges", "Haute-Vienne", "FR", 45.83, 1.26, null)) else emptyList() },
+        routeRepository = repo,
+      )
+    suspend fun error(q: String) = vm.searchRouteLocations(q).error?.let(ErrorWords::of)
+    val offline = ErrorWords(R.string.error_network)
+    assertEquals(RouteStopSearch(emptyList()), vm.searchRouteLocations("Zzyzx"))
+    // One of the two services is enough for a stop it finds, not to say that there is none.
+    routes = null
+    assertEquals(listOf("Limoges"), vm.searchRouteLocations("Limoges").hits.map { it.label.substringBefore(" (") })
+    assertNull(error("Limoges"))
+    assertEquals(offline, error("Zzyzx"))
+    // An address is asked of the routes alone.
+    assertEquals(offline, error("12 rue de la Paix"))
+    site = false
+    assertEquals(offline, error("Limoges"))
+    routes = Answer(200, """{"results":[]}""")
+    assertEquals(offline, error("Limoges"))
+    assertNull(error("12 rue de la Paix"))
+    // The server answered: its error, not the phone's connection.
+    routes = Answer(502, """{"error":"upstream"}""")
+    assertEquals(ErrorWords(R.string.error_server_status, 502), error("12 rue de la Paix"))
+    // IGN refuses « 12 » and « #12 », which the site answers with an error: not asked, on the way to an address.
+    site = true
+    asked.clear()
+    listOf("L", "12", "zz", "(12 rue", "#12").forEach { assertNull(it, error(it)) }
+    assertEquals(emptyList<String>(), asked)
   }
 }

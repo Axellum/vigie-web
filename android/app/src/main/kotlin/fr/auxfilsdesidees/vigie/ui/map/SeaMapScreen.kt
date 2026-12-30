@@ -200,6 +200,7 @@ import fr.auxfilsdesidees.vigie.ui.chosenWords
 import fr.auxfilsdesidees.vigie.ui.coordsText
 import fr.auxfilsdesidees.vigie.ui.dangerNow
 import fr.auxfilsdesidees.vigie.ui.dangerOver
+import fr.auxfilsdesidees.vigie.ui.errorText
 import fr.auxfilsdesidees.vigie.ui.of
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.rememberWallNowUtc
@@ -1746,7 +1747,10 @@ private fun TopBar(
     if (current && (search.hits.isNotEmpty() || search.done)) {
       // Over the keyboard, whatever is left of the screen: the last lines are reached by scrolling.
       Column(Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(22.dp)).holdsTouches().padding(vertical = 4.dp).verticalScroll(rememberScrollState())) {
-        if (search.hits.isEmpty()) Small(stringResource(R.string.map_search_none), VigieColors.Text3, Modifier.padding(12.dp))
+        // Said first: the spots under it are those of the phone, the towns were not looked for.
+        val error = search.error
+        if (error != null) Small(errorText(error), VigieColors.Warning, Modifier.padding(12.dp))
+        else if (search.hits.isEmpty()) Small(stringResource(R.string.map_search_none), VigieColors.Text3, Modifier.padding(12.dp))
         search.hits.forEach { hit ->
           Row(
             Modifier.fillMaxWidth()
