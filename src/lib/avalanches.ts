@@ -228,6 +228,8 @@ export interface AvalancheStatus {
 	coveredBy: string | null;
 	regionName: string | null;
 	maxLevel: number | null;
+	validFrom: string | null;
+	validUntil: string | null;
 	stale: boolean;
 	attribution: string | null;
 }
@@ -242,9 +244,46 @@ export function avalancheStatusFromApi(raw: unknown): AvalancheStatus | null {
 		coveredBy: str(r.covered_by),
 		regionName: str(r.region_name),
 		maxLevel: level(r.max_danger_level),
+		validFrom: str(r.valid_from),
+		validUntil: str(r.valid_until),
 		stale: r.stale === true,
 		attribution: str(r.attribution)
 	};
+}
+
+/** How long a bulletin without an end holds after it begins: the API's own rule (`NO_END_VALID_FOR` of vigie-api). */
+const NO_END_VALID_S = 26 * 3600;
+
+/** When a bulletin ends (unix, s); null when it has no date that can be read. */
+export function bulletinEnd(b: { validFrom: string | null; validUntil: string | null }): number | null {
+	const at = (iso: string | null) => (iso ? Date.parse(iso) / 1000 : NaN);
+	const until = at(b.validUntil);
+	if (Number.isFinite(until)) return until;
+	const from = at(b.validFrom);
+	return Number.isFinite(from) ? from + NO_END_VALID_S : null;
+}
+
+/** Whether a bulletin is past its validity at `now` (unix, s). The API serves none that is, but a page left open or a copy may hold one. */
+export function bulletinOver(
+	b: { validFrom: string | null; validUntil: string | null },
+	now: number
+): boolean {
+	const end = bulletinEnd(b);
+	return end != null && end <= now;
+}
+
+/**
+ * The answer as it holds at `now`: without the bulletins past their validity, the strongest first. When none is left the answer is
+ * one that could not be read (`unavailable`), never "no bulletin": the service has published the next one, which the page has not.
+ */
+export function answerInForce(answer: AvalanchesResponse, now: number): AvalanchesResponse {
+	if (answer.status !== 'active' || !answer.bulletins.length) return answer;
+	const bulletins = answer.bulletins
+		.filter((b) => !bulletinOver(b, now))
+		.sort((a, b) => (b.maxLevel ?? 0) - (a.maxLevel ?? 0));
+	if (!bulletins.length) return { ...answer, status: 'unavailable', maxLevel: null, bulletins };
+	if (bulletins.length === answer.bulletins.length) return { ...answer, bulletins };
+	return { ...answer, maxLevel: bulletins[0].maxLevel, bulletins };
 }
 
 export function isCoveredAvalancheCountry(cc: string | null | undefined): boolean {

@@ -108,8 +108,26 @@ export default defineConfig({
 	],
 	// The unit tests run as the server does, with both dictionaries (src/lib/i18n.ts).
 	test: {
-		include: ['src/**/*.test.ts'],
-		environment: 'node',
-		setupFiles: ['src/lib/server/dictionaries.ts']
+		setupFiles: ['src/lib/server/dictionaries.ts'],
+		projects: [
+			{
+				extends: true,
+				test: {
+					name: 'node',
+					environment: 'node',
+					include: ['src/**/*.test.ts'],
+					exclude: ['src/**/*.client.test.ts']
+				}
+			},
+			// Compiled as for a browser: the effects of Svelte run.
+			{
+				extends: true,
+				test: {
+					name: 'client',
+					environment: './src/lib/clientEnvironment.mjs',
+					include: ['src/**/*.client.test.ts']
+				}
+			}
+		]
 	}
 });

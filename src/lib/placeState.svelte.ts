@@ -32,7 +32,13 @@ import {
 	nodeAtSea,
 	type DroughtResponse
 } from './drought';
-import { avalancheOfPlace, isCoveredAvalancheCountry, type AvalanchesResponse } from './avalanches';
+import {
+	answerInForce,
+	avalancheOfPlace,
+	bulletinOver,
+	isCoveredAvalancheCountry,
+	type AvalanchesResponse
+} from './avalanches';
 import {
 	inAvalancheRegionBoxes,
 	loadAvalancheRegions,
@@ -145,6 +151,8 @@ type CountryState = {
 };
 /** One answer of the API about the rounded position, with the position it was asked for. */
 type Loaded<T> = { key: string; status: 'loading' | 'ok' | 'error'; value?: T } | null;
+/** A page left open reads the avalanche bulletin again as often: the services publish one a day, and amend it when the danger rises. */
+const AVALANCHES_REFRESH_S = 15 * 60;
 type Extra = 'pollens' | 'catnat' | 'avalanches' | 'climate';
 
 export class PlaceState {
@@ -479,15 +487,27 @@ export class PlaceState {
 				? nodeNearRegionEdge(this.#outlines, this.cell)
 				: undefined
 	);
-	readonly avalanchesWanted = $derived(avalancheDetailWanted(this.#details()));
-	readonly avalanches = $derived.by(() => {
+	/** The summary the weather came with is past its validity (a page left open): the danger of another day, not of now. */
+	readonly #summaryOver = $derived(
+		this.w?.avalanche?.status === 'active' && bulletinOver(this.w.avalanche, this.now)
+	);
+	/** The answer in full is asked, too, for the node whose summary is over: the weather alone would not bring the next bulletin. */
+	readonly avalanchesWanted = $derived(avalancheDetailWanted(this.#details()) || this.#summaryOver);
+	/** The answer of the place's own region, as it came. */
+	readonly #ownAnswer = $derived.by(() => {
 		const state = this.avalanchesState;
 		if (!this.avalanchesCovered || state?.status !== 'ok' || state.key !== this.cellKey || !state.value)
 			return null;
 		if (this.placeRegion === undefined) return null;
-		const v = this.#outlines === 'none' ? state.value : avalancheOfPlace(state.value, this.placeRegion);
-		return v && (v.status === 'active' || v.status === 'confirmed_none') ? v : null;
+		return this.#outlines === 'none' ? state.value : avalancheOfPlace(state.value, this.placeRegion);
 	});
+	/** The same without the bulletins past their validity. */
+	readonly #ownAvalanches = $derived(this.#ownAnswer && answerInForce(this.#ownAnswer, this.now));
+	readonly avalanches = $derived(
+		this.#ownAvalanches?.status === 'active' || this.#ownAvalanches?.status === 'confirmed_none'
+			? this.#ownAvalanches
+			: null
+	);
 	/**
 	 * The bulletin as one line says it: the full answer when it was read, else the weather's own summary of it, which is the node's
 	 * region's: not where the place is in another region, nor where an edge of a region comes near the node (`nodeNearRegionEdge`),
@@ -499,17 +519,30 @@ export class PlaceState {
 			? null
 			: this.regionDiffers || this.nodeNearRegionEdge !== false
 				? this.avalanches
-				: (this.avalanches ?? this.w?.avalanche ?? null)
+				: (this.avalanches ?? (this.#summaryOver ? null : this.w?.avalanche) ?? null)
 	);
 
 	/** The service answers that it could not read the bulletin of the place's own region: not a place without avalanches. */
-	readonly avalancheUnavailable = $derived.by(() => {
+	readonly avalancheUnavailable = $derived(
+		this.placeRegion != null && this.#ownAvalanches?.status === 'unavailable'
+	);
+	/** The cell and the region whose danger the page has shown, until a service answers that there is none. */
+	#dangerShownAt = $state<string | null>(null);
+	readonly #dangerKey = $derived(`${this.cellKey}|${this.placeRegion}`);
+	/** The bulletin the page has is over and the next one is not there: said, since its danger goes from the page. */
+	readonly avalancheOver = $derived(
+		this.weatherSettled &&
+			this.avalanchesCovered &&
+			this.avalancheSummary == null &&
+			(this.#dangerShownAt === this.#dangerKey ||
+				(this.#summaryOver && !this.regionDiffers && this.nodeNearRegionEdge === false) ||
+				(this.#ownAnswer?.status === 'active' && this.#ownAvalanches?.status === 'unavailable'))
+	);
+	/** Nothing in force in the answer of the cell, whichever side of an edge the place is on: how often it is asked must not tell. */
+	readonly #cellAnswerOver = $derived.by(() => {
 		const state = this.avalanchesState;
-		if (!this.avalanchesCovered || state?.status !== 'ok' || state.key !== this.cellKey || !state.value)
-			return false;
-		return (
-			this.placeRegion != null && avalancheOfPlace(state.value, this.placeRegion)?.status === 'unavailable'
-		);
+		if (state?.status !== 'ok' || !state.value) return true;
+		return answerInForce(state.value, this.now).status === 'unavailable';
 	});
 
 	/** The tide of the same rounded position, computed by the API; no card where the model has no point near. */
@@ -759,6 +792,21 @@ export class PlaceState {
 			// As for the drought: the weather says whether the place is in a massif, so nothing is asked before it.
 			if (at && !settled) return;
 			untrack(() => this.#follow('avalanches', at && wanted ? at : null));
+		});
+		$effect(() => {
+			const status = this.avalancheSummary?.status;
+			const key = this.#dangerKey;
+			if (status === 'active') this.#dangerShownAt = key;
+			else if (status === 'confirmed_none') this.#dangerShownAt = null;
+		});
+		// A page left open reads the bulletin again, or it would keep the danger of the morning after the evening's came out.
+		$effect(() => {
+			const now = this.now;
+			const at = this.asked;
+			const missing = this.#cellAnswerOver;
+			if (!at || !this.avalanchesWanted) return;
+			if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+			untrack(() => void this.#rereadAvalanches(at, now, missing));
 		});
 		$effect(() => {
 			const at = this.asked;
@@ -1027,6 +1075,32 @@ export class PlaceState {
 			if (this[field]?.key === key) this[field] = { key, status: 'ok', value };
 		} catch {
 			if (this[field]?.key === key) this[field] = { key, status: 'error' };
+		}
+	}
+
+	#avalanchesAskedAt: { key: string; at: number } | null = null;
+
+	/** The bulletins again, those on show kept until the answer comes; asked of the site itself, not of the browser's own copy. */
+	async #rereadAvalanches(at: Place, now: number, missing: boolean) {
+		const key = `${at.lat},${at.lon}`;
+		const state = this.avalanchesState;
+		if (state?.key !== key || state.status === 'loading') return;
+		const last = this.#avalanchesAskedAt;
+		if (last?.key !== key) {
+			this.#avalanchesAskedAt = { key, at: now };
+			return;
+		}
+		if (now - last.at < (missing ? REREAD_MS / 1000 : AVALANCHES_REFRESH_S)) return;
+		this.#avalanchesAskedAt = { key, at: now };
+		try {
+			const response = await fetch(`/data/avalanches.json?lat=${at.lat}&lon=${at.lon}`, {
+				cache: 'no-cache'
+			});
+			if (!response.ok) return;
+			const value = (await response.json()) as AvalanchesResponse;
+			if (this.avalanchesState?.key === key) this.avalanchesState = { key, status: 'ok', value };
+		} catch {
+			// The next minute whose time has come asks again; what is over is dropped by the clock, not by an answer.
 		}
 	}
 

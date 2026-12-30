@@ -5,13 +5,16 @@
 	// the neighbouring areas. Below, the whole bulletin as the service wrote it. A value the API did not give is left out.
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { snowDepths } from '#lib/skiAreas.js';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
 	import Credits from '#lib/components/Credits.svelte';
 	import MountainScene from '#lib/components/MountainScene.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import {
+		answerInForce,
+		type AvalanchesResponse,
 		avalancheLevelLabel,
+		avalancheServiceUrl,
 		avalancheText,
 		avalancheTone,
 		aspectLabel,
@@ -27,6 +30,7 @@
 	import {
 		ASPECTS,
 		aboveValley,
+		bulletinOfArea,
 		bulletinState,
 		dangerSplit,
 		heightOf,
@@ -63,7 +67,12 @@
 	const tr = $derived(translator(lang));
 	const f = $derived(placeFormat(lang));
 	const area = $derived(data.area);
-	const av = $derived(data.avalanches);
+	// By its id: a new object of the same area does not ask its weather again.
+	const areaId = $derived(data.area?.id);
+	/** The bulletin read again by a page left open, for the area it was read for. */
+	let again = $state.raw<{ id: string; value: AvalanchesResponse | null } | null>(null);
+	const fresh = $derived(again?.id === areaId ? again : null);
+	const av = $derived(fresh ? fresh.value : data.avalanches);
 
 	// The browser's clock, read again every minute: the past steps of the rain drop out, a bulletin past its validity says so.
 	let now = $state(0);
@@ -72,7 +81,32 @@
 		const timer = setInterval(() => (now = Math.floor(Date.now() / 1000)), 60_000);
 		return () => clearInterval(timer);
 	});
-	const bra = $derived(bulletinState(av, data.avalanchesFailed, now));
+	// The site's clock until the browser's is read: a page made from an old copy never shows a bulletin that is over.
+	const bra = $derived(bulletinState(av, !fresh && data.avalanchesFailed, now || data.madeAt));
+	/** The answer below the page, without what is over. */
+	const held = $derived(av && answerInForce(av, now || data.madeAt));
+	// A page left open reads the bulletin again, and it alone: every 15 minutes, every 5 when there is none to show. A reading that
+	// fails changes nothing: the bulletin on show stays until its own end.
+	let askedAt = 0;
+	$effect(() => {
+		const at = now;
+		const missing = bra.kind === 'over' || bra.kind === 'unreadable';
+		const id = areaId;
+		if (!at || document.visibilityState !== 'visible') return;
+		if (!askedAt) askedAt = at;
+		else if (at - askedAt >= (missing ? 300 : 900)) {
+			askedAt = at;
+			const a = untrack(() => data.area);
+			const node = snapToGrid({ lat: a.lat, lon: a.lon });
+			fetch(`/data/avalanches.json?lat=${node.lat}&lon=${node.lon}`, { cache: 'no-cache' })
+				.then(async (r) => {
+					const own = r.ok ? bulletinOfArea((await r.json()) as AvalanchesResponse, a) : 'other';
+					if (own !== 'other' && own?.status !== 'unavailable') again = { id, value: own };
+				})
+				.catch(() => undefined);
+		}
+	});
+
 	const bulletin = $derived(bra.kind === 'active' ? bra.bulletin : null);
 
 	// The weather of the valley: the point of the area's cell, asked by the browser as on the place's page.
@@ -80,7 +114,8 @@
 		{ id: string; status: 'loading' | 'budget' | 'error' } | { id: string; status: 'ok'; value: PointWeather }
 	>({ id: '', status: 'loading' });
 	$effect(() => {
-		const a = data.area;
+		void areaId;
+		const a = untrack(() => data.area);
 		if (!a) return;
 		const id = a.id;
 		const grid = snapToGrid({ lat: a.lat, lon: a.lon });
@@ -411,9 +446,11 @@
 					<h2 id="m-bra" class="kicker">
 						{av?.regionName ? tr('mountain.bra', { region: av.regionName }) : tr('mountain.braTitle')}
 					</h2>
-					{#if bra.kind === 'active' && bra.bulletin.validUntil}<span class="tag" class:expired={bra.expired}
-							>{tr(bra.expired ? 'mountain.expired' : 'mountain.until', {
-								date: dateOf(bra.bulletin.validUntil, true)
+					{#if bra.kind === 'active' && bra.bulletin.validUntil}<span class="tag"
+							>{tr('mountain.until', { date: dateOf(bra.bulletin.validUntil, true) })}</span
+						>{:else if bra.kind === 'over'}<span class="tag expired"
+							>{tr('mountain.expired', {
+								date: dateOf(new Date(bra.until * 1000).toISOString(), true)
 							})}</span
 						>{/if}
 				</header>
@@ -448,17 +485,24 @@
 							{#if slopesLine}<p class="slopes">{tr('mountain.slopes', { list: slopesLine })}</p>{/if}
 						</div>
 					</div>
-					{#if bra.stale || bra.expired}
-						<p class="warn">{bra.expired ? tr('mountain.expiredNote') : avalancheText(lang, 'stale')}</p>
+					{#if bra.stale}
+						<p class="warn">{avalancheText(lang, 'stale')}</p>
 					{/if}
-					{#if bra.bulletin.highlights}
+					{#if bra.bulletin.highlights || bra.bulletin.tendency}
 						<blockquote lang={bra.bulletin.lang ?? undefined}>
-							{bra.bulletin.highlights}
+							{bra.bulletin.highlights ?? ''}
 							{#if bra.bulletin.tendency}<span class="muted small"
 									>{tr('mountain.tendency', { text: bra.bulletin.tendency })}</span
 								>{/if}
 						</blockquote>
 					{/if}
+				{:else if bra.kind === 'over'}
+					<p class="warn">{tr('mountain.expiredNote')}</p>
+					<p class="small">
+						<a href={avalancheServiceUrl(av?.coveredBy ?? null)} target="_blank" rel="noopener noreferrer"
+							>{avalancheText(lang, 'official')}</a
+						>
+					</p>
 				{:else if bra.kind === 'none'}
 					<p class="muted">{avalancheText(lang, 'none')}</p>
 				{:else if bra.kind === 'unreadable'}
@@ -608,9 +652,9 @@
 			</section>
 		</div>
 
-		{#if av && av.status !== 'outside_coverage'}
+		{#if held && held.status !== 'outside_coverage' && bra.kind !== 'over'}
 			<div class="bulletin">
-				<AvalanchePanel {lang} value={av} />
+				<AvalanchePanel {lang} value={held} />
 			</div>
 		{/if}
 		<Credits {lang} {credits} />

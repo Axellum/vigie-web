@@ -50,6 +50,7 @@ function place(over: Record<string, unknown> = {}): RowsInput {
 		avalanchesState: null,
 		avalancheSummary: null,
 		avalancheUnavailable: false,
+		avalancheOver: false,
 		sargassumCovered: false,
 		sargassumState: null,
 		sargassum: null,
@@ -215,6 +216,11 @@ describe('what is old, partial or not the place’s own is said by the closed ro
 		expect(row(place({ ...inMassif, avalancheSummary: none }), 'avalanche')?.note).toBe(OLD);
 		const answered = { ...inMassif, avalanchesState: { key: 'k', status: 'ok' } };
 		expect(row(place({ ...answered, avalancheUnavailable: true }), 'avalanche')?.tone).toBe('failed');
+		// A bulletin that is over, of the weather's summary or of a service without outlines (SLF).
+		expect(row(place({ ...answered, avalancheOver: true }), 'avalanche')?.tone).toBe('failed');
+		expect(row(place({ ...answered, placeRegion: null, avalancheOver: true }), 'avalanche')?.tone).toBe(
+			'failed'
+		);
 		expect(row(place(answered), 'avalanche')).toBeUndefined();
 		// Well inside a massif only the weather is asked: without the summary of the bulletin, it could not be read.
 		const inside = { ...inMassif, avalanchesWanted: false };

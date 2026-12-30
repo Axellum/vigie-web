@@ -73,7 +73,8 @@ android {
     versionCode = vigieVersionCode
     versionName = vigieVersionName
     firebaseResources.forEach { (name, value) -> resValue("string", name, value) }
-    // Crash reports go to Firebase Crashlytics from the release build only (below): never from a phone used to test.
+    // Whether the build has crash reports to send, hence a consent to ask (crash/CrashReports.kt): the release build only
+    // (below), never a phone used to test.
     manifestPlaceholders["crashReports"] = "false"
   }
 
@@ -102,11 +103,11 @@ android {
       ndk {
         debugSymbolLevel = "SYMBOL_TABLE"
       }
-      // A crash of the app on a user's phone reaches Firebase Crashlytics (the stack, the phone's model and Android
-      // version; no place, no account), with the Firebase config only: without it (the CI), nothing is sent. The
-      // Crashlytics plugin uploads the R8 mapping only beside the Google Services plugin, which this build does
-      // without (see firebaseResources): the mapping of a build sent to Google Play is uploaded by hand
-      // (android/README.md), so its reports read with the names of the code.
+      // With the person's yes, a crash of the app reaches Firebase Crashlytics (the stack, the phone's model and Android
+      // version; the app adds no place and no account), with the Firebase config only: without it (the CI), nothing is
+      // sent and nothing is asked. The Crashlytics plugin uploads the R8 mapping only beside the Google Services plugin,
+      // which this build does without (see firebaseResources): the mapping of a build sent to Google Play is uploaded by
+      // hand (android/README.md), so its reports read with the names of the code.
       manifestPlaceholders["crashReports"] = firebaseResources.isNotEmpty().toString()
       configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> { mappingFileUploadEnabled = false }
     }
@@ -180,6 +181,7 @@ val drawnScenes: FileCollection = files(rootProject.file("../e2e/fixtures/drawn-
 val strings: File = file("src/main/res")
 val manifest: File = file("src/main/AndroidManifest.xml")
 val localesConfig: File = strings.resolve("xml/locales_config.xml")
+val backupRules: List<File> = listOf("backup_rules.xml", "data_extraction_rules.xml").map { strings.resolve("xml/$it") }
 tasks.withType<Test>().configureEach {
   inputs.file(gridNodes).withPropertyName("gridNodes").withPathSensitivity(PathSensitivity.NONE)
   systemProperty("vigie.gridNodes", gridNodes.absolutePath)
@@ -187,7 +189,7 @@ tasks.withType<Test>().configureEach {
   inputs.file(goOrNot).withPropertyName("goOrNot").withPathSensitivity(PathSensitivity.NONE)
   inputs.file(siteAvalancheRegions).withPropertyName("siteAvalancheRegions").withPathSensitivity(PathSensitivity.NONE)
   inputs.files(drawnScenes).withPropertyName("drawnScenes").withPathSensitivity(PathSensitivity.NAME_ONLY)
-  inputs.files(listOf("values", "values-en").flatMap { d -> listOf("strings.xml", "strings_widgets.xml").map { strings.resolve("$d/$it") } }, localesConfig)
+  inputs.files(listOf("values", "values-en").flatMap { d -> listOf("strings.xml", "strings_widgets.xml").map { strings.resolve("$d/$it") } }, localesConfig, backupRules)
     .withPropertyName("strings").withPathSensitivity(PathSensitivity.RELATIVE)
   systemProperty("vigie.res", strings.absolutePath)
   inputs.file(manifest).withPropertyName("manifest").withPathSensitivity(PathSensitivity.NONE)
@@ -250,8 +252,9 @@ dependencies {
   // Notifications: Firebase Cloud Messaging (its config stays outside the repository, see above)
   implementation(platform(libs.firebase.bom))
   implementation(libs.firebase.messaging)
-  // Crash reports (Firebase Crashlytics), from the release build with the Firebase config only: see buildTypes.
+  // Crash reports (Firebase Crashlytics), with the person's yes, from the release build with the Firebase config only: see buildTypes.
   implementation(libs.firebase.crashlytics)
+  constraints { implementation(libs.firebase.sessions) }
   // Play services bring Fragment 1.1.0, older than the activity-result API needs (1.3.0): the release build's
   // lint stops on it (InvalidFragmentVersionForActivityResult). The app has no fragment of its own.
   implementation(libs.androidx.fragment)

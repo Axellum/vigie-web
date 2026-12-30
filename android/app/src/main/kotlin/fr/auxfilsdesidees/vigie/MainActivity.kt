@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import fr.auxfilsdesidees.vigie.crash.CrashReports
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.BundledMap
 import fr.auxfilsdesidees.vigie.data.Hello
@@ -132,6 +133,12 @@ class MainActivity : ComponentActivity() {
     if (!isChangingConfigurations) WidgetRefresh.wentAway(this)
   }
 
+  /** The app is no longer seen (not for a rotation): the question of the crash reports may come at its next opening. */
+  override fun onStop() {
+    super.onStop()
+    if (!isChangingConfigurations) CrashReports.of(this).left()
+  }
+
   /** A widget or a notification touched while the app is open: the same activity shows its place. */
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
@@ -140,6 +147,7 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun handleIncomingIntent(intent: Intent?) {
+    CrashReports.of(this).opened(CrashReports.plainOpening(intent))
     intent ?: return
     val id = nextAskedId.getAndIncrement()
     RouteIntentParser.parseRouteAlert(

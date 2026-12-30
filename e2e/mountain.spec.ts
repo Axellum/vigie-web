@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { row } from './near';
 import { readFileSync } from 'node:fs';
 
 // The mountain view: the ski areas by massif and the page of one area. Les Grands Montets and its neighbours are the real areas
@@ -39,9 +40,8 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	// The bulletin: its level, its two bands, the slopes its problems name, its own summary.
 	const bra = page.getByRole('region', { name: /Bulletin d’avalanches · Mont-Blanc/ });
 	await expect(bra).toContainText('3 · Marqué');
-	// The recorded bulletin ran until 17 November: past its validity on the clock of the test, and said so.
-	await expect(bra).toContainText('n’est plus valable depuis le');
-	await expect(bra).toContainText('Ce bulletin n’est plus valable');
+	await expect(bra).toContainText('valable jusqu’au');
+	await expect(bra).not.toContainText('plus valable');
 	await expect(bra).toContainText(n('Au-dessous de 2 700 m : 2 · Limité'));
 	await expect(bra).toContainText('Pentes nommées : N · NE · E · SE · S · SO · O · NO');
 	await expect(bra).toContainText('Au-dessus de 2700m indice de risque marqué');
@@ -108,6 +108,95 @@ test('a ski area in English, and an address the API does not know', async ({ pag
 	);
 	const missing = await page.goto('/mountain/ski-nowhere?lang=en');
 	expect(missing?.status()).toBe(404);
+});
+
+test('a bulletin past its validity: said so, without its danger, its slopes nor its texts', async ({
+	page
+}) => {
+	await page.clock.setFixedTime(new Date(Date.now() + 3 * 86_400_000));
+	await page.goto(`${AREA}?lang=fr`);
+	const bra = page.getByRole('region', { name: /Bulletin d’avalanches · Mont-Blanc/ });
+	await expect(bra).toContainText('n’est plus valable depuis le');
+	await expect(bra).toContainText('Ce bulletin n’est plus valable');
+	await expect(bra).not.toContainText('Marqué');
+	await expect(bra.getByRole('img')).toHaveCount(0);
+	await expect(bra.getByRole('link')).toHaveAttribute('href', 'https://meteofrance.com/meteo-montagne');
+	await expect(page.getByRole('region', { name: 'Coupe d’altitude' })).not.toContainText('Marqué');
+	await expect(page.locator('section.avalanche')).toHaveCount(0);
+});
+
+test.describe('without the service worker, whose requests the test cannot answer', () => {
+	test.use({ serviceWorkers: 'block' });
+
+	test('a page left open reads the bulletin again, and drops one that is over', async ({ page }) => {
+		await page.clock.install({ time: new Date() });
+		await page.goto('/near?lang=fr#45.92,6.87,50');
+		await expect(row(page, 'avalanche')).toContainText('3 · Marqué', { timeout: 15_000 });
+		// The bulletin of the evening, with a danger that rises.
+		let answers = true;
+		await page.route('**/data/avalanches.json*', async (route) => {
+			if (!answers) return route.abort();
+			const response = await route.fetch();
+			const body = JSON.parse((await response.text()).replaceAll('"maxLevel":3', '"maxLevel":4'));
+			await route.fulfill({ response, json: body });
+		});
+		await page.clock.runFor('17:00');
+		await expect(row(page, 'avalanche')).toContainText('4 · Fort');
+		// Then nothing answers any more: past its end the danger goes, and the page says that it could not be read.
+		answers = false;
+		await page.clock.fastForward('21:00:00');
+		await page.clock.runFor('02:00');
+		await expect(row(page, 'avalanche')).toContainText('lecture en échec');
+		await expect(row(page, 'avalanche')).not.toContainText('Fort');
+	});
+
+	test('the page of an area left open: the next bulletin alone is read, and a cut network leaves the page there', async ({
+		page
+	}) => {
+		await page.clock.install({ time: new Date() });
+		const weather: string[] = [];
+		page.on('request', (r) => {
+			if (r.url().includes('/data/point.json')) weather.push(r.url());
+		});
+		await page.goto(`${AREA}?lang=fr`);
+		const level = page.locator('.bra .level');
+		await expect(level).toContainText('3 · Marqué');
+		await expect.poll(() => weather.length).toBeGreaterThan(0);
+		const asked = weather.length;
+		let answers = true;
+		await page.route('**/data/avalanches.json*', async (route) => {
+			if (!answers) return route.abort();
+			const response = await route.fetch();
+			const body = JSON.parse((await response.text()).replaceAll('"maxLevel":3', '"maxLevel":4'));
+			await route.fulfill({ response, json: body });
+		});
+		// The clock jumps rather than runs: the scene draws every frame of a clock that runs.
+		await page.clock.fastForward('01:01');
+		await page.clock.fastForward('16:00');
+		await expect(level).toContainText('4 · Fort');
+		answers = false;
+		await page.clock.fastForward('17:00');
+		await expect(level).toContainText('4 · Fort');
+		await page.clock.fastForward('21:00:00');
+		await expect(level).toHaveCount(0);
+		await expect(page.locator('.bra')).toContainText('Ce bulletin n’est plus valable');
+		expect(weather.length).toBe(asked);
+	});
+
+	test('the home page says that the bulletin could not be read once the one it had is over', async ({
+		page
+	}) => {
+		await page.clock.install({ time: new Date() });
+		await page.goto('/home?lang=fr#45.924,6.869,50');
+		await expect(page.getByTestId('start-alerts')).toContainText('Avalanches 3/5', { timeout: 15_000 });
+		await page.route('**/data/{point,avalanches}.json*', (route) => route.abort());
+		await page.clock.fastForward('21:00:00');
+		await page.clock.runFor('02:00');
+		await expect(page.getByTestId('start-avalanche-unread')).toContainText(
+			'Le bulletin n’a pas pu être lu pour l’instant.'
+		);
+		await expect(page.getByTestId('start-alerts')).not.toContainText('Avalanches 3/5');
+	});
 });
 
 test('a level that rises during the day: first 2, then 3, without an hour, the maximum kept', async ({

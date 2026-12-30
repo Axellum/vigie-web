@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -179,5 +180,14 @@ class PlaceFactsTest {
     val page = fr.auxfilsdesidees.vigie.ui.board.PlaceBoard.snow(s, 1798300000, 3600)!!
     assertEquals(1, page.rows.size)
     assertEquals(true, page.rows.single().measured)
+  }
+
+  @Test
+  fun `rivers, risks or a bulletin their service did not give are an error to ask again, not a place without any`() {
+    val silent = """{"status":"unavailable","note":"try again later","bulletins":[]}"""
+    listOf<(String) -> Any?>(PlaceParser::water, PlaceParser::risks, NearbyParser::bulletin).forEach { parse ->
+      assertThrows(IllegalStateException::class.java) { parse(silent) }
+      assertNull(parse("""{"status":"outside_coverage","bulletins":[]}"""))
+    }
   }
 }

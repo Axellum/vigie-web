@@ -373,12 +373,13 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
       // The fourth tab follows the place: « Plages » by the sea, « Pistes » near a ski area, « Mer » where spots are followed.
       AskCatalogues(place.place, place.spots.isNotEmpty(), nearby)
       val fourth = fourthOf(place.place, place.spots.isNotEmpty(), nearby)
+      val pull = remember(viewModel, nearby) { PagePull(viewModel::refresh, nearby) }
       CompositionLocalProvider(LocalFourth provides fourth) {
       when (tab) {
         Tab.Home,
-        Tab.Details -> HomePager(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
+        Tab.Details -> HomePager(app, viewModel, sea, nearby, pull, tab, onTab, onSettings, onWarnings)
         Tab.Hours ->
-          PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
+          PlaceContent(app.stateOf(place), tab, pull) {
             CardHead(it, tab, onTab, null, onSettings, onWarnings)
             HoursTab(it, followsSpots = place.spots.isNotEmpty())
           }
@@ -392,7 +393,7 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
               unstarred = null
             }
           }
-          PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
+          PlaceContent(app.stateOf(place), tab, pull) {
             unstarred?.let { n ->
               UnstarBar(n.text) {
                 viewModel.undoUnstar(n.undo)
@@ -407,7 +408,7 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
           }
         }
         Tab.Place ->
-          PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
+          PlaceContent(app.stateOf(place), tab, pull) {
             // « Lieu » is there in France only (overseas included): elsewhere the tab shown last gives way to the Accueil.
             if (PlaceBoard.available(it.snapshot.point)) CardHead(it, tab, onTab, null, onSettings, onWarnings) { PlacePage(it, nearby) }
             else LaunchedEffect(Unit) { onTab(Tab.Home) }
@@ -425,7 +426,7 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
  * notification or a widget asked for another one at the same moment (a touched rain alert opened the Détails of « Ici »).
  */
 @Composable
-private fun HomePager(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
+private fun HomePager(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, pull: PagePull, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
   val places = app.choices.places
   val count by rememberUpdatedState(places.size)
   val pager = remember { PagerState(currentPage = app.choices.current) { count } }
@@ -434,7 +435,7 @@ private fun HomePager(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel
   HorizontalPager(pager, Modifier.fillMaxSize(), key = { places.getOrNull(it)?.key ?: it }) { page ->
     val f = places.getOrNull(page)
     if (f != null) {
-      PlaceContent(app.stateOf(f), tab, viewModel::refresh) {
+      PlaceContent(app.stateOf(f), tab, pull) {
         // The card of a journey, on the Accueil of « Ici » only (sketch B of the voyage plan).
         val travel = app.choices.travel
         val journey: (@Composable () -> Unit)? =
@@ -474,15 +475,15 @@ private fun analysisShown(snap: Snapshot, nearby: NearbyViewModel): Boolean {
  * its top for each [tab]: the rain tile opens the Détails at the top of the card, not in the middle of it.
  */
 @Composable
-private fun PlaceContent(state: HomeState, tab: Tab, onRefresh: () -> Unit, content: @Composable (HomeState.Ready) -> Unit) {
+private fun PlaceContent(state: HomeState, tab: Tab, pull: PagePull, content: @Composable (HomeState.Ready) -> Unit) {
   when (state) {
     HomeState.Loading -> Centered { CircularProgressIndicator(color = VigieColors.Accent); Text(stringResource(R.string.loading), color = VigieColors.Text2) }
     is HomeState.Failed ->
       Centered {
         Text(state.message, color = VigieColors.Text, textAlign = TextAlign.Center)
-        FailedFoot(state, onRefresh)
+        FailedFoot(state, pull::all)
       }
-    is HomeState.Ready -> Refreshable(state, tab, onRefresh) { content(state) }
+    is HomeState.Ready -> Refreshable(state, tab, pull::all) { content(state) }
   }
 }
 

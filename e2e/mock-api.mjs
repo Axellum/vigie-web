@@ -15,6 +15,13 @@ const {
 	recorded = {}
 } = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf-8'));
 const read = (file) => JSON.parse(readFileSync(join(dir, file), 'utf-8'));
+/** A recorded avalanche answer with its bulletins in force for 20 hours more, as the API serves them: it leaves out those that are over. */
+const bulletinsInForce = (body) => {
+	const at = (h) => new Date(Date.now() + h * 3600_000).toISOString();
+	for (const answer of [body, ...(body.cell_regions ?? [])])
+		for (const b of answer.bulletins ?? []) Object.assign(b, { valid_from: at(-4), valid_until: at(20) });
+	return body;
+};
 // Toulouse, where VigiEau answered for some water types and not for groundwater (drought-toulouse.json).
 // Limoges, where VigiEau could not be read at all: the point says so without naming a water type, /v1/drought answers 503.
 const nearLimoges = (lat, lon) => Math.abs(lat - 45.83) < 0.1 && Math.abs(lon - 1.26) < 0.1;
@@ -1169,7 +1176,7 @@ const answer = (req, res) => {
 		url.pathname === '/v1/avalanches' &&
 		brianconNode(Number(url.searchParams.get('lat')), Number(url.searchParams.get('lon')))
 	) {
-		const body = read(index['/v1/avalanches?briancon-cell']);
+		const body = bulletinsInForce(read(index['/v1/avalanches?briancon-cell']));
 		if (!url.searchParams.get('cell')) {
 			delete body.cell_regions;
 			body.query = { lat: body.query.lat, lon: body.query.lon };
@@ -1185,7 +1192,7 @@ const answer = (req, res) => {
 		Math.abs(Number(url.searchParams.get('lon')) - 6.87) < 0.3
 	) {
 		res.writeHead(200, { 'content-type': 'application/json' });
-		res.end(readFileSync(join(dir, index['/v1/avalanches?bra'])));
+		res.end(JSON.stringify(bulletinsInForce(read(index['/v1/avalanches?bra']))));
 		return;
 	}
 	// Tignes: the same bulletin put on its massif, with the danger that changes at 1,800 m, 250 m over the foot of the area, as the
@@ -1195,7 +1202,7 @@ const answer = (req, res) => {
 		Math.abs(Number(url.searchParams.get('lat')) - 45.458) < 0.03 &&
 		Math.abs(Number(url.searchParams.get('lon')) - 6.9188) < 0.03
 	) {
-		const text = readFileSync(join(dir, index['/v1/avalanches?bra']), 'utf-8');
+		const text = JSON.stringify(bulletinsInForce(read(index['/v1/avalanches?bra'])));
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(text.replaceAll('2700', '1800').replaceAll('Mont-Blanc', 'Haute-Tarentaise'));
 		return;
@@ -1220,7 +1227,12 @@ const answer = (req, res) => {
 		const lat = Number(url.searchParams.get('lat'));
 		const lon = Number(url.searchParams.get('lon'));
 		res.writeHead(200, { 'content-type': 'application/json' });
-		if (extra[1](lat, lon)) res.end(readFileSync(join(dir, index[extra[0]])));
+		if (extra[1](lat, lon))
+			res.end(
+				url.pathname === '/v1/avalanches'
+					? JSON.stringify(bulletinsInForce(read(index[extra[0]])))
+					: readFileSync(join(dir, index[extra[0]]))
+			);
 		else
 			res.end(
 				JSON.stringify(
@@ -1468,7 +1480,7 @@ const answer = (req, res) => {
 						? 'avalanches?briancon-cell'
 						: null;
 		if (bulletin) {
-			const b = read(index[`/v1/${bulletin}`]);
+			const b = bulletinsInForce(read(index[`/v1/${bulletin}`]));
 			body.avalanche = {
 				status: b.status,
 				covered_by: b.covered_by,
@@ -1477,8 +1489,8 @@ const answer = (req, res) => {
 				max_danger_level: b.max_danger_level,
 				max_danger_label: b.max_danger_label,
 				problem_types: [],
-				valid_from: null,
-				valid_until: null,
+				valid_from: b.bulletins[0].valid_from,
+				valid_until: b.bulletins[0].valid_until,
 				unscheduled: false,
 				bulletin_url: 'https://example.invalid/bulletin',
 				stale: b.stale,
