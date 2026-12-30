@@ -352,7 +352,7 @@ class AvalanchePeriodTest {
     LangRes.french()
     assertEquals("3 plus haut", NearbyBoard.levelNote(2, b))
     assertEquals(
-      "Avalanches${nb}: 2 limité sur ce domaine.",
+      "Avalanches${nb}: 2 limité sur ce domaine, jusqu’à 3 selon le bulletin.",
       NearbyBoard.areaSentence(area, null, null, b, now, 3600).joinToString("") { it.text }.trim(),
     )
     assertEquals(emptyList<RatingBand>(), NearbyBoard.ratingBands(b))
@@ -368,6 +368,33 @@ class AvalanchePeriodTest {
     LangRes.english()
     assertEquals("3 higher up", NearbyBoard.levelNote(2, chamonix))
     assertEquals("Mont-Blanc massif", NearbyBoard.levelNote(3, chamonix))
+  }
+
+  @Test
+  fun `the sentence of an area says its level, and the higher one of the bulletin is said there or by the lines of the day`() {
+    LangRes.french()
+    val low = SkiArea("low", "Bas", 42.9, -0.1, 1.0, 1100, 1300, 3)
+    val high = SkiArea("high", "Haut", 45.98, 6.95, 1.0, 1250, 3300, 10)
+    val bulletins =
+      listOf(
+        treeline(),
+        hauteBigorre(),
+        hauteBigorre().copy(maxLevel = 4),
+        NearbyParser.bulletin(fixture("avalanches-chamonix.json"))!!,
+        hauteBigorre().copy(maxLevel = 3, bands = emptyList()),
+        // the danger lower down than the area (wet snow)
+        hauteBigorre().copy(maxLevel = 3, bands = listOf(DangerBand(3, null, 1200, null), DangerBand(2, 1200, null, null))),
+      )
+    for (b in bulletins) for (area in listOf(low, high)) {
+      val level = NearbyBoard.areaLevel(area, b)!!
+      val said = NearbyBoard.areaSentence(area, null, null, b, now, 3600).joinToString("") { it.text }
+      assertTrue("$level in « $said »", said.startsWith("Avalanches${nb}: $level ${HomeBoard.avalancheWord(level, false)} sur ce domaine"))
+      val max = b.maxLevel!!
+      if (max > level) {
+        val lines = NearbyBoard.ratingBands(b).filter { NearbyBoard.changesInTheDay(NearbyBoard.ratingBands(b)) }
+        assertTrue("$max nowhere: « $said »", "$max" in said.substringAfter("sur ce domaine") || lines.any { it.level == max })
+      }
+    }
   }
 
   @Test
