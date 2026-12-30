@@ -123,8 +123,9 @@ object GoOrNot {
   }
 
   /**
-   * The followed beach answered for at [place]: the nearest one, however far, the first of the list of two as near. One beach is
-   * answered for at a time: a place that is itself at a beach ([atBeach]) keeps its own answer. The rule of the site.
+   * The followed beach answered for at [place]: the nearest of [followed], the first of the list of two as near. One beach is
+   * answered for at a time: a place that is itself at a beach ([atBeach]) keeps its own answer. The rule of the site, which has no limit
+   * of distance: the app hands over those that pass [onHome] alone.
    */
   fun followedBeach(place: Place, atBeach: Boolean, followed: List<FollowedBeach>): FollowedBeach? =
     if (atBeach) null else followed.minByOrNull { Geo.km(place.lat, place.lon, it.at.lat, it.at.lon) }
