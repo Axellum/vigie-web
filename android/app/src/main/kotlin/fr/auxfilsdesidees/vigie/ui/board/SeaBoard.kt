@@ -240,7 +240,7 @@ internal object SeaBoard {
       val key = if (away) listOf(Part(Lang.pick("Vent à la plage", "Beach wind"))) else listOfNotNull(Part(if (way != null) "$wWord " else wWord), way)
       val detail = mutableListOf<Part>()
       if (away && way != null) detail += way
-      h0.gustKmh?.let {
+      SeaScene.gustAt(b, now)?.let {
         if (detail.isNotEmpty()) detail += Part(" · ")
         detail += if (away && tight) listOf(Part("${HomeBoard.gustsAbbr()} "), gustParts(it).last()) else gustParts(it)
       }
@@ -586,12 +586,6 @@ internal object SeaBoard {
   const val ARROW_TOUCH_TOP = PILL_ROW - ARROW_TOUCH
 
   /**
-   * Where the touch of the arrow of the later hour starts, from the top of the row of the pill: when the title has the way to the Heures page
-   * at its right ([more]), which that arrow comes under for more than half of the hours, it keeps to its row.
-   */
-  fun laterTop(more: Boolean): Float = if (more) 0f else ARROW_TOUCH_TOP
-
-  /**
    * Where the touches of the two arrows of a pill starting at [left] start ([ARROW_TOUCH] wide, each centred on its arrow): the
    * one of the later hour never reaches the « Maintenant » button ([NOW_BUTTON] kept at the right of a ribbon [w] wide), and
    * moves left over the words of the pill instead.
@@ -621,7 +615,7 @@ internal object SeaBoard {
     val tides = hours.map { sea[it]?.tideM }
     val swells = hours.map { sea[it]?.swellM }
     val winds = hours.map { sea[it]?.windKmh }
-    val gustsV = hours.map { sea[it]?.gustKmh }
+    val gustsV = hours.map { t -> sea[t]?.let { h -> h.gustKmh ?: SeaScene.gustAt(b, t).takeIf { h.windKmh != null } } }
     val hasTide = tides.count { it != null } >= 6
     val hasSwell = swells.any { it != null }
     val hasWind = winds.any { it != null } || gustsV.any { it != null }

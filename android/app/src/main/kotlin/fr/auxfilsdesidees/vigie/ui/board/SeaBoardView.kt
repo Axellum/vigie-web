@@ -163,13 +163,14 @@ fun SeaBoardView(
               SpotDrawing(drawn, beach, at, label ?: HomeBoard.hm(now, offsetS), now, offsetS, w, pal, undraw)
             } else if (tab == "plage") {
               // The living scene at the hour chosen.
-              val words = remember(beach, at, Lang.en) { SeaScene.words(beach, at, at != now) }
+              val words = remember(beach, at, at != now, Lang.en) { SeaScene.words(beach, at, at != now) }
               SceneView(remember(beach, at) { SeaScene.moment(beach, at) }, SeaScene.tideWord(SeaScene.tideAt(beach, at)), SeaScene.aria(words), w, at)
             }
             // Right under the picture: the finger that slides over the hours does not hide it.
             if (ribbon != null && label != null) RibbonView(ribbon, index, label, wide, pal, onHours.takeIf { tab == "plage" }, choose)
             if (tab == "plage") {
-              remember(beach, at, drawn != null, Lang.en) { SeaScene.line(beach, at, at != now, drawn != null) }?.let { SeaLineView(it, w, wide, pal) }
+              // An hour chosen that becomes the one under way keeps its time, on the very minute: whether it is now is a key too.
+              remember(beach, at, at != now, drawn != null, Lang.en) { SeaScene.line(beach, at, at != now, drawn != null) }?.let { SeaLineView(it, w, wide, pal) }
               // The hours around the hour chosen, the card's table, for who asked for it; a touch on one chooses it.
               if (table && ribbon != null) SeaScene.table(beach, ribbon.hours, index, w, offsetS, now, wide)?.let { HoursTableView(it, pal, choose) }
             }
@@ -534,13 +535,15 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
   val pillW = SeaBoard.pillWidth(wide)
   val n = r.hours.size
   Column {
-    SectionHeader(SeaBoard.ribbonTitle(), pal) {
-      if (onHours == null) Text(SeaBoard.ribbonRight(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      else Text(SeaBoard.ribbonMore(), color = pal.accent, fontSize = fs(11f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable(role = Role.Button, onClick = onHours))
+    Box(Modifier.zIndex(2f)) {
+      SectionHeader(SeaBoard.ribbonTitle(), pal) {
+        if (onHours == null) Text(SeaBoard.ribbonRight(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        else Text(SeaBoard.ribbonMore(), color = pal.accent, fontSize = fs(11f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable(role = Role.Button, onClick = onHours))
+      }
     }
     Spacer(Modifier.height(6.dp))
-    // Above the title in the order of the touches (`zIndex`): the touch of an arrow reaches up over it, never onto the ribbon, nor onto the
-    // way to the Heures page, which stands over the later one.
+    // Above the title in the order of the touches (`zIndex`): the touch of an arrow reaches up over it, never onto the ribbon. The way to the
+    // Heures page stands above the arrows in turn: they give way where its words are, and there alone.
     Box(Modifier.width(r.w.dp).height(SeaBoard.PILL_ROW.dp).zIndex(1f)) {
       val left = SeaBoard.pillLeft(r, index, wide)
       Row(
@@ -553,7 +556,7 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
       }
       val (earlier, later) = SeaBoard.arrowTouches(left, pillW, r.w)
       ArrowTouch(earlier, SeaBoard.ribbonPrev(), index > 0) { onIndex(index - 1) }
-      ArrowTouch(later, SeaBoard.ribbonNext(), index < n - 1, SeaBoard.laterTop(onHours != null)) { onIndex(index + 1) }
+      ArrowTouch(later, SeaBoard.ribbonNext(), index < n - 1) { onIndex(index + 1) }
       Box(
         Modifier.align(Alignment.TopEnd).height(23.dp).clip(RoundedCornerShape(50)).border(1.dp, pal.rule, RoundedCornerShape(50)).clickable(role = Role.Button) { onIndex(0) }.padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
@@ -640,7 +643,7 @@ internal fun PillArrow(glyph: String, on: Boolean, pal: BoardPalette) {
 
 /**
  * The touch of an arrow of the pill: a square of Android's 48 dp starting at [x] (dp), ending where the ribbon begins
- * ([SeaBoard.ARROW_TOUCH_TOP]; from [top] when something is touched above it, [SeaBoard.laterTop]), drawing nothing. None where there is no hour that way: the faded arrow takes no touch and
+ * ([SeaBoard.ARROW_TOUCH_TOP]), drawing nothing. None where there is no hour that way: the faded arrow takes no touch and
  * a screen reader does not stop on it. [label] is what the reader says (« Heure précédente », « Heure suivante »).
  *
  * The row of the pill is [SeaBoard.PILL_ROW] high, less than the square: `size` alone would be held to the row's height,
@@ -649,12 +652,13 @@ internal fun PillArrow(glyph: String, on: Boolean, pal: BoardPalette) {
  * from its top down to the ribbon.
  */
 @Composable
-internal fun ArrowTouch(x: Float, label: String, on: Boolean, top: Float = SeaBoard.ARROW_TOUCH_TOP, onClick: () -> Unit) {
+internal fun ArrowTouch(x: Float, label: String, on: Boolean, onClick: () -> Unit) {
   if (!on) return
+  val side = SeaBoard.ARROW_TOUCH
   Box(
-    Modifier.offset(x = x.dp, y = top.dp)
+    Modifier.offset(x = x.dp, y = SeaBoard.ARROW_TOUCH_TOP.dp)
       .wrapContentSize(Alignment.TopStart, unbounded = true)
-      .size(SeaBoard.ARROW_TOUCH.dp, (SeaBoard.PILL_ROW - top).dp)
+      .size(side.dp)
       .clickable(role = Role.Button, onClick = onClick)
       .semantics { contentDescription = label },
   )

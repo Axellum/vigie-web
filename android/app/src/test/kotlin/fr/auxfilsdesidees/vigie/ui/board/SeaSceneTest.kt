@@ -7,6 +7,7 @@ import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -261,8 +262,12 @@ class SeaSceneTest {
     for (v in listOf("Vagues", "7,6${nb}m", "Vent", "36${nb}km/h", "79")) assertTrue("$v in $tiles", v in tiles)
     // at an hour chosen, the air, the rain and the water of that hour, nothing felt
     val later = SeaScene.line(beach, hours[30], true, drawn = true)!!
-    assertEquals("0${nb}mm/h".takeIf { SeaScene.airAt(beach, hours[30])!!.precipMm!! < 0.05 } ?: said(later.felt), said(later.felt))
-    assertFalse(said(later.felt).contains("ressenti"))
+    val air = SeaScene.airAt(beach, hours[30])!!
+    assertEquals("${Words.weatherAt(air.weatherCode, air.isDay != false)} · ${Units.deg(air.tempC!!)}", said(later.sky))
+    assertEquals("${HomeBoard.fmt(air.precipMm!!, 1)}${nb}mm/h", said(later.felt))
+    // the same with a rain of its own at that hour: the amount written is the one of the hour, not that of now
+    val wet = beach.copy(weather = beach.weather!!.let { x -> x.copy(hours = x.hours.map { if (it.timeUtc == air.timeUtc) it.copy(precipMm = 2.4) else it }) })
+    assertEquals("2,4${nb}mm/h", said(SeaScene.line(wet, hours[30], true, drawn = true)!!.felt))
     assertTrue(later.tide!!.endsWith("${Units.sea(SeaScene.tideAt(beach, hours[30])!!, 2)}"))
     // a beach whose forecast has no sea, or a sea without its wind, has no tile of the wind: that of the weather is said, apart from the tide
     for (b in listOf(beach.copy(hours = emptyList()), beach.copy(hours = beach.hours.map { it.copy(windKmh = null, gustKmh = null) }))) {
@@ -280,6 +285,34 @@ class SeaSceneTest {
     } finally {
       LangRes.french()
     }
+  }
+
+  @Test
+  fun `the gusts of the weather are said where the forecast of the sea has the wind without them, on the tile as in the table`() {
+    val b = beach.copy(hours = beach.hours.map { it.copy(gustKmh = null) })
+    val hs = SeaBoard.ribbonHours(b, now)
+    for (i in listOf(0, 5, 30)) {
+      val at = SeaBoard.ribbonTime(hs, i, now)
+      val gust = SeaScene.airAt(b, at)!!.gustKmh!!
+      val tile = SeaBoard.tiles(b, at, offset).first { t -> t.key.first().text.startsWith("Vent") }.detail.joinToString("") { it.text }
+      assertTrue("$i: $tile", "rafales ${Units.windFigure(gust)}" in tile)
+      val c = SeaScene.table(b, hs, i, w, offset, now)!!.columns.first { it.index == i }
+      assertTrue("$i", Units.windFigure(gust) in c.cells.mapNotNull { it?.text })
+    }
+    // the ribbon draws them too, over the hours that have a wind
+    val r = SeaBoard.ribbon(b, now, offset, 328f, false)!!
+    assertEquals(r.wind.sumOf { it.size }, r.gusts.sumOf { it.size })
+    assertTrue(SeaBoard.ribbon(b.copy(weather = null), now, offset, 328f, false)!!.gusts.isEmpty())
+  }
+
+  @Test
+  fun `the hour chosen that becomes the hour under way is not the same line, though its time is the same`() {
+    // 14 h chosen at 13 h 59: the hour as forecast; at 14 h sharp, the clock ticks on the very second and the same time is now
+    val at = hours[1]
+    val hs = SeaBoard.ribbonHours(beach, at)
+    assertEquals(at, SeaBoard.ribbonTime(SeaBoard.ribbonHours(beach, at - 60), 1, at - 60))
+    assertEquals(at, SeaBoard.ribbonTime(hs, 0, at))
+    assertTrue(SeaScene.line(beach, at, true, drawn = true) != SeaScene.line(beach, at, false, drawn = true))
   }
 
   @Test

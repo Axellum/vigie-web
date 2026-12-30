@@ -36,6 +36,9 @@ object SeaScene {
   /** The hour of the weather at the beach at [t]. */
   internal fun airAt(b: Beach, t: Long): BeachAirHour? = hourOf(hourFrom(t)).let { h -> b.weather?.hours?.firstOrNull { hourOf(it.timeUtc) == h } }
 
+  /** The gust at [t], one for the whole page: that of the spot's forecast, else that of the weather at the beach (the sea may give a wind without its gusts). */
+  internal fun gustAt(b: Beach, t: Long): Double? = seaAt(b, t)?.gustKmh ?: airAt(b, t)?.gustKmh
+
   /** Whether an hour is one of the night, for the scene and for its words: one of the two answers is enough to say it. */
   private fun night(air: BeachAirHour?, sea: SeaHour?): Boolean = air?.isDay == false || sea?.daylight == false
 
@@ -280,7 +283,7 @@ object SeaScene {
       sea?.waveM?.let { Units.sea(it) },
       sea?.wavePeriodS?.let { "${HomeBoard.fmt(it, 1)}${NBSP}s" },
     ).joinToString(" · ").replaceFirstChar(Char::uppercase)
-    val fourth = windWords(sea?.windKmh ?: air?.windKmh, sea?.gustKmh ?: air?.gustKmh, relWord(sea?.windRelative))
+    val fourth = windWords(sea?.windKmh ?: air?.windKmh, gustAt(b, at), relWord(sea?.windRelative))
     return listOf(sky(b, at, future), felt(b, at, future), listOf(Span(third)), listOf(Span(fourth))).filter { l -> l.any { it.text.isNotBlank() } }
   }
 
