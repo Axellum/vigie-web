@@ -36,8 +36,13 @@ object SeaScene {
   /** The hour of the weather at the beach at [t]. */
   internal fun airAt(b: Beach, t: Long): BeachAirHour? = hourOf(hourFrom(t)).let { h -> b.weather?.hours?.firstOrNull { hourOf(it.timeUtc) == h } }
 
-  /** The gust at [t], one for the whole page: that of the spot's forecast, else that of the weather at the beach (the sea may give a wind without its gusts). */
-  internal fun gustAt(b: Beach, t: Long): Double? = seaAt(b, t)?.gustKmh ?: airAt(b, t)?.gustKmh
+  /**
+   * The gust at [t], one for the whole page: that of the spot's forecast, else that of the weather at the beach (the sea may give a wind without
+   * its gusts), but never one under the wind it is said next to.
+   */
+  internal fun gustAt(b: Beach, t: Long): Double? = gustOf(seaAt(b, t), airAt(b, t))
+
+  private fun gustOf(sea: SeaHour?, air: BeachAirHour?): Double? = sea?.gustKmh ?: air?.gustKmh?.takeIf { it >= (sea?.windKmh ?: 0.0) }
 
   /** Whether an hour is one of the night, for the scene and for its words: one of the two answers is enough to say it. */
   private fun night(air: BeachAirHour?, sea: SeaHour?): Boolean = air?.isDay == false || sea?.daylight == false
@@ -333,7 +338,7 @@ object SeaScene {
         Row(Lang.pick("Air", "Air"), Units.tempUnit()) { _, a, t -> (if (t == now) b.weather?.tempC ?: a?.tempC else a?.tempC)?.let { Cell(HomeBoard.fmt(Units.temp.of(it)), "temp", it) } },
         Row(Lang.pick("Pluie", "Rain"), "mm") { _, _, t -> rainAt(b, t, t != now)?.let { Cell(one(it, 1)!!, "rain", Math.round(it * 10) / 10.0) } },
         Row(Lang.pick("Vent", "Wind"), Units.windUnit()) { s, a, _ -> (s?.windKmh ?: a?.windKmh)?.let { Cell(Units.windFigure(it), "wind", it) } },
-        Row(Lang.pick("Rafales", "Gusts"), Units.windUnit()) { s, a, _ -> (s?.gustKmh ?: a?.gustKmh)?.let { Cell(Units.windFigure(it), "gust", it) } },
+        Row(Lang.pick("Rafales", "Gusts"), Units.windUnit()) { s, a, _ -> gustOf(s, a)?.let { Cell(Units.windFigure(it), "gust", it) } },
         Row(Lang.pick("Vagues", "Waves"), Units.seaUnit()) { s, _, _ -> s?.waveM?.let { Cell(Units.seaFigure(it), "waves", it) } },
         Row(Lang.pick("Marée", "Tide"), Units.seaUnit()) { _, _, t -> tideAt(b, t)?.let { Cell(Units.seaFigure(it, 2)) } },
       )
