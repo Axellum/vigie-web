@@ -120,7 +120,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   (`ui/board/SeaScene*.kt`; where the beach is drawn, below, that drawing takes its place); the ribbon of its 72 hours, whose title opens the Heures page, as the card's Sea page
   (`marineRibbon`, sketch C chosen by the author on 2026-12-20): the tide with its high and low waters, its coefficients
   and the baïnes in orange, the swell an hour a bar in the colour of the note of Vigie (pale at night), the wind and its
-  gusts, the nights; one cursor, moved by a finger, the arrows of its pill or « Maintenant », and the tiles read the
+  gusts (those of the weather at the beach where the spot has none, as in the sentence, the tables and the tiles of Surf
+  and Vent: `SeaScene.windAt`, `gustAt`), the nights; one cursor, moved by a finger, the arrows of its pill or « Maintenant », and the tiles read the
   hour it is on; under it one line of that hour, the sky, the air, what it feels like, the rain and, where the beach is
   drawn, the height of the water (chosen by the author on 2026-12-30); for who asks for it in « Accueil » of the settings
   (« Page Mer »), the card's table of the hours (`marineTable`: air, rain, wind, gusts, waves, tide) centred on

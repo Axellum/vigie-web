@@ -145,12 +145,13 @@ fun SeaBoardView(
             // The one cursor of the ribbon: the hour chosen (null: now), kept as its time so that it stays on its hour.
             var chosen by rememberSaveable(beach.spot.id) { mutableStateOf<Long?>(null) }
             val wide = w >= 600f
-            val ribbon = remember(beach, now, offsetS, w, Lang.en) { SeaBoard.ribbon(beach, now, offsetS, w, wide) }
+            // On the Wind tab in the unit chosen there, as its tiles.
+            val windUnit = if (tab == "wind") SeaWind.unit(knots) else Units.windUnit()
+            val ribbon = remember(beach, now, offsetS, w, windUnit, Lang.en) { SeaBoard.ribbon(beach, now, offsetS, w, wide, windUnit) }
             val index = ribbon?.let { SeaBoard.ribbonIndex(it.hours, chosen) } ?: 0
             val at = ribbon?.let { SeaBoard.ribbonTime(it.hours, index, now) } ?: now
             // At the hour chosen, as the scene and the tiles; in knots on the page of the wind when they are chosen.
-            val sea = SeaScene.seaAt(beach, at)
-            PageSentence(PageWords.sea(sea?.waveM, sea?.windKmh ?: SeaScene.airAt(beach, at)?.windKmh, knots.takeIf { tab == "wind" }))
+            PageSentence(PageWords.sea(SeaScene.seaAt(beach, at)?.waveM, SeaScene.windAt(beach, at), knots.takeIf { tab == "wind" }))
             under?.invoke()
             // The tab of the beach, above its head as in the card: Plage, Surf or Vent, the same for every beach.
             SeaTabsView(tab, pal) { tab = it }
@@ -528,7 +529,12 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
       val k = dens.density
       fun pts(run: List<Pair<Float, Float>>) = run.map { (x, y) -> Offset(x * k, y * k) }
       val tide = r.tide.map { run -> smoothPath(pts(run)) to pts(run) }
-      fun line(run: List<Pair<Float, Float>>) = Path().apply { pts(run).forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
+      // An hour alone is a dash of its own width: a gust between two hours without one is seen.
+      val half = r.w / r.hours.size / 2 * k
+      fun line(run: List<Pair<Float, Float>>) = Path().apply {
+        val p = pts(run).let { if (it.size == 1) listOf(it[0].copy(x = it[0].x - half), it[0].copy(x = it[0].x + half)) else it }
+        p.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
+      }
       Triple(tide, r.wind.map(::line), r.gusts.map(::line))
     }
   val pillW = SeaBoard.pillWidth(wide)

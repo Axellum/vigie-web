@@ -431,10 +431,10 @@ internal object SeaSurf {
         val detail = listOfNotNull(h.swellFromDeg?.let { HomeBoard.sector(it) }, h.swellPowerKwM?.let { "${HomeBoard.fmt(it)}${NBSP}kW/m" }).joinToString(" · ")
         add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Houle", "Swell"))), m(sw, 1) + (h.swellPeriodS?.let { " · ${HomeBoard.fmt(it)}${NBSP}s" } ?: ""), "text", h.swellFromDeg, parts(detail)))
       }
-      h?.windKmh?.let { v ->
+      SeaScene.windAt(b, at)?.let { v ->
         val gust = SeaScene.gustAt(b, at)?.let(SeaBoard::gustParts).orEmpty()
         val detail = gust + parts(SeaScene.relWord(rel)?.let { if (gust.isEmpty()) it else " · $it" }.orEmpty())
-        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), Units.speed(v), WindScale.tileTone(v), h.windFromDeg, detail))
+        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), Units.speed(v), WindScale.tileTone(v), h?.windFromDeg, detail))
       }
       tide?.let { tn ->
         // As the card (`marineTrend`): the next high or low water first, the hour's own trend only without one.
@@ -633,12 +633,12 @@ internal object SeaSurf {
 
   private fun share(h: SeaHour): Double? = if (h.daylight == true && h.points != null && h.outOf != null && h.outOf > 0) h.points / h.outOf else null
 
-  /** The hour of daylight the best rated for the surf in the 72 to come, the first of those as good; null without a rating, or under 6 hours. */
-  fun best(b: Beach, now: Long): SeaHour? = comingHours(b, now).takeIf { it.size >= 6 }?.filter { share(it) != null }?.maxByOrNull { share(it)!! }
+  /** The hour of daylight the best rated for the surf in the 72 to come, the first of those as good; null without a rating. */
+  fun best(b: Beach, now: Long): SeaHour? = comingHours(b, now).filter { share(it) != null }.maxByOrNull { share(it)!! }
 
-  /** The days with a box: the three first with a swell. */
+  /** The days with a box: the three first with a swell, or with a rating (some spots are rated on their waves as a whole). */
   private fun boxedDays(b: Beach, now: Long, offsetS: Int): List<Pair<Long, List<SeaHour>>> =
-    comingHours(b, now).groupBy { HomeBoard.localDay(it.timeUtc, offsetS) }.toList().filter { (_, v) -> v.any { it.swellM != null } }.take(3)
+    comingHours(b, now).groupBy { HomeBoard.localDay(it.timeUtc, offsetS) }.toList().filter { (_, v) -> v.any { it.swellM != null || share(it) != null } }.take(3)
 
   /**
    * « Meilleur : Sam 10 h », beside the title of the days: the best hour of the 72 when it falls on a day without a box (in the evening the
@@ -653,13 +653,13 @@ internal object SeaSurf {
 
   /**
    * The days to come in three lines each (the card's `surfDays`): the swell at its highest, the wind, the best hour of the
-   * daylight; the three first days with a swell. Today is the real day ([now]), not the day of the hour chosen.
+   * daylight; the three first days with a swell or a rating. Today is the real day ([now]), not the day of the hour chosen.
    */
   fun days(b: Beach, now: Long, offsetS: Int): List<Day> {
     val today = HomeBoard.localDay(now, offsetS)
     return boxedDays(b, now, offsetS).map { (k, v) ->
       val top = v.filter { it.swellM != null }.maxByOrNull { it.swellM!! }
-      val winds = v.mapNotNull { it.windKmh }
+      val winds = v.mapNotNull { SeaScene.windAt(b, it.timeUtc) }
       val best = v.filter { share(it) != null }.maxByOrNull { share(it)!! }
       Day(
         name = if (k == today) Lang.pick("Auj.", "Today") else HomeBoard.dayName(k),

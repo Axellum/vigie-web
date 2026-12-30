@@ -43,8 +43,7 @@ object SeaScene {
 
   /**
    * The gust at [t], one wherever the page writes it: that of the spot's forecast, else that of the weather at the beach (the sea may give a
-   * wind without its gusts). One that does not come with the wind said next to it ([windAt]) is left out when it is under that wind. The ribbon
-   * alone draws that of the spot and no other, as the card's.
+   * wind without its gusts). One that does not come with the wind said next to it ([windAt]) is left out when it is under that wind.
    */
   internal fun gustAt(b: Beach, t: Long): Double? = gustOf(seaAt(b, t), airAt(b, t))
 

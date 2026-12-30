@@ -556,7 +556,7 @@ internal object SeaBoard {
 
   /** The words of the ribbon, the card's (`ribbon_swell`, `ribbon_wind`, `pl_baines_key`, `coef_short`). */
   fun ribbonSwellLabel(): String = Lang.pick("Houle (${Units.seaUnit()}) · note de Vigie", "Swell (${Units.seaUnit()}) · Vigie score")
-  fun ribbonWindLabel(): String = Lang.pick("Vent et rafales (${Units.windUnit()})", "Wind and gusts (${Units.windUnit()})")
+  fun ribbonWindLabel(unit: String = Units.windUnit()): String = Lang.pick("Vent et rafales ($unit)", "Wind and gusts ($unit)")
   fun ribbonBainesKey(): String = Lang.pick("baïnes en orange", "rip currents in orange")
   fun ribbonTitle(): String = Lang.pick("Les 72 heures", "The 72 hours")
   fun ribbonRight(): String = Lang.pick("tuiles à l’heure choisie", "tiles at the chosen hour")
@@ -603,7 +603,7 @@ internal object SeaBoard {
   }
 
   /** The ribbon of [b] in [w] dp from [now]; null with fewer than two hours. [wide]: the card's wide sizes. */
-  fun ribbon(b: Beach, now: Long, offsetS: Int, w: Float, wide: Boolean = false): Ribbon? {
+  fun ribbon(b: Beach, now: Long, offsetS: Int, w: Float, wide: Boolean = false, windUnit: String = Units.windUnit()): Ribbon? {
     val hours = ribbonHours(b, now)
     val n = hours.size
     if (n < 2) return null
@@ -614,8 +614,8 @@ internal object SeaBoard {
     val bw = 3600f / span * w
     val tides = hours.map { sea[it]?.tideM }
     val swells = hours.map { sea[it]?.swellM }
-    val winds = hours.map { sea[it]?.windKmh }
-    val gustsV = hours.map { sea[it]?.gustKmh }
+    val winds = hours.map { SeaScene.windAt(b, it) }
+    val gustsV = hours.map { SeaScene.gustAt(b, it) }
     val hasTide = tides.count { it != null } >= 6
     val hasSwell = swells.any { it != null }
     val hasWind = winds.any { it != null } || gustsV.any { it != null }
@@ -759,7 +759,7 @@ internal object SeaBoard {
       val bot = bottom - 4
       val most = max(1.0, (winds.filterNotNull() + gustsV.filterNotNull()).maxOrNull() ?: 1.0)
       fun y(v: Double) = (bot - (v / most) * (bot - top)).toFloat()
-      words += RibbonWord(ribbonWindLabel(), 3f, wTop + 12, "start", fs - 1, "t2", listOf(night), true)
+      words += RibbonWord(ribbonWindLabel(windUnit), 3f, wTop + 12, "start", fs - 1, "t2", listOf(night), true)
       fun runs(values: List<Double?>, into: MutableList<List<Pair<Float, Float>>>) {
         var run = mutableListOf<Pair<Float, Float>>()
         var last = Long.MIN_VALUE
