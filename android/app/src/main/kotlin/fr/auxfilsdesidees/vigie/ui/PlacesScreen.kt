@@ -368,9 +368,13 @@ internal fun SkiAreasScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, o
     if (areas.isNullOrEmpty()) {
       when {
         read?.known == true -> Line(stringResource(R.string.ski_areas_far, Words.near(f.place.nearName)), VigieColors.Text2)
-        read?.failed == true -> {
+        read?.failed == true && !read.reading -> {
           Line(stringResource(R.string.ski_areas_failed), VigieColors.Warning)
-          TextButton(onClick = { nearby.ask(ask, 0L, NearbyParser::areas, pulled = true) }) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+          // A failed read waits before it tries again, for minutes: woken at once; asked anew when it has given up.
+          TextButton(onClick = {
+            nearby.pulled()
+            nearby.ask(ask, 0L, NearbyParser::areas, pulled = true)
+          }) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
         }
         else -> Line(stringResource(R.string.ski_areas_reading), VigieColors.Text2)
       }

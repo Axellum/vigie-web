@@ -21,6 +21,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** What is said after the places were synced quietly: the account full when [skipped] stayed out of it, no longer once they all hold; else as [before]. */
+internal fun noteAfterSync(before: AccountNote?, skipped: Int): AccountNote? =
+  if (skipped > 0) AccountNote.PLACES_LIMIT_REACHED else before.takeIf { it != AccountNote.PLACES_LIMIT_REACHED }
+
 /** Short feedback notes shown inside the Account card after an action. */
 enum class AccountNote {
   SIGNED_IN,
@@ -327,7 +331,7 @@ class AccountViewModel(
         talk.withLock {
           val synced = session.syncPlaces(localPlaces, applyPlaces) ?: return@withLock
           val refreshed = session.refresh()
-          _ui.update { it.copy(state = refreshed, note = if (synced.skippedFull > 0) AccountNote.PLACES_LIMIT_REACHED else it.note) }
+          _ui.update { it.copy(state = refreshed, note = noteAfterSync(it.note, synced.skippedFull)) }
         }
       }
     }

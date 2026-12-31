@@ -527,7 +527,7 @@
     <string name="look_drawing">Drawing</string>
     <string name="look_how_many">Length</string>
     <string name="look_strip">%1$s, %2$s</string>
-    <string name="look_strips_away">Not on this home page, but this drawing is also that of the other places and of the sheet of a town on the map.</string>
+    <string name="look_strips_away">Not on this home page; this drawing may serve the other places and the sheet of a town on the map.</string>
     <plurals name="look_hours_long"><item quantity="one">%1$d hour</item><item quantity="other">%1$d hours</item></plurals>
     <plurals name="look_days_long"><item quantity="one">%1$d day</item><item quantity="other">%1$d days</item></plurals>
     <string name="look_clouds">Clouds</string>

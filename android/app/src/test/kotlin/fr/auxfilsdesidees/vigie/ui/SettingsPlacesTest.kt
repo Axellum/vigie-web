@@ -171,6 +171,14 @@ class SettingsPlacesTest {
   }
 
   @Test
+  fun `the account said full is no longer so once every place holds in it`() {
+    assertEquals(AccountNote.PLACES_LIMIT_REACHED, noteAfterSync(null, skipped = 1))
+    assertEquals(AccountNote.PLACES_LIMIT_REACHED, noteAfterSync(AccountNote.SIGNED_IN, skipped = 2))
+    assertEquals(null, noteAfterSync(AccountNote.PLACES_LIMIT_REACHED, skipped = 0))
+    assertEquals(AccountNote.SIGNED_IN, noteAfterSync(AccountNote.SIGNED_IN, skipped = 0))
+  }
+
+  @Test
   fun `a ski area followed is told from a beach, and named without being read`() {
     assertTrue(NearbyParser.isArea("ski-avoriaz-b83a"))
     assertFalse(NearbyParser.isArea("fr-hossegor-centrale"))
