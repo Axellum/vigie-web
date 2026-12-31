@@ -354,11 +354,11 @@ object DetailsBoard {
     val rain = sky ?: tile?.head ?: rainWords(p, now)
     val gust = gustLine(p, now)
     // A strong wind alone goes first: it is why the card is here.
-    val blown = gust?.takeIf { it.strong && tile?.dry == true && sky == null && likely == null }?.text
-    val head = storm?.head ?: blown ?: rain
+    val blown = gust?.takeIf { storm == null && it.strong && tile?.dry == true && sky == null && likely == null }
+    val head = storm?.head ?: blown?.let { it.spell ?: it.text } ?: rain
     val rainLine = listOfNotNull(rain?.takeIf { it != head }, how?.trim()?.takeIf { it.isNotEmpty() }).ifEmpty { null }?.joinToString(" · ")
     val perhaps = likely?.takeIf { tile?.dry != true }?.let { possible(p, it, runs.getOrNull(1)?.takeIf { r -> r.wet }?.from) }
-    val lines = listOfNotNull(storm?.sub?.takeIf { it.isNotEmpty() }, rainLine?.replaceFirstChar { it.uppercase() }, perhaps, if (storm == null) stormLine(p, now) else null, gust?.text)
+    val lines = listOfNotNull(storm?.sub?.takeIf { it.isNotEmpty() }, rainLine?.replaceFirstChar { it.uppercase() }, perhaps, if (storm == null) stormLine(p, now) else null, blown?.most ?: gust?.text)
     // Said already by the rain itself, a hail or a freezing rain is not said again.
     val said = "$head $rainLine".lowercase(Locale.FRENCH)
     fun fresh(line: String?, kind: String) = line?.takeIf { kindWord(kind).lowercase(Locale.FRENCH) !in said }
@@ -440,11 +440,12 @@ object DetailsBoard {
   private fun toldShower(p: PointNow, now: Long, tile: HomeBoard.RainTile? = HomeBoard.rainTile(p, now), end: End? = rainEnd(p, now)): HomeBoard.Shower? =
     tile?.shower?.takeIf { end?.at == it.to }
 
-  /** The strongest gust in words; [strong] from [Words.STRONG_GUST_KMH]. */
-  private data class Gust(val text: String, val strong: Boolean)
+  /** The strongest gust in words; [strong] from [Words.STRONG_GUST_KMH]. [spell]: « Rafales fortes de 14 h à 23 h », when they last; then [most] is the strongest one alone. */
+  private data class Gust(val text: String, val strong: Boolean, val spell: String? = null, val most: String = text)
 
   /**
    * « Rafales de 78 km/h vers 17 h »: the strongest gust from now to 12 hours on, by the quarter hours and by the hours; « maintenant » for the wind of now alone.
+   * Strong for more than an hour, from when to when goes first ([Words.strongGusts]): the hour of the strongest one alone would read as the only one.
    * An hour the quarter hours cover counts where it has a strong gust they do not have: their curve is just under the card, and a few km/h
    * apart would read as two gusts. Null without gusts.
    */
@@ -466,11 +467,21 @@ object DetailsBoard {
       }
     val peak = (near + hours).maxByOrNull { it.second } ?: return null
     val speed = Units.unbroken(Units.speed(peak.second))
-    val text =
-      if (peak.first > now) Lang.pick("Rafales de $speed ", "Gusts of $speed ") + around(peak.first, p, now)
-      else if (peak.second == measured) Lang.pick("Rafales de $speed maintenant", "Gusts of $speed now")
-      else Lang.pick("Rafales de $speed prévues", "Gusts of $speed expected")
-    return Gust(text, peak.second >= Words.STRONG_GUST_KMH)
+    val at =
+      if (peak.first > now) around(peak.first, p, now)
+      else if (peak.second == measured) Lang.pick("maintenant", "now")
+      else Lang.pick("prévues", "expected")
+    val text = Lang.pick("Rafales de $speed $at", "Gusts of $speed $at")
+    if (peak.second < Words.STRONG_GUST_KMH) return Gust(text, false)
+    // From when to when by the hours, if they have the strongest one too; a single hour to come is that of the strongest.
+    val all = HomeBoard.currentHours(p, now)
+    val blown = all.filter { it.timeUtc < until && (it.gustKmh ?: 0.0) >= Words.STRONG_GUST_KMH }
+    val spell =
+      Words.strongGusts(all, now, p.utcOffsetS).removePrefix(", ").replaceFirstChar { it.uppercase() }.takeIf { said ->
+        said.any(Char::isDigit) && blown.any { peak.first in it.timeUtc until it.timeUtc + 3600 } && (blown.size > 1 || blown.first().timeUtc <= now)
+      } ?: return Gust(text, true)
+    // In one piece: the line breaks before it.
+    return Gust("$spell · ${"$speed $at".replace(' ', NBSP)}", true, spell, Lang.pick("Au plus fort$NBSP: $speed $at", "At the strongest: $speed $at"))
   }
 
   /** A bar of [near]: its left edge and its width (card px), whether it rains then, and its rate in mm/h (0 when only the kind is given). */

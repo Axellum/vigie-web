@@ -232,15 +232,30 @@ class DetailsComingTest {
 
   @Test
   fun `a rain only likely that leads to the one announced says when it may start, not until when`() {
-    val p = point(rain = null, short = quarters { if (it in 8..11) 0.2 else 0.0 }, hours = hours().map { if (it.timeUtc == hour + 3600) it.copy(rainProbabilityPct = 61.0) else it }).copy(weatherCode = 73)
-    val said = DetailsBoard.coming(p, now)!!.lines.single { "possible" in it }
-    assertEquals("Pluie possible (61$nb%) dès 13${nb}h", said)
+    // The radar is dry to 13 h 20, the quarter hours rain from 14 h; 61 % between the two.
+    val p = point(short = quarters { if (it in 7..10) 0.2 else 0.0 }, hours = hours().map { if (it.timeUtc == hour + 3600) it.copy(rainProbabilityPct = 61.0) else it }).copy(weatherCode = 51)
+    val lines = DetailsBoard.coming(p, now)!!.lines
+    assertEquals(lines.toString(), "Pluie possible (61$nb%) dès 13${nb}h${nb}20", lines.singleOrNull { "possible" in it })
   }
 
   @Test
   fun `the hail under the drawing is not named twice`() {
     fun word(level: String) = DetailsBoard.near(wet.copy(shortTerm = quarters(level) { if (it < 7) 0.6 else 0.0 }), now, w)!!.quarter.hail
     assertEquals(listOf("possible", "petite, possible", "non"), listOf("hail", "small_hail", "none").map(::word))
+  }
+
+  @Test
+  fun `strong gusts that last say from when to when, then the strongest one`() {
+    // From 14 h to 23 h, 84 km/h at 18 h: « vers 18 h » alone would read as a single gust.
+    val long = hours(gust = { if (it == 6) 84.0 else if (it in 2..10) 60.0 else 30.0 })
+    val rain = DetailsBoard.coming(wet.copy(hours = long), now)!!
+    assertEquals("Rafales fortes de 14${nb}h à 23${nb}h · 84$kmh${nb}vers${nb}18${nb}h", rain.lines.last())
+    // Alone, they are the title, and the strongest one the line under it.
+    val dry = DetailsBoard.coming(point(hours = long), now)!!
+    assertEquals("Rafales fortes de 14${nb}h à 23${nb}h", dry.title)
+    assertEquals("Au plus fort$nb: 84$kmh vers 18${nb}h", dry.lines.last())
+    // The wind of now, which the hours do not have: no span that would leave it out.
+    assertEquals("Rafales de 95$kmh maintenant", DetailsBoard.coming(point(gust = 95.0, hours = long), now)!!.title)
   }
 
   @Test
