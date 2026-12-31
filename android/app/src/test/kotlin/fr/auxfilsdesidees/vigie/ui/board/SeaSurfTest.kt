@@ -416,9 +416,9 @@ class SeaSurfTest {
   fun `a strong wind that limits the note is said, only when the API says it`() {
     assertNull(SeaSurf.page(beach, now, now, offset).limited) // an API from before says nothing of it
     val raw = fixture("beach_corsaires_surf_72h.json")
-    assertTrue(raw.contains("\"unknown\""))
+    assertTrue(raw.contains("\"out_of\""))
     fun said(by: String): String? {
-      val told = raw.replace("\"unknown\"", "\"limited_by\": $by, \"unknown\"")
+      val told = raw.replace("\"out_of\"", "\"limited_by\": $by, \"out_of\"")
       val b = BeachParser.beach(BeachParser.keep(told, fixture("beach_corsaires_activities_72h.json"), fixture("beach_corsaires_point_72h.json"), null, now)!!)!!
       return SeaSurf.page(b, now, now, offset).limited
     }
