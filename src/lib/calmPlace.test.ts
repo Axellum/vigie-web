@@ -92,7 +92,22 @@ describe('a calm place', () => {
 		['Ni pluie ni neige avant demain 9 h', { 19: { precipMm: 0.4, weatherCode: 73 } }],
 		['Pas de pluie prévue avant demain 9 h', { 19: { weatherCode: 61 } }],
 		['Pas de pluie prévue avant demain 9 h', { 19: { precipProbPct: 60 } }],
-		['Pas de pluie prévue d’ici trois jours, rafales fortes vers 23 h', { 9: { windGustKmh: 60 } }]
+		['Pas de pluie prévue d’ici trois jours, rafales fortes vers 23 h', { 9: { windGustKmh: 60 } }],
+		[
+			'Pas de pluie prévue d’ici trois jours, rafales fortes de 22 h à 0 h',
+			{ 8: { windGustKmh: 60 }, 9: { windGustKmh: 60 } }
+		],
+		[
+			'Pas de pluie prévue d’ici trois jours, rafales fortes entre 21 h et 2 h',
+			{ 7: { windGustKmh: 60 }, 11: { windGustKmh: 60 } }
+		],
+		[
+			'Pas de pluie prévue avant vendredi, rafales fortes de 22 h à demain 9 h',
+			{
+				...Object.fromEntries(Array.from({ length: 11 }, (_, i) => [8 + i, { windGustKmh: 60 }])),
+				40: { precipMm: 0.4 }
+			}
+		]
 	])('%s', (title, over) => expect(say(place({ hourly: hours(over) }))?.[0]).toBe(title));
 
 	it('never says dry a day its own line says wet, nor past the last hour known', () => {

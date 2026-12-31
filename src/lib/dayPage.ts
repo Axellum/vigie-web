@@ -4,6 +4,7 @@
 import { number, percent } from './format';
 import { type Lang, inLang, t, type translator } from './i18n';
 import { rainAhead, likelyRain, SNOW, WET } from './rainAhead';
+import { gustWords, STRONG_GUST, strongWind } from './strongGusts';
 import { dayStart, nightsOf, sunElevation } from './timeLoupe';
 import type { PointWeather, ShortTermStep, StepSeries } from './types';
 import { skyLabel } from './weather';
@@ -231,6 +232,8 @@ export function dayOfSun(lat: number, lon: number, date: string, offsetS: number
 export interface Say {
 	lang: Lang;
 	tr: Translate;
+	/** How far the clock of the place is ahead of UTC. */
+	offsetS: number;
 	hour: (t: number) => string;
 	deg: (c: number) => string;
 	wind: (kmh: number) => string;
@@ -238,8 +241,6 @@ export interface Say {
 	sky: (code: number) => string;
 }
 
-/** From this gust on (km/h) a sentence says it. */
-const STRONG_GUST = 50;
 /** From this code on, every WMO code is drizzle, rain, snow or a storm. */
 const FALLS = 51;
 /** The last code of drizzle, freezing drizzle included. */
@@ -270,7 +271,8 @@ export function soonSaid(w: PointWeather, now: number, say: Say): SoonSaid {
  * data. `soon` (the radar and its forecast of the hour) speaks first, then the quarter hours of AROME-PI, then the hours
  * (`rainAhead`): an hour forecast wet is not rain now where a finer source sees none. Nor is anything said dry under a sky of drizzle,
  * rain or snow (`sky`, that of now) of which the hour has no amount, or which the radar can miss (drizzle, snow): that sky is said.
- * The dry spell ends where rain is likely all the same (`likelyRain`), and a rain that has an amount is said after it.
+ * The dry spell ends where rain is likely all the same (`likelyRain`), and a rain that has an amount is said after it. `hours` goes on
+ * past the 12: a strong wind is followed to its end (`strongWind`).
  */
 export function next12Hours(
 	hours: (DayHour | null)[],
@@ -291,10 +293,8 @@ export function next12Hours(
 			: skyOverDry(h.find((x) => x.t <= now)?.mm ?? null, sky, soon.dryTo != null)
 				? say.sky(sky.code!)
 				: dryWords(hours, ahead!.until, ahead!.snow, Math.max(now, soon.dryTo ?? now), now, end, say));
-	const strong = h.findLast((x) => (x.gustKmh ?? 0) >= STRONG_GUST);
-	if (!strong) return `${head}.`;
-	const blows = h[0].t <= now && (h[0].gustKmh ?? 0) >= STRONG_GUST;
-	return `${head}${say.tr(blows ? 'day.gustsUntil' : 'day.gustsAround', { h: say.hour(strong.t + (blows ? 3600 : 0)) })}.`;
+	const wind = strongWind(hours, now);
+	return `${head}${wind ? gustWords(wind, now, say) : ''}.`;
 }
 
 /** « Sec jusqu'à 9 h, puis pluie possible (77 %) »: the dry spell from `now` to `until` (null: to `end`); a radar sees it dry to `seen`, `snow` ends it. */
@@ -476,9 +476,19 @@ export function sentenceOf(
 		const forecast = h && served.get(h.t);
 		return !forecast ? h : before ? forecast : { ...h, code: forecast.code };
 	});
+	// The gusts are served past the hours drawn: the wind of today may end there.
+	const last = own.findLast((h) => h != null)?.t ?? Infinity;
+	const after = [...served.values()].filter((h) => h.t > last && h.gustKmh != null).sort((a, b) => a.t - b.t);
 	return (
 		(today
-			? next12Hours(own, say, soonSaid(w, now, say), at, w.shortTerm?.steps ?? [], skyNow(w, own, at))
+			? next12Hours(
+					[...own, ...after],
+					say,
+					soonSaid(w, now, say),
+					at,
+					w.shortTerm?.steps ?? [],
+					skyNow(w, own, at)
+				)
 			: wholeDay(hours, say, given)) ??
 		daySentence(
 			given && whole ? { ...given, tminC: Math.min(...temps), tmaxC: Math.max(...temps) } : given,

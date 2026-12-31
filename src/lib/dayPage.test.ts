@@ -41,6 +41,7 @@ const f = placeFormat('fr');
 const say: Say = {
 	lang: 'fr',
 	tr: translator('fr'),
+	offsetS: off,
 	hour: (t) => f.hour(t, off),
 	deg: (c) => f.deg(c),
 	wind: (v) => f.wind(v),
@@ -236,6 +237,28 @@ describe('the sentence of today and the rain of the hour say one thing', () => {
 		expect(said(rain([2, ...dry.slice(1)]), day({}, 3, [15, 60]).slice(11))).toBe(
 			'Il pleut, rafales fortes vers 15 h.'
 		);
+	});
+	it('says from when to when the strong gusts blow, past the 24 hours drawn', () => {
+		// 72 hours served from 11 h, strong from 13 h to the hour `end`, counted from midnight.
+		const windy = (end: number) => {
+			const w = point({
+				hourly: Array.from({ length: 72 }, (_, i) => ({
+					t: midnight + (11 + i) * 3600,
+					precipMm: 0,
+					weatherCode: 3,
+					windGustKmh: i >= 2 && 11 + i < end ? 70 : 30
+				})) as never
+			});
+			const drawn = stripHours(servedHours(w), midnight + 11 * 3600);
+			return flat(sentenceOf(w, '2026-11-23', drawn, now, words));
+		};
+		const dry = 'Sec ces 12 prochaines heures, rafales fortes de 13 h à';
+		expect(windy(18)).toBe(`${dry} 18 h.`);
+		expect(windy(33)).toBe(`${dry} demain 9 h.`);
+		// The strip ends at 11 h tomorrow, the wind does not.
+		expect(windy(43)).toBe(`${dry} demain 19 h.`);
+		// Strong to the last hour served.
+		expect(windy(90)).toBe('Sec ces 12 prochaines heures, rafales fortes dès 13 h.');
 	});
 	it('says no rain of now from the hours where the radar sees none', () => {
 		// The sky of now is grey: the API takes the rain off it when the radar is dry.
