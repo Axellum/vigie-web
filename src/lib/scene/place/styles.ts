@@ -89,6 +89,18 @@ export const PLACES: Record<string, Place> = {
 		rockLit: '#d9c7ae',
 		rockShade: '#767b8a'
 	}),
+	erquy: p(94, SLATE, {
+		...MED,
+		grassLit: '#b3bf78',
+		grassShade: '#557f62',
+		seaShallow: '#acdccb',
+		sea: '#48a4a9',
+		seaDeep: '#286b87',
+		rockLit: '#eab592',
+		rockShade: '#96696f',
+		sandLit: '#f5e0bf',
+		sandShade: '#c6a488'
+	}),
 	touquet: p(
 		27,
 		town(
@@ -392,6 +404,16 @@ export const PLACES: Record<string, Place> = {
 			'#4c5a72'
 		),
 		{ grassLit: '#b3ca70', grassShade: '#44805e' },
+		FIRS
+	),
+	megeve: p(
+		93,
+		town(
+			['#a5714a', '#8d6040', '#f1e8d8', '#e3d2b4', '#bd9468', '#75533a'],
+			['#6b6260', '#7a6b62', '#5d5a60'],
+			'#3a4a62'
+		),
+		{ grassLit: '#b9d074', grassShade: '#478660' },
 		FIRS
 	),
 	// The landscapes of a region, for the places nobody drew.

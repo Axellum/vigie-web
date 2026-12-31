@@ -180,8 +180,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   give the heights asked, or not their hour by hour temperature (`temp_hourly`, for the curve of the days at the top), is
   read as before, a `/v1/point` for each end, until the app is started again: that first answer costs one more turn of
   the share (three for the first area instead of two), so vigie-api #466 goes on the server before this app is offered.
-- The drawn places (`ui/scene/`, `ui/board/DrawnBlocks.kt`): the Pistes page of twenty-three ski areas (and their sheet on the
-  map) opens on their mountain, and twenty-six beaches are drawn, as the site draws them, for a place followed within 1 km of
+- The drawn places (`ui/scene/`, `ui/board/DrawnBlocks.kt`): the Pistes page of twenty-five ski areas (and their sheet on the
+  map) opens on their mountain, and twenty-seven beaches are drawn, as the site draws them, for a place followed within 1 km of
   their sand (« Autour »), on their own page in Plages and in their sheet on the map, and in Mer for a surf spot within 1 km, under the name of the beach drawn: the code of the site's `src/lib/scene/` written again in Kotlin on the phone's canvas, with its data, its
   chance and its light. The mountain follows the hour of the section under it, the beach a ribbon of its own 72 hours, in Mer that of the page, where it takes the place
   of the living scene, the height of the tide its gauge gave being in the line under the ribbon (`SeaScene.line`); where it cannot be made, the scene comes back;
@@ -197,7 +197,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   lower (Gavarnie, Chamonix, Gresse; every hour). An hour is painted
   in layers out of the thread of the screen, one at a time and at most 1,100 pixels wide, then a frame only lays them
   down; the scene moves and stops as that of Mer does. A drawing that cannot be made leaves its page as it was without one.
-- The real places (`ui/scene/place/`): seventy-three views, the very files of the site (`assets/scene/place/`, 8.2 MB, all of them in the
+- The real places (`ui/scene/place/`): seventy-five views, the very files of the site (`assets/scene/place/`, 8.4 MB, all of them in the
   installation), made from the relief, the ground, the buildings and the trees the IGN measured; the code of the site's
   `src/lib/scene/place/` written again. A view is seven wide for four high: a wider box draws it higher and cuts it (`StillPicture.kt`).
   What each is read into, its trees, its shore, its colours and its ground at four hours are checked against the site's own figures

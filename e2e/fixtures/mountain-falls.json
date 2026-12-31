@@ -459,6 +459,8 @@
 {"id":"ski-font-romeu-pyrenees-2000-3859","footM":1717,"topM":2216,"villageM":1800,"snowedIn":[1718,1799]},
 {"id":"ski-domaine-de-saint-lary-6f5e","footM":1596,"topM":2471,"villageM":830,"snowedIn":null},
 {"id":"ski-metabief-2915","footM":1014,"topM":1422,"villageM":1000,"snowedIn":null},
-{"id":"ski-station-de-ski-de-super-besse-b8b6","footM":1281,"topM":1829,"villageM":1350,"snowedIn":[1282,1349]}
+{"id":"ski-station-de-ski-de-super-besse-b8b6","footM":1281,"topM":1829,"villageM":1350,"snowedIn":[1282,1349]},
+{"id":"ski-megeve-saint-gervais-6333","footM":805,"topM":2370,"villageM":1105,"snowedIn":[806,1104]},
+{"id":"ski-evasion-mont-blanc-8bfd","footM":805,"topM":2445,"villageM":1105,"snowedIn":[806,1104]}
 ]
 }
