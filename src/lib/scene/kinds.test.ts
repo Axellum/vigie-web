@@ -150,6 +150,10 @@ describe('the mountain a ski area is given', () => {
 		const pralognan = { footM: 1406, topM: 2356 },
 			own = { kind: 'high', lat: 45.377, lon: 6.728 } as const;
 		expect(snowOnView(own, pralognan, 1700)).toBe(1700);
+		// At the foot of the area, it is everywhere: the plateau would be half green.
+		const feclaz = { kind: 'gentle', lat: 45.641, lon: 5.985 } as const;
+		expect(snowOnView(feclaz, { footM: 1296, topM: 1529 }, 1296)).toBe(0);
+		expect(snowOnView(feclaz, { footM: 1296, topM: 1529 }, 1400)).toBe(1400);
 		expect(snowOnView(SCENES[0], pralognan, 1700)).toBe(1700);
 		expect(snowOnView({ ...own, lat: 46.16, lon: 6.67 }, pralognan, 1700)).toBe(
 			snowOnKind('high', pralognan, 1700)

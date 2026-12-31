@@ -270,6 +270,6 @@ test('« Our sources » says what is real in the beaches, and whose it is', asyn
 	await expect(words).toBeVisible();
 	await expect(words).toContainText('la marée ne s’y lit pas');
 	await expect(words).toContainText('Licence Ouverte 2.0');
-	await expect(words).toContainText('une autre plage de France');
+	await expect(words).toContainText('la vue d’une plage de France');
 	await expect(words).not.toContainText('SRTM');
 });

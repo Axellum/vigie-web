@@ -95,9 +95,15 @@ export function snowOnKind(
 }
 
 type Altitudes = Pick<SkiAreaSummary, 'footM' | 'topM'>;
-/** Where the snow of an area starts on the view it is given: at its real altitude on a view of its own, brought to that of another. */
-export const snowOnView = (view: SceneOf | MountainOfKind, area: Altitudes, fromM: number): number | null =>
-	'kind' in view && !mountainItself(view) ? snowOnKind(view.kind, area, fromM) : fromM;
+/**
+ * Where the snow of an area starts on the view it is given: at its real altitude on a view of its own, brought to that of another.
+ * Snow at the foot of the area is snow everywhere on both: nothing is known of it lower.
+ */
+export function snowOnView(view: SceneOf | MountainOfKind, area: Altitudes, fromM: number): number | null {
+	if (!('kind' in view)) return fromM;
+	if (!mountainItself(view)) return snowOnKind(view.kind, area, fromM);
+	return area.footM != null && fromM <= area.footM ? 0 : fromM;
+}
 
 /** The weather on that view: where the snow that falls turns to rain is brought to it too, else the flakes would reach its village. */
 export function weatherOnView(
