@@ -30,6 +30,7 @@ import fr.auxfilsdesidees.vigie.ui.Comfort
 import fr.auxfilsdesidees.vigie.ui.Motion
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.board.FamilyIcons
+import fr.auxfilsdesidees.vigie.ui.board.IconCertainty
 
 /**
  * The theme chosen in « Couleurs de l'appli » ([AppColorsStore]): its palette for every page ([VigieColors]), the colours of
@@ -48,6 +49,7 @@ fun VigieTheme(content: @Composable () -> Unit) {
   remember(settings) {
     settings.also {
       FamilyIcons.style = it.icons
+      IconCertainty.shown = it.iconCertainty
       Motion.off = it.still
       Units.follow(it)
     }

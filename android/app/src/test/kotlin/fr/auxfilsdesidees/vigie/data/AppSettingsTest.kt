@@ -45,9 +45,16 @@ class AppSettingsTest {
       AppSettings(
         order = moved(AppPage.entries, 3, 0), hidden = setOf(AppPage.Place), start = AppPage.Sea, icons = IconStyle.Badge,
         tapStrip = Tap.Nothing, tapRain = Tap.Day, idle = Idle.Cycle, idleMinutes = 5, seaTable = true,
-        detailsFull = true,
+        detailsFull = true, iconCertainty = true,
       )
     assertEquals(s, AppSettings.decode(AppSettings.encode(s)))
+  }
+
+  @Test
+  fun `the certainty of the icons is off until it is asked for`() {
+    assertFalse(AppSettings.DEFAULT.iconCertainty)
+    assertFalse(AppSettings.decode("""{"icons":"badge"}""").iconCertainty)
+    assertFalse("icon_certainty" in AppSettings.encode(AppSettings.DEFAULT))
   }
 
   @Test

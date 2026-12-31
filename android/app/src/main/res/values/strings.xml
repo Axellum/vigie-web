@@ -767,6 +767,9 @@
     <string name="look_details_title">Page Détails</string>
     <string name="look_details_full">Tout garder dans les détails</string>
     <string name="look_details_full_hint">Éteint, une seule carte dit ce qui vient dans les prochaines heures, et un seul dessin montre la pluie proche. Allumé, tout reste\u00A0: la pluie jusqu\'à midi, l\'heure par 5 minutes, les quarts d\'heure et le soleil par jour.</string>
+    <string name="look_certainty_title">À l\'essai</string>
+    <string name="look_certainty">Dire quand une icône n\'est pas sûre</string>
+    <string name="look_certainty_hint">D\'ici quatre à treize jours, un petit rond gris dans le coin de l\'icône quand moins de trois scénarios sur quatre du modèle européen vont dans son sens. Les «\u00A01 fois sur 3\u00A0» et «\u00A02 fois sur 3\u00A0» sont des ordres de grandeur, mesurés sur un seul automne. En France métropolitaine seulement.</string>
     <string name="look_sea_title">Page Mer</string>
     <string name="look_sea_table">Tableau heure par heure</string>
     <string name="look_sea_table_hint">Dans les onglets Plage et Vent, chaque heure en chiffres : le vent, les rafales, les vagues et la marée, avec l\'air et la pluie dans Plage, la direction du vent dans Vent. Il suit l\'heure choisie sur la frise.</string>
