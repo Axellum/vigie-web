@@ -152,8 +152,8 @@ private enum class Tab(@StringRes val label: Int, val page: AppPage) {
  * The tabs switch instantly (no animation, by taste); back returns to the Accueil before it leaves the app.
  * No place followed yet: the first-launch steps instead. Accueil and
  * Détails swipe between the followed places; Heures and Mer show the place shown last (their frise and cards keep the finger).
- * The gear opens [onSettings], « Choisir des spots » and the menu of the places [onPlaces]; the warning banner and the warning mark of the head open [onWarnings];
- * the map button of the head, beside the gear, opens the sea map ([onMap]); « Personnaliser cet accueil », under the Accueil, its settings ([onHomeLook]). The bell of the head opens « Mes alertes »
+ * The gear opens [onSettings], « Choisir des spots » [onSpots], and the menu of the places [onAddPlace] and [onPlaces]; the warning banner and the warning mark of the head open [onWarnings];
+ * the map button of the head, beside the gear, opens the sea map ([onMap]); « Personnaliser cet accueil », under the Accueil, its settings ([onHomeLook]). The bell of the head opens « Alertes »
  * ([onAlerts]); the rain of a place has its button on the rain tile and in the Détails, which opens the sheet of its rain
  * alert. A touch on the strips of the Accueil opens the page of that day ([onDay]). A rain notification touched shows the Détails of its place ([HomeViewModel.detailsAsked]). A build without a
  * Firebase config (the CI's) has neither bell nor rain alert.
@@ -165,6 +165,8 @@ fun VigieApp(
   nearby: NearbyViewModel,
   onSettings: () -> Unit,
   onPlaces: () -> Unit,
+  onAddPlace: () -> Unit,
+  onSpots: () -> Unit,
   onHomeLook: () -> Unit,
   onWarnings: () -> Unit,
   onMap: () -> Unit,
@@ -244,11 +246,11 @@ fun VigieApp(
   val comingRoutes: (Long) -> List<Pair<SavedRoute, RouteSchedule?>> = remember(savedRoutes) { { now -> RouteStore.leavingSoon(savedRoutes, now) + savedRoutes.take(1).map { it to null } } }
   CompositionLocalProvider(
     LocalOpenMap provides onMap,
-    LocalPlacesMenu provides PlacesMenuLink(app, viewModel::select, onMap, onPlaces),
+    LocalPlacesMenu provides PlacesMenuLink(app, viewModel::select, onAddPlace, onMap, onPlaces),
     LocalHeadBell provides bell,
     LocalOpenRain provides openRain,
     LocalOpenDay provides onDay,
-    LocalOpenPlaces provides onPlaces,
+    LocalOpenSpots provides onSpots,
     LocalOpenBeach provides { b ->
       val holder = b.holder
       if (holder == null) b.spot?.let(onSpot)
@@ -334,7 +336,7 @@ private fun LeftAlone(settings: AppSettings, tab: Tab, first: Tab, onTab: (Tab) 
   }
 }
 
-/** The bell of the head of the card: how many alerts are on (rain, gusts, hail, slots, snow), and « Mes alertes ». */
+/** The bell of the head of the card: how many alerts are on (rain, gusts, hail, slots, snow), and « Alertes ». */
 private class HeadBellLink(val on: Int, val open: () -> Unit)
 
 /** The bell of the head, on every tab; null without notifications. */
@@ -349,14 +351,14 @@ private val LocalOpenDay = staticCompositionLocalOf<(String, Long, Long?) -> Uni
 /** Opens the sheet of the gusts and the hail of a place (G2); null without notifications. */
 private val LocalOpenGust = staticCompositionLocalOf<((GustAsk) -> Unit)?> { null }
 
-/** The menu of the places under the name in the head: the places with their weather, the map and « Mes lieux ». */
-private class PlacesMenuLink(val app: AppState, val select: (Int) -> Unit, val onMap: () -> Unit, val onManage: () -> Unit)
+/** The menu of the places under the name in the head: the places with their weather, « Ajouter un lieu », the map and « Lieux ». */
+private class PlacesMenuLink(val app: AppState, val select: (Int) -> Unit, val onAdd: () -> Unit, val onMap: () -> Unit, val onManage: () -> Unit)
 
 /** The menu of the places, on every tab; none in a preview. */
 private val LocalPlacesMenu = compositionLocalOf<PlacesMenuLink?> { null }
 
-/** Opens « Mes lieux », where the spots of a place are chosen. */
-private val LocalOpenPlaces = staticCompositionLocalOf<() -> Unit> { {} }
+/** Opens « Plages et spots », where the spots of a place are chosen. */
+private val LocalOpenSpots = staticCompositionLocalOf<() -> Unit> { {} }
 
 /** Opens a followed beach: the fourth tab of the place that shows it, or its sheet on the map. */
 private val LocalOpenBeach = staticCompositionLocalOf<(FollowedBeach) -> Unit> { {} }
@@ -728,6 +730,10 @@ private fun HeadRow(
                   open = false
                   menu.select(it)
                 },
+                onAdd = {
+                  open = false
+                  menu.onAdd()
+                },
                 onMap = {
                   open = false
                   menu.onMap()
@@ -938,7 +944,7 @@ private fun HomeTab(
   // Only the block « Jour et heures » chooses an hour: without it the whole page is now.
   val then = if (board && HomeBlock.DayHours in look.drawn) homeThen(state, chosen) else null
   // The other pages show the place shown last: this one, even touched while it slides in.
-  val openPlaces = LocalOpenPlaces.current
+  val openSpots = LocalOpenSpots.current
   val opens =
     HomeOpens(
       hours = {
@@ -949,7 +955,7 @@ private fun HomeTab(
         onSelect()
         onTab(Tab.Sea)
       },
-      places = openPlaces,
+      spots = openSpots,
       trip = { trip, leavesUtc -> openSavedRoute(trip, GoBlock.WAY, leavesUtc) },
       beach = LocalOpenBeach.current,
       area = LocalOpenArea.current,
@@ -1042,7 +1048,7 @@ private fun SeaTab(
   if (ids.isEmpty()) {
     CardHead(state, tab, onTab, null, onSettings, onWarnings)
     Text(stringResource(R.string.sea_none_followed, Words.near(snap.place.nearName)), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
-    AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), LocalOpenPlaces.current)
+    AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), LocalOpenSpots.current)
     return
   }
   var shown by rememberSaveable(place.key) { mutableIntStateOf(0) }
@@ -1106,7 +1112,7 @@ private fun SeaTab(
       head = { hour -> HeadRow(state, readNote(state, now), said, null, false, null, onSettings, onWarnings, { onTab(Tab.Hours) }, CoverHead(hour)) },
       pages = { PagesBar(state, tab, onTab) },
     ) {
-      AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), LocalOpenPlaces.current)
+      AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), LocalOpenSpots.current)
     }
     return
   }
@@ -1127,7 +1133,7 @@ private fun SeaTab(
       onHours = onHours,
     )
   }
-  AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), LocalOpenPlaces.current)
+  AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), LocalOpenSpots.current)
 }
 
 /** « Plus suivi : … » after the star of a beach's tab, and what « Annuler » puts back. */

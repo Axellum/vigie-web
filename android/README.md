@@ -57,12 +57,17 @@ The user chooses the places and their spots; two home screen widgets show one of
   Accueil), « Relevé à 14 h 36 » (on a line of its own when the read is old or failed), the mark of the warnings (a
   green check when none is in force; not read, or no source here: a line of words too) and the gear, over the bar Accueil · Détails · Heures · Mer. Everything scrolls; a tab is changed at the
   top of the page.
+- « Réglages », one page a subject (the author's choice of 31/12/2026): Lieux (and from there Plages et spots, Domaines skiables),
+  Alertes (the bell of each place, « Mes alertes », then Déjà reçues), Trajets réguliers; Accueil (its blocks, each opening its own settings: Heures, Jours,
+  Jour et heures), Pages (the bar, the opening page, what the Détails and the Mer show, what a touch opens, the screen left alone), Apparence,
+  Unités; Compte et confidentialité; then the version, the terms and the source code on one line. `SettingsPlacesTest` lists every field of
+  `AppSettings`, `AppColors` and `HomeLook` with the page that changes it: a new one fails there until it has its page.
 - Places and spots: the first launch asks for a place (search, or the phone's approximate position rounded to about
   1 km, asked only when touched), then offers the nearest spots, those within 60 km ticked (three at most). Later, the
-  gear in the head of the card opens « Réglages », then « Mes lieux »: the followed places (touch one to show it, drag it by its
-  handle, cross to stop
-  following it, « Ajouter un lieu »), the spots of the shown place (the curve puts one first: the frise draws it) and the
-  nearest other spots. Accueil and Détails swipe between the places; Heures and Mer show the place shown last. The
+  gear in the head of the card opens « Réglages », then « Lieux »: the followed places (touch one to show it, drag it by its
+  handle, pencil for its name and its picture, cross to stop
+  following it, « Ajouter un lieu », also in the menu of the places on the Accueil), then « Plages et spots » (the spots of a place, the
+  curve puts one first: the frise draws it, and the nearest other ones) and « Domaines skiables ». Accueil and Détails swipe between the places; Heures and Mer show the place shown last. The
   search puts the places of France first (the site ranks equal matches by population).
 - « Ici » follows the phone: « Utiliser ma position » makes the place « Ici » (one at most), whose point is read again
   each time the app comes to the front, then every 5 minutes while it stays there and when a page is pulled down, once a
@@ -101,7 +106,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   The added blocks (`ui/HomeExtraBlocks.kt`): a day and its hours, the frise of Heures itself (`ui/DayScreen.kt`); the
   tide, the water, the surf and the swell of the first beach followed; the 0 °C, the avalanches and the snow ahead of the
   area kept or nearest. They read what the Mer and Pistes pages read, only when shown; a block with nothing to say at a
-  place leaves its room, and the settings say why. The same page lists the followed beaches over 60 km away, which « J'y vais ou pas ? »
+  place leaves its room, and the settings say why. How the hours and the days are drawn is behind their block (`ui/HomeStripScreen.kt`), as are the lines of the day and its hours. The same page lists the followed beaches over 60 km away, which « J'y vais ou pas ? »
   does not answer for (`GoOrNot.onHome`), each with a switch that keeps it there all the same; one that is kept
   is on the list at any place, however near, to be taken back: they alone at a place that is itself at a beach or whose Accueil is without the block.
 - The saved trip of « J'y vais ou pas ? » is answered for a trip that leaves now, or, from the lead time of its schedule on, for that
@@ -131,8 +136,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   gusts (those of the weather at the beach where the spot has none, as in the sentence, the tables and the tiles of Surf
   and Vent: `SeaScene.windAt`, `gustAt`), the nights; one cursor, moved by a finger, the arrows of its pill or « Maintenant », and the tiles read the
   hour it is on; under it one line of that hour, the sky, the air, what it feels like, the rain and, where the beach is
-  drawn, the height of the water (chosen by the author on 2026-12-30); for who asks for it in « Accueil » of the settings
-  (« Page Mer »), the card's table of the hours (`marineTable`: air, rain, wind, gusts, waves, tide) centred on
+  drawn, the height of the water (chosen by the author on 2026-12-30); for who asks for it in « Pages » of the settings
+  (« Mer : tableau heure par heure »), the card's table of the hours (`marineTable`: air, rain, wind, gusts, waves, tide) centred on
   that hour, a touch on a column choosing it; six tiles (waves and the state of the sea, swell, wind and whether it
   blows from the sea or the land, the baïnes from three hours before to three hours after low water on the coast from
   Charente-Maritime to the Basque Country, the class of the water of its monitored bathing site, its lifeguards, else
@@ -315,7 +320,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   drawn again when the hour it writes large is over, and not only every half hour. A rain only the radar sees is « en
   cours », with no made-up end. It has no clock: « Vigie · Horloge & Flash » has one. Same choice of place and refresh as
   « Vigie · mon lieu »; an old copy says its age on the first page, in place of the hour.
-- Notifications, without an account: in « Mes lieux », each place has a bell (« dès le jaune », « orange
+- Notifications, without an account: in « Alertes », each place has a bell (« dès le jaune », « orange
   et rouge », « rouge seulement », « jamais »). The first bell asks Android's permission (Android 13 and later), then
   the phone registers with the site (`/account/app/device`, see the site's `docs/configuration.md`) with its Firebase
   Cloud Messaging token, and gets a secret it keeps in its private preferences. Each change sends every place with a
@@ -323,17 +328,17 @@ The user chooses the places and their spots; two home screen widgets show one of
   site sends a warning that touches a place once, red ones in their own category; touched, the notification opens the
   warnings of that place. A failed sync is tried again in the background (WorkManager), and the places are sent again
   once a day while a bell is on (the site forgets a phone it has not heard of for 60 days). The part « Notifications »
-  of the same page says what the site keeps, sends a test and opens Android's settings of the app's notifications
+  of the same page sends a test, says what the site keeps and opens Android's settings of the app's notifications
   (sound, vibration, each category).
 - Rain alerts, without an account (sketches B1, C1, D1 and D2 chosen on 2026-11-30): the site warns before the rain
   starts at a saved place, from the API's nowcast (Météo-France's PIAF in metropolitan France and Corsica, its radar
   extended by Vigie in Martinique and Guadeloupe), once per shower, nothing from 22:00 to 07:00, 6 at most a day. The
   rain tile of the Accueil has « Me prévenir » (« Prévenu · 15 min » once set), as has the calm card of the Détails, and the Détails « Me prévenir avant la
   pluie », under the rain: they open the sheet of the place (5, 10, 15, 20 or 30 minutes before, 15 by default). The
-  bell of the head of the card, with the number of alerts on, opens « Mes alertes »: each alert with its state as the
+  bell of the head of the card, with the number of alerts on, opens « Alertes », which has « Mes alertes »: each alert with its state as the
   site sees it (active and when the rain was read, paused when it could not be read, outside the nowcast, waiting for
   its first reading, switched off), a switch, « + Nouvelle alerte » (what, where, how long before; the other kinds of
-  alert greyed, « bientôt ») and what they told in 30 days. « Ici » takes none: Vigie never follows the phone for the
+  alert greyed, « bientôt »); what they told in 30 days is on « Déjà reçues », from there. « Ici » takes none: Vigie never follows the phone for the
   rain, and the sheet offers to save the place instead. A place with an alert is sent as a place with a bell, with
   `minLevel: "NONE"` when its bell is off, then its rule at `/account/app/alerts` (see the site's
   `docs/configuration.md`); an alert switched off leaves the site, with what it told. A site from before the rain
@@ -390,7 +395,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   (WorkManager).
 - Colours and words follow the visual charter shared by the Vigie tools (sky gradient, dark glass cards, one colour per
   meaning, a word always next to a colour).
-- « Couleurs », under « Apparence » in « Réglages », chooses the theme of every page:
+- « Apparence », in « Réglages », chooses the theme of every page:
   « Ciel Vigie » (the charter, by default), « Nuit » (the widgets' dark glass), « Clair » (the light theme of the Home
   Assistant card) or Material You (the wallpaper's colours from Android 12, a water green before; light or dark as the
   phone, or always one of them). Every page reads `VigieColors`, a state set by `VigieTheme`; the drawn sky keeps its own
@@ -457,8 +462,8 @@ Write it again when the start or the map change much; an old profile still works
 Nothing goes to Google for the crash reports before the person says yes, nor after a no, nor without an answer
 (`crash/CrashReports.kt`). « Envoyer les rapports de plantage ? » comes once over the Accueil: after the steps of the first
 launch, or at the first opening by the app's icon of a version that did not ask yet, never when a notification, a widget or
-a shared route opened the app. The answer changes in « Réglages », « Confidentialité », « Envoyer les rapports de plantage »
-(“Settings”, “Privacy”, “Send crash reports”). Only the release build made with the Firebase config has anything to send,
+a shared route opened the app. The answer changes in « Réglages », « Compte et confidentialité », « Envoyer les rapports de plantage »
+(“Settings”, “Account and privacy”, “Send crash reports”). Only the release build made with the Firebase config has anything to send,
 hence the question and the setting (`fr.auxfilsdesidees.vigie.crash_reports`, set in `app/build.gradle.kts`): never the
 debug, benchmark or profiling builds.
 
@@ -582,11 +587,15 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `crash/Crashlytics.kt` | Firebase Crashlytics as that consent drives it: on, off |
 | `crash/CrashFiles.kt` | what Crashlytics and Google's queue keep on the phone, deleted before Firebase starts or after a no |
 | `ui/CrashReportsSheet.kt` | the question, over the Accueil |
-| `ui/SettingsScreen.kt` | « Réglages », its headings, and « Pages »; the shared pieces (preview, lists in order) are in `ui/SettingsPieces.kt` |
-| `ui/PlacesScreen.kt` | « Mes lieux », and the place search shared with the first launch |
-| `ui/BellsSection.kt` | the bell of each place, its four choices, and the part « Notifications » of that page |
+| `ui/SettingsScreen.kt` | « Réglages », its lines, « Pages » and « Unités »; the shared pieces (preview, lines, lists in order, choices) are in `ui/SettingsPieces.kt` |
+| `ui/PlacesScreen.kt` | « Lieux », « Ajouter un lieu », « Plages et spots », « Domaines skiables », and the place search shared with the first launch |
+| `ui/HomeLookScreen.kt`, `ui/HomeStripScreen.kt` | « Accueil » of the settings: its blocks; how the hours and the days are drawn, the lines of the day and its hours |
+| `ui/AlertsScreen.kt` | « Alertes »: the bells, « Mes alertes », the test and the sound; « Déjà reçues » |
+| `ui/RoutesScreen.kt` | « Trajets réguliers »: the saved trips |
+| `ui/AccountScreen.kt` | « Compte et confidentialité »: the account, the crash reports, the privacy page |
+| `ui/BellsSection.kt` | the bell of a place, its four choices, what is said under them |
 | `notify/Bells.kt` | what the site is told about the bells and the alerts (rain, slots, snow), the requests, the sync; the place a notification names (tested on the JVM) |
-| `ui/RainAlerts.kt` | the rain alerts: the bell of the head, « Mes alertes », the sheet of a new alert or of a place, the buttons of the rain tile and of the Détails |
+| `ui/RainAlerts.kt` | the rain alerts: the bell of the head, their lines in « Mes alertes », the sheet of a new alert or of a place, the buttons of the rain tile and of the Détails |
 | `ui/RainWords.kt` | the words of the rain alerts: each state, what they told, the summaries (tested on the JVM) |
 | `ui/SpotAlerts.kt` | the alerts on a spot or a ski area: their sheets, their questions in « + Nouvelle alerte », their lines of « Mes alertes » |
 | `ui/SpotWords.kt` | the words of those alerts: each state, what they told, the summaries (tested on the JVM) |

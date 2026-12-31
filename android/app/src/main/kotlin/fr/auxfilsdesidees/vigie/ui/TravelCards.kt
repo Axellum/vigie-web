@@ -57,7 +57,7 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 /**
  * The card of a journey of « Ici » at the top of its Accueil (sketch B of the voyage plan): « Bienvenue en Martinique » on
  * arriving, with the time there, the official warnings and what there is around, and a button that gives « Ici » its bell
- * (Android's permission first, as in « Mes lieux »); back home, « Vous êtes rentrés ? » to take that bell away. Nothing
+ * (Android's permission first, as in « Alertes »); back home, « Vous êtes rentrés ? » to take that bell away. Nothing
  * when [travel] has no card.
  */
 @Composable

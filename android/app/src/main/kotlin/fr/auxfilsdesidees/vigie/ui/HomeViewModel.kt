@@ -132,6 +132,8 @@ data class BellsUi(
   val busy: Boolean = false,
   val testing: Boolean = false,
   val test: TestNote? = null,
+  /** Whether the alerts are being asked ([HomeViewModel.openAlerts]); the server may keep none of this phone: [alerts] then stays null. */
+  val reading: Boolean = false,
   val alerts: AlertList? = null,
   val rainError: String? = null,
 )
@@ -803,7 +805,7 @@ class HomeViewModel(
    */
   class Unstarred(val before: Choices, val after: Choices, val place: String)
 
-  /** The star taken away from a spot on the map: as its cross in « Mes lieux », wherever it is followed. */
+  /** The star taken away from a spot on the map: as its cross in « Plages et spots », wherever it is followed. */
   fun unstarSpot(spotId: String): Unstarred? {
     val choices = _app.value.choices
     val holder = choices.places.firstOrNull { spotId in it.spots || spotId in it.parked } ?: return null
@@ -813,7 +815,7 @@ class HomeViewModel(
     return Unstarred(choices, next, holder.key)
   }
 
-  /** The star taken away from a town on the map: the place is no longer followed, its spots with it, as its cross in « Mes lieux ». */
+  /** The star taken away from a town on the map: the place is no longer followed, its spots with it, as its cross in « Lieux ». */
   fun unstarTown(key: String): Unstarred? {
     val before = _app.value.choices
     val index = before.places.indexOfFirst { it.key == key }
@@ -992,6 +994,7 @@ class HomeViewModel(
   fun openAlerts() {
     val choices = _app.value.choices
     if (!choices.anyAlert) return
+    _bells.update { it.copy(reading = true) }
     viewModelScope.launch {
       val result =
         try {
@@ -1014,6 +1017,7 @@ class HomeViewModel(
           _bells.update { it.copy(rainError = text) }
         },
       )
+      _bells.update { it.copy(reading = false) }
     }
   }
 

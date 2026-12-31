@@ -12,12 +12,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,8 +23,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,9 +54,8 @@ import fr.auxfilsdesidees.vigie.notify.VigieNotifications.Muted
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
- * The bells of the places (sketch B of the notifications, chosen by the author): a pill at the end of each place's line
- * says what it warns for, touching it opens the four choices, and a « Notifications » part says what the server keeps,
- * sends a test and opens Android's settings of the app's notifications.
+ * The bells of the places (sketch B of the notifications, chosen by the author), in « Alertes »: a pill at the end of each place's line says
+ * what it warns for, the line touched opens the four choices, and under them is said what the server keeps ([BellsSaid]).
  */
 @StringRes
 internal fun bellLabel(bell: Bell?): Int =
@@ -72,26 +66,25 @@ internal fun bellLabel(bell: Bell?): Int =
     null -> R.string.bell_never
   }
 
-/** The pill of a place's bell: the colour of the lowest level it rings for, grey and struck for « jamais ». */
+/** The bell of a place, the whole line to touch: its name, and a pill in the colour of the lowest level it rings for, grey and struck for « jamais ». */
 @Composable
-internal fun BellPill(bell: Bell?, place: String, onClick: () -> Unit) {
+internal fun BellRow(place: String, bell: Bell?, onClick: () -> Unit) {
   val fill = if (bell == null) VigieColors.Rule else VigieColors.warning(bell.name)
   val ink = if (bell == null) VigieColors.Text else VigieColors.OnPill
   val label = stringResource(bellLabel(bell))
   val described = stringResource(R.string.bell_of, place, label)
-  // The pill is drawn small, the touch area stays 48 dp high.
-  Box(
-    Modifier.heightIn(min = 48.dp)
-      .clip(RoundedCornerShape(12.dp))
+  Row(
+    Modifier.fillMaxWidth()
+      .clip(RoundedCornerShape(8.dp))
       .clickable(role = Role.Button, onClick = onClick)
       .semantics(mergeDescendants = true) { contentDescription = described }
-      .padding(horizontal = 4.dp),
-    contentAlignment = Alignment.Center,
+      .heightIn(min = 52.dp)
+      .padding(horizontal = 4.dp, vertical = 4.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    Row(
-      Modifier.background(fill, RoundedCornerShape(50)).padding(start = 8.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Text(place, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    Row(Modifier.background(fill, RoundedCornerShape(50)).padding(start = 8.dp, end = 10.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
       Icon(painterResource(if (bell == null) R.drawable.ic_bell_off else R.drawable.ic_bell), contentDescription = null, tint = ink, modifier = Modifier.size(15.dp))
       Spacer(Modifier.width(4.dp))
       Text(label, color = ink, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -121,19 +114,7 @@ internal fun BellDialog(place: String, bell: Bell?, onChoose: (Bell?) -> Unit, o
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(stringResource(label), color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Switch(
-              checked = on,
-              onCheckedChange = null,
-              colors =
-                SwitchDefaults.colors(
-                  checkedThumbColor = VigieColors.OnPill,
-                  checkedTrackColor = VigieColors.Accent,
-                  checkedBorderColor = VigieColors.Accent,
-                  uncheckedThumbColor = VigieColors.Text3,
-                  uncheckedTrackColor = VigieColors.Track,
-                  uncheckedBorderColor = VigieColors.Track,
-                ),
-            )
+            GreenSwitch(on)
           }
         }
         Text(stringResource(R.string.bell_circle), color = VigieColors.Text3, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
@@ -171,43 +152,38 @@ internal fun TestSentLine(muted: Muted) {
 }
 
 /**
- * The part « Notifications » of the page of the places: what the server keeps for this phone (or why not), the result of
- * a test, the test and Android's settings of the app's notifications, and what leaves the phone. [onlyRed]: every bell is
- * for the red alerts alone. [denied]: the person just refused Android's permission, so the bell stayed off.
+ * What the bells of the official warnings do, under them: what the server keeps for this phone, or why not. [onlyRed]: every bell is for the
+ * red alerts alone. [denied]: the person just refused Android's permission, so the bell stayed off.
  */
 @Composable
-internal fun NotificationsSection(bells: BellsUi, belled: Int, onlyRed: Boolean, denied: Boolean, onTest: () -> Unit) {
-  val context = LocalContext.current
-  val muted = mutedNow()
-  Section(stringResource(R.string.notify_header))
-  Glass {
-    val state = bells.state
-    when {
-      muted == Muted.All && denied -> Line(stringResource(R.string.notify_denied), VigieColors.Warning)
-      belled == 0 -> Line(stringResource(R.string.notify_none), VigieColors.Text2)
-      muted == Muted.All -> Line(stringResource(R.string.notify_blocked), VigieColors.Warning)
-      bells.busy -> Line(stringResource(R.string.notify_busy), VigieColors.Text2)
-      state is BellState.Failed -> Line(state.message, VigieColors.Warning)
-      // Nothing of what these bells ask for would come: the line below alone.
-      onlyRed && muted == Muted.Red -> Unit
-      else -> Line(pluralStringResource(R.plurals.notify_on, belled, belled), VigieColors.Text)
-    }
-    if (belled > 0 && muted == Muted.Red) Line(stringResource(R.string.notify_red_off), VigieColors.Warning)
-    if (belled > 0 && muted == Muted.Others) Line(stringResource(R.string.notify_others_off), VigieColors.Warning)
-    when (val note = bells.test) {
+internal fun BellsSaid(bells: BellsUi, belled: Int, onlyRed: Boolean, denied: Boolean, muted: Muted) {
+  val state = bells.state
+  when {
+    muted == Muted.All && denied -> Line(stringResource(R.string.notify_denied), VigieColors.Warning)
+    belled == 0 -> Line(stringResource(R.string.notify_none), VigieColors.Text2)
+    muted == Muted.All -> Line(stringResource(R.string.notify_blocked), VigieColors.Warning)
+    bells.busy -> Line(stringResource(R.string.notify_busy), VigieColors.Text2)
+    state is BellState.Failed -> Line(state.message, VigieColors.Warning)
+    // Nothing of what these bells ask for would come: the line below alone.
+    onlyRed && muted == Muted.Red -> Unit
+    else -> Line(pluralStringResource(R.plurals.notify_on, belled, belled), VigieColors.Text2)
+  }
+  if (belled > 0 && muted == Muted.Red) Line(stringResource(R.string.notify_red_off), VigieColors.Warning)
+  if (belled > 0 && muted == Muted.Others) Line(stringResource(R.string.notify_others_off), VigieColors.Warning)
+}
+
+/** The result of the test asked in « Alertes », under its line; nothing before one. */
+@Composable
+internal fun TestSaid(note: TestNote?, muted: Muted) {
+  if (note == null) return
+  Box(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)) {
+    when (note) {
       TestNote.Sent -> TestSentLine(muted)
       TestNote.NotSent -> Line(stringResource(R.string.notify_test_none), VigieColors.Warning)
       TestNote.Forgotten -> Line(stringResource(R.string.notify_test_forgotten), VigieColors.Text2)
       is TestNote.Failed -> Line(note.message, VigieColors.Warning)
-      null -> {}
-    }
-    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      val half = Modifier.weight(1f).fillMaxHeight()
-      GhostButton(stringResource(R.string.notify_test), enabled = belled > 0 && !bells.busy && !bells.testing, half, onTest)
-      GhostButton(stringResource(R.string.notify_settings), enabled = true, half) { openNotificationSettings(context) }
     }
   }
-  Credits(stringResource(R.string.notify_privacy))
 }
 
 @Composable
@@ -240,7 +216,7 @@ internal fun GhostButton(label: String, enabled: Boolean, modifier: Modifier = M
 }
 
 /** Android's page of the app's notifications (sound, vibration, each category); the app's page before Android 8. */
-private fun openNotificationSettings(context: Context) {
+internal fun openNotificationSettings(context: Context) {
   val intent =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)

@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -9,6 +10,9 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -83,17 +87,72 @@ internal fun SettingsHead(@StringRes title: Int, onBack: () -> Unit) {
   }
 }
 
-/** A line that opens a page: its name, what is chosen now, the chevron. */
+/** A page of the settings: its head, whose arrow comes back in sight once the page has moved ([SkyPage]), then its [content]. */
 @Composable
-internal fun LinkRow(label: String, value: String, onClick: () -> Unit) {
+internal fun SettingsPage(@StringRes title: Int, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+  SkyPage(onBack = onBack) {
+    SettingsHead(title, onBack)
+    content()
+  }
+}
+
+/**
+ * A line that opens a page: its [icon], its name, what is chosen there now, under the name ([sub], a line taller) or at its end ([value]), and
+ * the chevron.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun LinkRow(label: String, value: String = "", @DrawableRes icon: Int? = null, sub: String? = null, onClick: () -> Unit) {
   Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 4.dp),
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = if (sub != null) 64.dp else 52.dp).padding(horizontal = 4.dp, vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(label, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-    Text(value, color = VigieColors.Text3, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
+    if (icon != null) {
+      Icon(painterResource(icon), contentDescription = null, tint = VigieColors.Text2, modifier = Modifier.size(24.dp))
+      Spacer(Modifier.width(14.dp))
+    }
+    Column(Modifier.weight(1f)) {
+      // Under the name where both do not hold on a line: large text, a narrow phone.
+      FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 8.dp))
+        if (value.isNotEmpty()) Text(value, color = VigieColors.Text3, style = MaterialTheme.typography.bodyMedium)
+      }
+      if (!sub.isNullOrEmpty()) Text(sub, color = VigieColors.Text3, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
     Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.padding(start = 4.dp).size(16.dp))
   }
+}
+
+/** A line that does something at once: its name alone, greyed when it cannot. */
+@Composable
+internal fun TapRow(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+  Box(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 4.dp, vertical = 4.dp),
+    contentAlignment = Alignment.CenterStart,
+  ) {
+    Text(label, color = if (enabled) VigieColors.Text else VigieColors.Text3, style = MaterialTheme.typography.bodyLarge)
+  }
+}
+
+/** Lines one under the other, with a [RowRule] between two, and the line of the page at their end. */
+@Composable
+internal fun LineList(content: @Composable ColumnScope.() -> Unit) {
+  Column(Modifier.fillMaxWidth().endLine(LocalBleed.current).padding(vertical = 2.dp), content = content)
+}
+
+/** The title of a list its lines are dragged in ([OrderedRows]), and how. */
+@Composable
+internal fun OrderTitle(@StringRes title: Int) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    BlockTitle(stringResource(title))
+    Text(stringResource(R.string.order_hint), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(top = 6.dp))
+  }
+}
+
+/** What a setting does, small under it. */
+@Composable
+internal fun SettingHint(@StringRes text: Int) {
+  Text(stringResource(text), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
@@ -101,13 +160,13 @@ internal fun RowRule() {
   HorizontalDivider(color = VigieColors.GlassBorder)
 }
 
-/** The switch of the settings, green when it is on (what is chosen). */
+/** The switch of the settings, green when it is on (what is chosen). [onChange]: where its row does something else; null, the row is what is touched. */
 @Composable
-internal fun GreenSwitch(on: Boolean, enabled: Boolean) {
+internal fun GreenSwitch(on: Boolean, enabled: Boolean = true, onChange: ((Boolean) -> Unit)? = null) {
   val green = BoardPalette.current.accent
   Switch(
     checked = on,
-    onCheckedChange = null,
+    onCheckedChange = onChange,
     enabled = enabled,
     colors =
       SwitchDefaults.colors(
@@ -124,21 +183,55 @@ internal fun GreenSwitch(on: Boolean, enabled: Boolean) {
   )
 }
 
-/** One choice among a few, side by side: the one chosen ringed in green over its veil. */
+/**
+ * How many choices stand on a row [width] px wide, [gap] apart, each at least as wide as the longest word of all ([least], the least width of
+ * each): all of them when they hold, else even rows, five as three and two.
+ */
+internal fun rowOf(least: List<Int>, width: Int, gap: Int): Int {
+  val n = least.size
+  if (n < 2) return 1
+  val widest = least.max()
+  val most = (n downTo 2).firstOrNull { widest * it + gap * (it - 1) <= width } ?: 1
+  val rows = (n + most - 1) / most
+  return (n + rows - 1) / rows
+}
+
+/** One choice among a few, of the same width side by side and as tall as the tallest; on more rows where a word would be cut ([rowOf]). */
+@Composable
+internal fun ChoiceRows(content: @Composable () -> Unit) {
+  Layout(content, Modifier.fillMaxWidth().selectableGroup()) { options, c ->
+    val gap = 6.dp.roundToPx()
+    val rows = options.chunked(rowOf(options.map { it.minIntrinsicWidth(Constraints.Infinity) }, c.maxWidth, gap))
+    val laid =
+      rows.map { row ->
+        val w = (c.maxWidth - gap * (row.size - 1)) / row.size
+        val h = row.maxOf { it.maxIntrinsicHeight(w) }
+        row.map { it.measure(Constraints.fixed(w, h)) }
+      }
+    layout(c.maxWidth, laid.sumOf { it.first().height } + gap * (laid.size - 1).coerceAtLeast(0)) {
+      var y = 0
+      laid.forEach { row ->
+        row.forEachIndexed { i, p -> p.placeRelative(i * (p.width + gap), y) }
+        y += row.first().height + gap
+      }
+    }
+  }
+}
+
+/** One choice among a few, side by side ([ChoiceRows]): the one chosen ringed in green over its veil. */
 @Composable
 internal fun <T> Pills(options: List<T>, chosen: T, label: @Composable (T) -> String, onChoose: (T) -> Unit) {
-  Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+  ChoiceRows {
     options.forEach { o ->
       val on = o == chosen
       val shape = RoundedCornerShape(12.dp)
       Box(
-        Modifier.weight(1f)
-          .clip(shape)
+        Modifier.clip(shape)
           .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.08f), shape)
           .border(1.5.dp, if (on) chosenEdge else Color.Transparent, shape)
           .selectable(selected = on, role = Role.RadioButton) { onChoose(o) }
           .heightIn(min = 44.dp)
-          .padding(horizontal = 4.dp),
+          .padding(horizontal = 4.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
       ) {
         Text(label(o), color = if (on) chosenWords else VigieColors.Text, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, textAlign = TextAlign.Center)
@@ -256,14 +349,17 @@ internal fun <T> OrderedRows(items: List<T>, id: (T) -> String, name: @Composabl
   }
 }
 
-/** A setting on or off: its name and its switch, the whole row to tap; [enabled] false keeps it as it is (the last block). */
+/** A setting on or off: its name, what it does ([hint]) and its switch, the whole row to tap; [enabled] false keeps it as it is (the last block). */
 @Composable
-internal fun SwitchRow(label: String, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, on: Boolean, enabled: Boolean = true, hint: String? = null, onChange: (Boolean) -> Unit) {
   Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).toggleable(value = on, enabled = enabled, role = Role.Switch) { onChange(it) }.heightIn(min = 48.dp).padding(horizontal = 4.dp),
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).toggleable(value = on, enabled = enabled, role = Role.Switch) { onChange(it) }.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = if (hint != null) 8.dp else 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(label, color = if (on) VigieColors.Text else VigieColors.Text3, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    Column(Modifier.weight(1f)) {
+      Text(label, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge)
+      if (hint != null) Text(hint, color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+    }
     Spacer(Modifier.width(8.dp))
     GreenSwitch(on, enabled)
   }
@@ -297,7 +393,8 @@ internal fun LookPreview(viewModel: HomeViewModel, sea: SeaViewModel, nearby: Ne
     verticalArrangement = Arrangement.spacedBy(6.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    Box(Modifier.fillMaxWidth()) { BlockTitle(title) }
+    // In the middle: the way back of the page, once its head is gone, stands over the corner.
+    Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp), contentAlignment = Alignment.Center) { BlockTitle(title) }
     // Drawn afresh when a unit changes: the blocks keep the words they have written.
     val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
     val look = lookAt(place)

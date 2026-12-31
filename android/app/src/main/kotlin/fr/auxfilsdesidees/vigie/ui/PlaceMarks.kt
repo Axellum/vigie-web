@@ -105,12 +105,13 @@ internal fun placeTint(f: FollowedPlace?): Color = if (f?.place?.here == true) V
  * « lieu suivi », then its region when it has one.
  */
 @Composable
-internal fun placeSub(f: FollowedPlace): String {
+internal fun placeSub(f: FollowedPlace, inList: Boolean = false): String {
   val kind =
     when {
       f.home -> stringResource(R.string.place_sub_home)
       f.place.here -> stringResource(R.string.place_sub_here)
       f.keptUtc != null -> stringResource(R.string.place_sub_kept, dayMonth(f.keptUtc))
+      inList -> null
       else -> stringResource(R.string.place_sub_followed)
     }
   return listOfNotNull(kind, Words.where(f.place.region)?.takeIf { it.isNotBlank() }).joinToString(" · ")
@@ -134,7 +135,7 @@ internal fun coordsText(lat: Double, lon: Double): String {
 }
 
 /**
- * The name and the picture of a place (« Garder ce lieu » on the map, « Nom et icône » in « Mes lieux »): its name, up to
+ * The name and the picture of a place (« Garder ce lieu » on the map, « Nom et icône » in « Lieux »): its name, up to
  * [Choices.NAME_MAX] characters, a few ideas, the six pictures and a word on the house, then « Annuler » and [keep]. The
  * name cannot be blank.
  */
@@ -245,7 +246,7 @@ internal fun NamingForm(
   }
 }
 
-/** « Nom et icône » of a followed place, from « Mes lieux »: the same form, in a window; [onSave] with what was chosen. */
+/** « Nom et icône » of a followed place, from « Lieux »: the same form, in a window; [onSave] with what was chosen. */
 @Composable
 internal fun PlaceNameDialog(f: FollowedPlace, onSave: (String, PlaceIcon) -> Unit, onClose: () -> Unit) {
   var name by rememberSaveable(f.key) { mutableStateOf(f.place.name) }
@@ -277,10 +278,10 @@ internal fun PlaceNameDialog(f: FollowedPlace, onSave: (String, PlaceIcon) -> Un
 
 /**
  * The menu of the places, under the name in the head of the card: each followed place with its picture, what it is and its
- * weather now (« ma maison » first), the one shown outlined; then « Poser un lieu sur la carte » and « Gérer mes lieux ».
+ * weather now (« ma maison » first), the one shown outlined; then « Ajouter un lieu », « Poser un lieu sur la carte » and « Gérer mes lieux ».
  */
 @Composable
-internal fun PlacesMenuItems(app: AppState, shownKey: String?, onPick: (Int) -> Unit, onMap: () -> Unit, onManage: () -> Unit) {
+internal fun PlacesMenuItems(app: AppState, shownKey: String?, onPick: (Int) -> Unit, onAdd: () -> Unit, onMap: () -> Unit, onManage: () -> Unit) {
   Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     app.choices.places.forEachIndexed { i, f ->
       val on = f.key == shownKey
@@ -309,6 +310,7 @@ internal fun PlacesMenuItems(app: AppState, shownKey: String?, onPick: (Int) -> 
       }
     }
     HorizontalDivider(Modifier.padding(vertical = 4.dp), color = VigieColors.GlassBorder)
+    MenuAction(R.drawable.ic_add, stringResource(R.string.place_add), onAdd)
     MenuAction(R.drawable.ic_location, stringResource(R.string.places_put), onMap)
     MenuAction(R.drawable.ic_settings, stringResource(R.string.places_manage), onManage)
   }

@@ -63,7 +63,7 @@ class CrashConsentFilesTest {
     assertEquals("Oui" to "Non", LangRes.text("values", "crash_yes") to LangRes.text("values", "crash_no"))
     assertEquals("Yes" to "No", LangRes.text("values-en", "crash_yes") to LangRes.text("values-en", "crash_no"))
     // The way back is named as the settings name it.
-    assertTrue(LangRes.text("values", "privacy_title") in LangRes.text("values", "crash_change"))
-    assertTrue(LangRes.text("values-en", "privacy_title") in LangRes.text("values-en", "crash_change"))
+    assertTrue(LangRes.text("values", "settings_account") in LangRes.text("values", "crash_change"))
+    assertTrue(LangRes.text("values-en", "settings_account") in LangRes.text("values-en", "crash_change"))
   }
 }

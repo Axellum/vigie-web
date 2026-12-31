@@ -34,6 +34,8 @@ import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.PhoneAccount
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
+import fr.auxfilsdesidees.vigie.ui.AccountScreen
+import fr.auxfilsdesidees.vigie.ui.AddPlaceScreen
 import fr.auxfilsdesidees.vigie.ui.AlertsScreen
 import fr.auxfilsdesidees.vigie.ui.AppColorsScreen
 import fr.auxfilsdesidees.vigie.ui.BellLink
@@ -41,16 +43,26 @@ import fr.auxfilsdesidees.vigie.ui.CrashReportsQuestion
 import fr.auxfilsdesidees.vigie.ui.DayScreen
 import fr.auxfilsdesidees.vigie.ui.ErrorWords
 import fr.auxfilsdesidees.vigie.ui.GoTripViewModel
+import fr.auxfilsdesidees.vigie.ui.HomeLinks
 import fr.auxfilsdesidees.vigie.ui.HomeLookScreen
 import fr.auxfilsdesidees.vigie.ui.HomeViewModel
+import fr.auxfilsdesidees.vigie.ui.LinesScreen
 import fr.auxfilsdesidees.vigie.ui.LocalGoTrip
 import fr.auxfilsdesidees.vigie.ui.Locator
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
 import fr.auxfilsdesidees.vigie.ui.PagesScreen
 import fr.auxfilsdesidees.vigie.ui.PhoneSize
+import fr.auxfilsdesidees.vigie.ui.PlacesLinks
 import fr.auxfilsdesidees.vigie.ui.PlacesScreen
+import fr.auxfilsdesidees.vigie.ui.RoutesScreen
 import fr.auxfilsdesidees.vigie.ui.SeaViewModel
+import fr.auxfilsdesidees.vigie.ui.SettingsLinks
 import fr.auxfilsdesidees.vigie.ui.SettingsScreen
+import fr.auxfilsdesidees.vigie.ui.SkiAreasScreen
+import fr.auxfilsdesidees.vigie.ui.SpotsScreen
+import fr.auxfilsdesidees.vigie.ui.StripScreen
+import fr.auxfilsdesidees.vigie.ui.ToldScreen
+import fr.auxfilsdesidees.vigie.ui.UnitsScreen
 import fr.auxfilsdesidees.vigie.ui.VigieApp
 import fr.auxfilsdesidees.vigie.ui.WarningsScreen
 import fr.auxfilsdesidees.vigie.ui.map.SeaMapScreen
@@ -70,9 +82,9 @@ import kotlinx.coroutines.withContext
 private const val PLACES_SYNC_DELAY_MS = 8_000L
 
 /**
- * The destinations: the tabs ([Main]), a day hour by hour ([DayPage]), the settings ([Settings]) and their pages ([PlacesPage],
- * [HomeLookPage], [AppColorsPage], [PagesPage]), the official warnings of the place shown ([WarningsPage]), the sea map ([MapPage]), which opens on the
- * place shown, and « Mes alertes » ([AlertsPage]). One view model for all, held by the activity, so a choice made in the settings is
+ * The destinations: the tabs ([Main]), a day hour by hour ([DayPage]), the settings ([Settings]) and their pages, one
+ * a subject ([PlacesPage], [AlertsPage], [HomeLookPage], [PagesPage], [AppColorsPage], [UnitsPage], [AccountPage]) and those they open, the official warnings of the place shown ([WarningsPage]), the sea map ([MapPage]), which opens on the
+ * place shown. One view model for all, held by the activity, so a choice made in the settings is
  * on the tabs when the user comes back. Instant, by taste.
  *
  * [placeAsked] is the place a widget or a notification was touched for: the tabs come back and show it (with its warnings
@@ -285,6 +297,13 @@ fun MainNavigation(
     routeImportAsked.value = null
   }
 
+  val back: () -> Unit = { backStack.removeLastOrNull() }
+  // Without the words of the last search.
+  val addPlace = {
+    viewModel.clearSearch()
+    backStack.add(AddPlacePage)
+    Unit
+  }
   CompositionLocalProvider(LocalGoTrip provides goTrip) {
     NavDisplay(
       backStack = backStack,
@@ -301,6 +320,8 @@ fun MainNavigation(
               nearby,
               onSettings = { backStack.add(Settings) },
               onPlaces = { backStack.add(PlacesPage) },
+              onAddPlace = addPlace,
+              onSpots = { backStack.add(SpotsPage) },
               onHomeLook = { if (backStack.lastOrNull() == Main) backStack.add(HomeLookPage) },
               onWarnings = { backStack.add(WarningsPage) },
               onMap = { backStack.add(MapPage) },
@@ -325,33 +346,57 @@ fun MainNavigation(
           entry<Settings> {
             SettingsScreen(
               viewModel,
-              onPlaces = { backStack.add(PlacesPage) },
-              onHomeLook = { backStack.add(HomeLookPage) },
-              onAppearance = { backStack.add(AppColorsPage) },
-              onPages = { backStack.add(PagesPage) },
-              onAlerts = { backStack.add(AlertsPage) },
-            ) { backStack.removeLastOrNull() }
+              SettingsLinks(
+                places = { backStack.add(PlacesPage) },
+                alerts = { backStack.add(AlertsPage) },
+                routes = { backStack.add(RoutesPage) },
+                home = { backStack.add(HomeLookPage) },
+                pages = { backStack.add(PagesPage) },
+                appearance = { backStack.add(AppColorsPage) },
+                units = { backStack.add(UnitsPage) },
+                account = { backStack.add(AccountPage) },
+              ),
+              back,
+            )
           }
           entry<PlacesPage> {
             PlacesScreen(
-              viewModel = viewModel,
-              nearby = nearby,
-              routeStore = routeStore,
-              routeRepository = routeRepository,
-              onOpenRoute = { saved, dir ->
+              viewModel,
+              nearby,
+              routeStore,
+              PlacesLinks(add = addPlace, spots = { backStack.add(SpotsPage) }, skiAreas = { backStack.add(SkiAreasPage) }, alerts = { backStack.add(AlertsPage) }),
+              back,
+            )
+          }
+          entry<AddPlacePage> { AddPlaceScreen(viewModel, nearby, routeStore, onAdded = back, onBack = back) }
+          entry<SpotsPage> { SpotsScreen(viewModel, back) }
+          entry<SkiAreasPage> { SkiAreasScreen(viewModel, nearby, back) }
+          entry<PagesPage> { PagesScreen(back) }
+          entry<HomeLookPage> {
+            HomeLookScreen(viewModel, sea, nearby, HomeLinks(spots = { backStack.add(SpotsPage) }, strip = { backStack.add(StripPage(it)) }, lines = { backStack.add(LinesPage) }), back)
+          }
+          entry<StripPage> { StripScreen(viewModel, sea, nearby, it.days, back) }
+          entry<LinesPage> { LinesScreen(viewModel, sea, nearby, onSpots = { backStack.add(SpotsPage) }, onBack = back) }
+          entry<AppColorsPage> { AppColorsScreen(viewModel, sea, nearby, back) }
+          entry<UnitsPage> { UnitsScreen(back) }
+          entry<AccountPage> { AccountScreen(viewModel, routeStore, back) }
+          entry<DayPage> { DayScreen(viewModel, it) { backStack.removeLastOrNull() } }
+          entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
+          entry<MapPage> { PhoneSize { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } } }
+          entry<AlertsPage> { AlertsScreen(viewModel, nearby, routeStore, onRoutes = { backStack.add(RoutesPage) }, onTold = { backStack.add(ToldPage) }, onBack = back) }
+          entry<ToldPage> { ToldScreen(viewModel, back) }
+          entry<RoutesPage> {
+            RoutesScreen(
+              routeStore,
+              routeRepository,
+              onOpen = { saved, dir ->
                 while (backStack.size > 1) backStack.removeLastOrNull()
                 backStack.add(MapPage)
                 seaMap.openSavedRoute(saved, dir)
               },
-            ) { backStack.removeLastOrNull() }
+              onBack = back,
+            )
           }
-          entry<PagesPage> { PagesScreen { backStack.removeLastOrNull() } }
-          entry<HomeLookPage> { HomeLookScreen(viewModel, sea, nearby, onPlaces = { backStack.add(PlacesPage) }) { backStack.removeLastOrNull() } }
-          entry<AppColorsPage> { AppColorsScreen(viewModel, sea, nearby) { backStack.removeLastOrNull() } }
-          entry<DayPage> { DayScreen(viewModel, it) { backStack.removeLastOrNull() } }
-          entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
-          entry<MapPage> { PhoneSize { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } } }
-          entry<AlertsPage> { AlertsScreen(viewModel, nearby) { backStack.removeLastOrNull() } }
         },
     )
   }

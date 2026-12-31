@@ -130,12 +130,10 @@ class EnglishAlertsTest {
     assertEquals("Keep this setting", AlertSheetWords.alertAction(exists = true, on = true))
     assertEquals("Turn alert back on", AlertSheetWords.alertAction(exists = true, on = false))
     assertEquals("Delete alert", AlertSheetWords.removeAlert())
-    assertEquals("Back", AlertSheetWords.back())
     assertEquals("My alerts", AlertSheetWords.myAlertsTitle())
     assertEquals("No alerts yet.", AlertSheetWords.emptyTitle())
     assertTrue(AlertSheetWords.emptyBody().contains("\"New alert\""))
     assertEquals("+ New alert", AlertSheetWords.addAlertButton())
-    assertEquals("WHAT THEY SENT · 30 DAYS", AlertSheetWords.historyHeader())
     assertTrue(AlertSheetWords.credits().contains("Météo-France"))
     assertTrue(AlertSheetWords.credits().contains("PIAF"))
     assertTrue(AlertSheetWords.credits().contains("AROME-PI"))
@@ -143,7 +141,7 @@ class EnglishAlertsTest {
     assertTrue(AlertSheetWords.credits().contains("NOAA (SWPC)"))
     assertEquals("Save this place for rain alerts", AlertSheetWords.rainSave().button)
     assertEquals("rain alerts", AlertSheetWords.rainSave().of)
-    assertTrue(AlertSheetWords.saveHereAddPlace("rain alerts").contains("My places"))
+    assertTrue(AlertSheetWords.saveHereAddPlace("rain alerts").contains("in the settings"))
     assertTrue(AlertSheetWords.saveHereNoName("rain alerts").contains("\"Here\""))
     assertEquals("Lorient joins your places at today's point: it no longer follows the phone.", AlertSheetWords.saveHereNote("Lorient"))
     assertEquals("\"Here\" follows the phone: Vigie does not track it for rain. Save the place to be alerted.", AlertSheetWords.hereRainNote())
@@ -173,7 +171,6 @@ class EnglishAlertsTest {
     assertEquals("Garder ce réglage", AlertSheetWords.alertAction(exists = true, on = true))
     assertEquals("Rallumer l'alerte", AlertSheetWords.alertAction(exists = true, on = false))
     assertEquals("Supprimer l'alerte", AlertSheetWords.removeAlert())
-    assertEquals("Retour", AlertSheetWords.back())
     assertEquals("Mes alertes", AlertSheetWords.myAlertsTitle())
     assertEquals("Aucune alerte pour l'instant.", AlertSheetWords.emptyTitle())
     assertEquals(
@@ -183,16 +180,15 @@ class EnglishAlertsTest {
       AlertSheetWords.emptyBody(),
     )
     assertEquals("+ Nouvelle alerte", AlertSheetWords.addAlertButton())
-    assertEquals("CE QU'ELLES ONT DIT · 30 JOURS", AlertSheetWords.historyHeader())
     assertTrue(AlertSheetWords.credits().endsWith("pour les aurores."))
     assertEquals("Enregistrer ce lieu pour être prévenu de la pluie", AlertSheetWords.rainSave().button)
     assertEquals("de la pluie", AlertSheetWords.rainSave().of)
     assertEquals(
-      "Ajoutez un lieu dans « Mes lieux » pour être prévenu de la pluie.",
+      "Ajoutez un lieu, dans les réglages, pour être prévenu de la pluie.",
       AlertSheetWords.saveHereAddPlace("de la pluie"),
     )
     assertEquals(
-      "« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux » pour être prévenu de la pluie.",
+      "« Ici » n'a pas encore de nom de ville. Ajoutez le lieu, dans les réglages, pour être prévenu de la pluie.",
       AlertSheetWords.saveHereNoName("de la pluie"),
     )
     assertEquals("Lorient rejoint vos lieux, à son point d'aujourd'hui : il ne suit plus le téléphone.", AlertSheetWords.saveHereNote("Lorient"))
