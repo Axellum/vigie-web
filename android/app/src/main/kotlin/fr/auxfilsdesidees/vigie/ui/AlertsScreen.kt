@@ -75,7 +75,7 @@ internal fun AlertsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, rou
     bells.rainError?.let { Line(it, VigieColors.Warning) }
     if (!choices.anyAlert) {
       Text(AlertSheetWords.emptyTitle(), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
-      Text(AlertSheetWords.emptyBody(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+      Text(AlertSheetWords.emptyBody().replace("« ", "«\u00A0").replace(" »", "\u00A0»"), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
     } else {
       val now = System.currentTimeMillis() / 1000
       val offset = TimeZone.getDefault().getOffset(now * 1000) / 1000

@@ -119,7 +119,7 @@ private fun IconCard(style: IconStyle, on: Boolean, onChoose: () -> Unit) {
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf("eclaircies", "pluie").forEach { FamilyIcon(it, 28.dp, pal, style = style) } }
-    Text(stringResource(iconsLabel(style)), color = if (on) chosenWords else VigieColors.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    Text(stringResource(iconsLabel(style)), color = if (on) chosenWords else VigieColors.Text, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
   }
 }
 
@@ -157,7 +157,7 @@ private fun ThemeCard(theme: AppTheme, p: AppPalette, on: Boolean, onChoose: () 
       Box(Modifier.fillMaxWidth(0.7f).height(8.dp).background(p.glass, card).border(1.dp, p.glassBorder, card))
       Box(Modifier.width(16.dp).height(4.dp).background(accent, RoundedCornerShape(2.dp)))
     }
-    Text(stringResource(themeLabel(theme)), color = if (on) chosenWords else VigieColors.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    Text(stringResource(themeLabel(theme)), color = if (on) chosenWords else VigieColors.Text, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
   }
 }
 

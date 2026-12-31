@@ -353,7 +353,7 @@ internal fun <T> OrderedRows(items: List<T>, id: (T) -> String, name: @Composabl
 @Composable
 internal fun SwitchRow(label: String, on: Boolean, enabled: Boolean = true, hint: String? = null, onChange: (Boolean) -> Unit) {
   Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).toggleable(value = on, enabled = enabled, role = Role.Switch) { onChange(it) }.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp),
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).toggleable(value = on, enabled = enabled, role = Role.Switch) { onChange(it) }.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = if (hint != null) 8.dp else 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(Modifier.weight(1f)) {
