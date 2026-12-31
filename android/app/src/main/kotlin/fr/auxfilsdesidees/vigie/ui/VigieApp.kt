@@ -63,7 +63,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -378,7 +377,7 @@ private val LocalOpenSavedRoute = staticCompositionLocalOf<(SavedRoute, RouteDir
 
 @Composable
 private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
-  Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(VigieColors.SkyTop, VigieColors.SkyBottom)))) {
+  Box(Modifier.fillMaxSize().pageGround()) {
     val place = app.choices.currentPlace
     if (place != null) {
       // The fourth tab follows the place: « Plages » by the sea, « Pistes » near a ski area, « Mer » where spots are followed.
@@ -521,10 +520,7 @@ internal fun evenSide(): Dp {
   return with(density) { maxOf(insets.getLeft(density, direction), insets.getRight(density, direction)).toDp() }
 }
 
-/**
- * The page that scrolls, between the system bars as [SkyPage]: only the sky goes under them. Inside the scroll, their room moved
- * away with it, and the figures of the card passed under the clock and the buttons of the phone.
- */
+/** The page that scrolls, from edge to edge as [SkyPage]: it passes under the clock and the buttons of the phone, over which [BarPlates] stand. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit, content: @Composable () -> Unit) {
@@ -543,24 +539,21 @@ private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit,
       )
     },
   ) {
-    Column(
-      Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).verticalScroll(scroll)
-        .padding(horizontal = evenSide() + gapSide(), vertical = 6.dp),
-      verticalArrangement = Arrangement.spacedBy(gapDp(14)),
-    ) {
-      CompositionLocalProvider(LocalPageScroll provides scroll) { content() }
+    PageColumn(scroll, Modifier.fillMaxSize(), side = evenSide() + gapSide(), ends = 6.dp, gap = gapDp(8)) {
+      content()
       Spacer(Modifier.height(8.dp))
     }
+    BarPlates(scroll)
   }
 }
 
 // ------------------------------------------------------------------------------------------------------------ pieces
 
+/** A part of a page: no frame around it, its content as wide as the page, [padding] over and under it, and a thin line from edge to edge at its end. */
 @Composable
-internal fun Glass(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable () -> Unit) {
-  val shape = RoundedCornerShape(22.dp)
+internal fun Glass(modifier: Modifier = Modifier, padding: Dp = 12.dp, content: @Composable () -> Unit) {
   Column(
-    modifier.fillMaxWidth().background(VigieColors.Glass, shape).border(1.5.dp, VigieColors.GlassBorder, shape).padding(padding),
+    modifier.fillMaxWidth().endLine(LocalBleed.current).padding(vertical = padding),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     content()
