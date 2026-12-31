@@ -158,7 +158,11 @@ object DetailsBoard {
    * code the app has no words for: nothing is said dry without data. The dry spell ends where rain is likely all the same (« Sec jusqu'à 9 h, puis pluie possible (77 %) ») and a rain that has an
    * amount is said after it. The site and the card say the same from the same cases (`e2e/fixtures/rain-sentence.json`).
    */
-  fun sentence(p: PointNow, now: Long): String? {
+  fun sentence(p: PointNow, now: Long): String? =
+    rainWords(p, now)?.let { "$it${Words.strongGusts(HomeBoard.currentHours(p, now), now, p.utcOffsetS)}." }
+
+  /** The rain of [sentence], without the gusts: « Pluie faible jusqu'à 16 h 15 ». */
+  private fun rainWords(p: PointNow, now: Long): String? {
     val until = now + 12 * 3600
     val runs = runsOf(p, now, until)
     val run = runs.firstOrNull()?.takeIf { tellsNow(p, it, now) } ?: return null
@@ -170,22 +174,20 @@ object DetailsBoard {
     val sky = skyOverDry(p, now)
     val likely = if (run.wet) null else HomeBoard.likelyRain(p, now, now, to)
     val rainAfter = runs.getOrNull(1)?.takeIf { it.wet && it.from == to }
-    val rain =
-      when {
-        soon != null -> soon
-        run.wet ->
-          run.word().let {
-            if (to >= until) Lang.pick("$it ces 12 prochaines heures", "$it for the next 12 hours")
-            else if (ends) Lang.pick("$it jusqu'à $end", "$it until $end")
-            else it
-          }
-        sky != null -> Words.weather(sky) ?: return null
-        to < until && !ends -> return null
-        likely != null -> likelyWords(p, now, until, likely, rainAfter)
-        to >= until -> Lang.pick("Sec ces 12 prochaines heures", "Dry for the next 12 hours")
-        else -> Lang.pick("Sec jusqu'à $end", "Dry until $end")
-      }
-    return "$rain${Words.strongGusts(HomeBoard.currentHours(p, now), now, p.utcOffsetS)}."
+    return when {
+      soon != null -> soon
+      run.wet ->
+        run.word().let {
+          if (to >= until) Lang.pick("$it ces 12 prochaines heures", "$it for the next 12 hours")
+          else if (ends) Lang.pick("$it jusqu'à $end", "$it until $end")
+          else it
+        }
+      sky != null -> Words.weather(sky) ?: return null
+      to < until && !ends -> return null
+      likely != null -> likelyWords(p, now, until, likely, rainAfter)
+      to >= until -> Lang.pick("Sec ces 12 prochaines heures", "Dry for the next 12 hours")
+      else -> Lang.pick("Sec jusqu'à $end", "Dry until $end")
+    }
   }
 
   /**
@@ -325,21 +327,63 @@ object DetailsBoard {
   /**
    * The one card that stands for the sentence, the hour and the periods where the place is not [calm] (sketch of 31/12/2026, chosen by the
    * author): the storm or the rain as their tiles say them (when, how strong, how much and until when), the storm that comes after a rain
-   * under way, the strongest gust of the next 12 hours and when, the hail and the freezing rain. Where no radar looks, the sentence of the 12 hours; an old copy
-   * says when it was read ([KeptRain]). Null when nothing is known of any of them.
+   * under way, the strongest gust of the next 12 hours and when, the hail and the freezing rain. One end for a rain, that of all the sources together
+   * ([rainEnd]), as the drawing under the card has it. Where no radar looks, the rain of the 12 hours in the words of [sentence]; under a snow or a drizzle the
+   * radar misses, its word; an old copy says when it was read ([KeptRain]). Null when nothing is known of any of them.
    */
   fun coming(p: PointNow, now: Long): Coming? {
+    val old = HomeBoard.nowcastStale(p, now)
     val storm = HomeBoard.stormTile(p, now)
     val tile = HomeBoard.rainTile(p, now)
-    val title = storm?.head ?: tile?.head ?: sentence(p, now)?.removeSuffix(".")
-    // The amount of a shower is said with its end: one end, never two.
-    val end = tile?.takeIf { Lang.pick("jusqu’à", "until") !in it.sub }?.let { rainEnd(p, now) }
-    val rain = listOfNotNull(tile?.head?.takeIf { storm != null }, tile?.sub?.takeIf { it.isNotEmpty() }, end).ifEmpty { null }?.joinToString(" · ")
-    val later = if (storm == null) HomeBoard.stormSaid(p, now)?.head else null
-    val warn = listOfNotNull(hailLine(p, now), freezingLine(p, now))
-    val lines = listOfNotNull(storm?.sub?.takeIf { it.isNotEmpty() }, rain?.replaceFirstChar { it.uppercase() }, later, gustLine(p, now))
-    val head = title ?: lines.firstOrNull() ?: warn.firstOrNull() ?: return null
-    return Coming(head, lines.filter { it != head }, warn.filter { it != head })
+    val runs = runsOf(p, now, now + 12 * 3600)
+    val dry = if (tile == null) null else runs.firstOrNull()?.takeIf { !it.wet && tellsNow(p, it, now) }
+    val dryTo = dry?.let { minOf(it.to, knownTo(p, now, it.from)) } ?: now
+    val likely = if (dry == null) null else HomeBoard.likelyRain(p, now, now, dryTo)
+    // Never « pas de pluie » under a snow or a drizzle that falls; a rain announced within the hour is said before them.
+    val sky = if (dry != null && if (old) dryTo >= now + 3600 else (HomeBoard.nowcastFirst(p, now) ?: -1) < 0) skyOverDry(p, now)?.let(Words::weather) else null
+    val end = tile?.how?.let { rainEnd(p, now) }
+    val how =
+      when {
+        tile == null -> null
+        old -> tile.sub
+        tile.how != null -> listOfNotNull(mixed(p, now), tile.how, toldShower(p, now, tile, end)?.let { HomeBoard.mmText(it.mm) }).filter { it.isNotEmpty() }.joinToString(" · ") + end?.let { " ${it.text}" }.orEmpty()
+        sky != null -> if (tile.dry) null else "${tile.head} · ${tile.sub}"
+        tile.dry && likely != null -> likelyWords(p, now, now + 12 * 3600, likely, runs.getOrNull(1)?.takeIf { it.wet && it.from == dryTo })
+        else -> tile.sub
+      }
+    val rain = sky ?: tile?.head ?: rainWords(p, now)
+    val gust = gustLine(p, now)
+    // A strong wind alone goes first: it is why the card is here.
+    val blown = gust?.takeIf { it.strong && tile?.dry == true && sky == null && likely == null }?.text
+    val head = storm?.head ?: blown ?: rain
+    val rainLine = listOfNotNull(rain?.takeIf { it != head }, how?.trim()?.takeIf { it.isNotEmpty() }).ifEmpty { null }?.joinToString(" · ")
+    val perhaps = likely?.takeIf { tile?.dry != true }?.let { possible(p, it) }
+    val lines = listOfNotNull(storm?.sub?.takeIf { it.isNotEmpty() }, rainLine?.replaceFirstChar { it.uppercase() }, perhaps, if (storm == null) stormLine(p, now) else null, gust?.text)
+    // Said already by the rain itself, a hail or a freezing rain is not said again.
+    val said = "$head $rainLine".lowercase(Locale.FRENCH)
+    fun fresh(line: String?, kind: String) = line?.takeIf { kindWord(kind).lowercase(Locale.FRENCH) !in said }
+    val warn = listOfNotNull(fresh(hailLine(p, now), "hail"), fresh(freezingLine(p, now), "freezing"))
+    val title = head ?: lines.firstOrNull() ?: warn.firstOrNull() ?: return null
+    return Coming(title, lines.filter { it != title }, warn.filter { it != title })
+  }
+
+  /** The kind of a rain under way or announced that its tile calls rain: « pluie et neige »; null for a rain, and for what the title or a line apart says. */
+  private fun mixed(p: PointNow, now: Long): String? {
+    val kind = HomeBoard.kindAt(p, now, HomeBoard.rainSaid(p, now)?.at ?: now)
+    return if (kind in HomeBoard.SNOWY || kind in setOf("rain", "drizzle", "freezing", "hail")) null else kindWord(kind).lowercase(Lang.pick(Locale.FRENCH, Locale.ENGLISH))
+  }
+
+  /** « Pluie possible (77 %) de 17 h à 20 h »: the hours where rain is likely without an amount. */
+  private fun possible(p: PointNow, l: HomeBoard.Likely): String {
+    val span = "(${l.pct.roundToInt()}$NBSP%)"
+    return Lang.pick("Pluie possible $span de ${HomeBoard.hm(l.from, p.utcOffsetS)} à ${HomeBoard.hm(l.to, p.utcOffsetS)}", "Rain possible $span ${HomeBoard.hm(l.from, p.utcOffsetS)}–${HomeBoard.hm(l.to, p.utcOffsetS)}")
+  }
+
+  /** The storm of the next 24 hours, by AROME or, where it gives none, by the weather codes of the hours ([HomeBoard.stormByHour]): what keeps a place from being [calm] is said. */
+  private fun stormLine(p: PointNow, now: Long): String? {
+    HomeBoard.stormSaid(p, now)?.let { return it.head }
+    val hours = HomeBoard.stormByHour(p, now).filterKeys { it < now + 24 * 3600 }.ifEmpty { return null }
+    return HomeBoard.stormHead(p, now, hours.values.max(), hours.keys.min(), hours.keys.max() + 3600)
   }
 
   /** « Grêle possible »: the hail of AROME-PI, by its level or by the kind of a quarter hour to come; null without. */
@@ -366,30 +410,60 @@ object DetailsBoard {
     return day + Lang.pick("vers ", "around ") + HomeBoard.hm(at, p.utcOffsetS)
   }
 
-  /** « jusqu’à 16 h 15 »: when the rain under way or announced within the hour ends; null for a few drops, or when its end is not known within the 12 hours. */
-  private fun rainEnd(p: PointNow, now: Long): String? {
-    if (HomeBoard.nowcastStale(p, now) || (HomeBoard.nowcastFirst(p, now) ?: -1) < 0 || HomeBoard.rainSaid(p, now)?.light == true) return null
-    val run = runsOf(p, now, now + 12 * 3600).firstOrNull { it.wet } ?: return null
-    if (HomeBoard.rainSlots(p, now).none { it.from == run.to && !it.wet }) return null
-    val day = HomeBoard.dayWord(run.to, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }
-    return Lang.pick("jusqu’à $day${HomeBoard.hm(run.to, p.utcOffsetS)}", "until $day${HomeBoard.hm(run.to, p.utcOffsetS)}")
+  /** The end of a rain: its time, null past the 12 hours, and its words. */
+  private data class End(val at: Long?, val text: String)
+
+  /**
+   * « jusqu’à 16 h 15 »: when the rain under way or announced within the hour ends, by the radar, then AROME-PI, then the hours: the end of the period it is in,
+   * not of the drops before it. « ces 12 prochaines heures » when it goes on; null when it is not known.
+   */
+  private fun rainEnd(p: PointNow, now: Long): End? {
+    val until = now + 12 * 3600
+    val at = HomeBoard.rainSaid(p, now)?.at ?: now
+    // The radar may give its first step of 5 minutes from the next one.
+    val run = runsOf(p, now, until).firstOrNull { it.wet && it.from <= at + 300 && it.to > at } ?: return null
+    val to = minOf(run.to, knownTo(p, now, run.from))
+    if (to >= until) return End(null, Lang.pick("ces 12 prochaines heures", "for the next 12 hours"))
+    if (HomeBoard.rainSlots(p, now).none { it.from == to && !it.wet }) return null
+    val day = HomeBoard.dayWord(to, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }
+    return End(to, Lang.pick("jusqu’à $day${HomeBoard.hm(to, p.utcOffsetS)}", "until $day${HomeBoard.hm(to, p.utcOffsetS)}"))
   }
 
-  /** « Rafales de 78 km/h vers 17 h »: the strongest gust from now to 12 hours on, by quarter hour where they are given; null without gusts. */
-  private fun gustLine(p: PointNow, now: Long): String? {
+  /** The shower of AROME-PI whose amount the card gives: that of its rain, when both end together; else the amount is over its bars alone. */
+  private fun toldShower(p: PointNow, now: Long, tile: HomeBoard.RainTile? = HomeBoard.rainTile(p, now), end: End? = rainEnd(p, now)): HomeBoard.Shower? =
+    tile?.shower?.takeIf { end?.at == it.to }
+
+  /** The strongest gust in words; [strong] from [Words.STRONG_GUST_KMH]. */
+  private data class Gust(val text: String, val strong: Boolean)
+
+  /**
+   * « Rafales de 78 km/h vers 17 h »: the strongest gust from now to 12 hours on, by the quarter hours and by the hours; « maintenant » for the wind of now alone.
+   * An hour the quarter hours cover counts where it has a strong gust they do not have: their curve is just under the card, and a few km/h
+   * apart would read as two gusts. Null without gusts.
+   */
+  private fun gustLine(p: PointNow, now: Long): Gust? {
     val until = now + 12 * 3600
     val st = p.shortTerm
     val m = (st?.intervalMinutes ?: 15) * 60L
     val fine = st?.steps.orEmpty().filter { it.gustKmh != null && it.timeUtc + m > now }
     val fineTo = fine.lastOrNull()?.let { it.timeUtc + m } ?: now
-    val measured = p.gustKmh?.takeIf { !HomeBoard.nowcastStale(p, now) }?.let { now to it }
-    val all =
-      listOfNotNull(measured) + fine.map { it.timeUtc to it.gustKmh!! } +
-        HomeBoard.currentHours(p, now).filter { it.gustKmh != null && it.timeUtc < until && it.timeUtc + 3600 > fineTo }.map { maxOf(it.timeUtc, fineTo) to it.gustKmh!! }
-    val peak = all.maxByOrNull { it.second } ?: return null
+    val measured = p.gustKmh?.takeIf { !HomeBoard.nowcastStale(p, now) }
+    val near = listOfNotNull(measured?.let { now to it }) + fine.map { it.timeUtc to it.gustKmh!! }
+    val top = near.maxOfOrNull { it.second } ?: 0.0
+    val hours =
+      HomeBoard.currentHours(p, now).filter { it.gustKmh != null && it.timeUtc < until }.mapNotNull {
+        val v = it.gustKmh!!
+        if (it.timeUtc + 3600 > fineTo) maxOf(it.timeUtc, fineTo) to v
+        else if (v >= Words.STRONG_GUST_KMH && (top < Words.STRONG_GUST_KMH || v >= top + 10)) maxOf(it.timeUtc, now) to v
+        else null
+      }
+    val peak = (near + hours).maxByOrNull { it.second } ?: return null
     val speed = Units.unbroken(Units.speed(peak.second))
-    if (peak.first <= now) return Lang.pick("Rafales de $speed maintenant", "Gusts of $speed now")
-    return Lang.pick("Rafales de $speed ", "Gusts of $speed ") + around(peak.first, p, now)
+    val text =
+      if (peak.first > now) Lang.pick("Rafales de $speed ", "Gusts of $speed ") + around(peak.first, p, now)
+      else if (peak.second == measured) Lang.pick("Rafales de $speed maintenant", "Gusts of $speed now")
+      else Lang.pick("Rafales de $speed prévues", "Gusts of $speed expected")
+    return Gust(text, peak.second >= Words.STRONG_GUST_KMH)
   }
 
   /** A bar of [near]: its left edge and its width (card px), whether it rains then, and its rate in mm/h (0 when only the kind is given). */
@@ -436,8 +510,9 @@ object DetailsBoard {
         end == null || !seen -> ""
         else -> HomeBoard.hm(end, p.utcOffsetS).let { Lang.pick("radar jusqu’à $it, puis prévision", "radar until $it, then forecast") }
       }
-    // A rain that starts within the hour has its amount in the card: over the bars, it would read as that of the forecast alone.
-    return Near(q.title.substringBefore(" · "), source, q, radarTo, bars, q.amounts.filter { end == null || it.x + 2 >= x(end) })
+    // The amount the card gives is not written again: over the bars, it would read as that of the forecast alone.
+    val told = if (end == null) null else toldShower(p, now)
+    return Near(q.title.substringBefore(" · "), source, q, radarTo, bars, q.amounts.filter { told == null || it.x + 2 >= x(told.to) })
   }
 
   /** What opens at a touch under the 48 hours of a place that is not calm: the rain by periods, the sunshine of the days. */
@@ -882,6 +957,9 @@ object DetailsBoard {
 
   /** Who the values are from, in the folded line of the foot of the page (« Données : Météo-France, Open-Meteo »); null when no name is known. */
   fun providers(p: PointNow): String? = providerNames(p).ifEmpty { null }?.joinToString(", ")?.let { Lang.pick("Données$NBSP: $it", "Data: $it") }
+
+  /** Whether the foot of the Détails names who gives the weather of the place: else its own credit stays under the page (a source of last resort, by its own name). */
+  fun namesWeather(p: PointNow): Boolean = providerNames(p).any { it in p.provider.orEmpty() }
 
   private fun providerNames(p: PointNow): List<String> {
     val text = listOfNotNull(p.rainSoon?.attribution, p.shortTerm?.attribution, p.probabilities?.attribution, p.weatherAttribution).joinToString(" ")

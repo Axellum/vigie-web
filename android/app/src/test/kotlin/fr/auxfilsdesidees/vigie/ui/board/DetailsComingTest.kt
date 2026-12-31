@@ -21,6 +21,7 @@ class DetailsComingTest {
   private val hour = 1_795_737_600L + 11 * 3600
   private val now = hour + 20 * 60
   private val w = 384f
+  private val kmh = "$nb" + "km/\u2060h"
 
   @Before fun french() = LangRes.french()
 
@@ -96,7 +97,8 @@ class DetailsComingTest {
   @Test
   fun `a strong gust alone has its card too, now or later, and none is said where none is known`() {
     val blown = DetailsBoard.coming(point(gust = 71.0), now)!!
-    assertTrue(blown.lines.toString(), blown.lines.any { it.startsWith("Rafales de 71") && it.endsWith("maintenant") })
+    assertEquals("Rafales de 71$kmh maintenant", blown.title)
+    assertTrue(blown.lines.toString(), blown.lines[0].startsWith("Pas de pluie dans l’heure"))
     val still = point(gust = null, hours = hours(gust = { null }), short = quarters { 0.6 }.let { s -> s.copy(steps = s.steps.map { it.copy(gustKmh = null) }) })
     assertTrue(DetailsBoard.coming(still, now)!!.lines.none { "afales" in it })
   }
@@ -107,7 +109,8 @@ class DetailsComingTest {
     assertTrue(none.title, none.title.startsWith("Pluie") && !none.title.endsWith("."))
     val old = wet.copy(serverUtc = now - 3 * 3600)
     val c = DetailsBoard.coming(old, now)!!
-    assertTrue(c.toString(), (listOf(c.title) + c.lines).any { "relevé" in it })
+    assertEquals("Pluie prévue", c.title)
+    assertTrue(c.toString(), c.lines[0].startsWith("Relevé de 9${nb}h${nb}20"))
     assertNull(DetailsBoard.near(old, now, w)!!.radarTo)
     assertEquals("relevé de 9${nb}h${nb}20", DetailsBoard.near(old, now, w)!!.source)
     assertNull(DetailsBoard.coming(point(rain = null, short = null, hours = emptyList(), gust = null), now))
@@ -156,6 +159,100 @@ class DetailsComingTest {
     assertEquals("", model.source)
     assertNull(DetailsBoard.near(wet.copy(shortTerm = quarters { 0.6 }.let { s -> s.copy(steps = s.steps.map { it.copy(rainMm = null) }) }), now, w))
     assertNull(DetailsBoard.near(wet.copy(shortTerm = null), now, w))
+  }
+
+  @Test
+  fun `the strongest gust of either source is said, and is now only where it is the wind of now`() {
+    fun gusts(p: PointNow) = DetailsBoard.coming(p, now)!!.let { listOf(it.title) + it.lines }.single { "afales" in it }
+    // The hours have a strong gust within the quarter hours, which have 40: it is what keeps the place from being calm.
+    assertEquals("Rafales de 85$kmh vers 15${nb}h", gusts(wet.copy(hours = hours(gust = { if (it == 3) 85.0 else 20.0 }))))
+    assertEquals("Rafales de 60$kmh vers 15${nb}h", gusts(point(hours = hours(gust = { if (it == 3) 60.0 else 20.0 }))))
+    // A few km/h more than the curve of the quarter hours, just under the card: one gust, theirs.
+    val close = wet.copy(hours = hours(gust = { if (it == 3) 62.0 else 20.0 }), shortTerm = wet.shortTerm!!.let { st -> st.copy(steps = st.steps.mapIndexed { i, x -> if (i == 8) x.copy(gustKmh = 58.0) else x }) })
+    assertEquals("Rafales de 58$kmh vers 14${nb}h${nb}15", gusts(close))
+    // 20 now, 40 forecast for the quarter hour under way: nobody measured the 40.
+    assertEquals("Rafales de 40$kmh prévues", gusts(wet.copy(hours = hours(gust = { 20.0 }))))
+    assertEquals("Rafales de 45$kmh maintenant", gusts(wet.copy(gustKmh = 45.0)))
+    // An old copy knows no wind of now.
+    assertTrue(gusts(wet.copy(gustKmh = 70.0, serverUtc = now - 7200)).let { "maintenant" !in it && "70" !in it })
+  }
+
+  @Test
+  fun `a snow or a drizzle the radar misses is never no rain`() {
+    val snow = DetailsBoard.coming(point(gust = 71.0).copy(weatherCode = 73), now)!!
+    assertEquals("Neige", snow.title)
+    assertTrue(snow.toString(), snow.lines.none { "Pas de pluie" in it || "Sec " in it })
+    assertTrue(DetailsBoard.coming(point(gust = 71.0).copy(weatherCode = 53), now)!!.title.startsWith("Bruine"))
+    // A shower that comes after it is still said.
+    val then = DetailsBoard.coming(point(short = quarters { if (it in 12..14) 0.6 else 0.0 }).copy(weatherCode = 73), now)!!
+    assertEquals("Neige", then.title)
+    assertEquals("Pluie à 15${nb}h${nb}15 · 1,8${nb}mm jusqu’à 16${nb}h", then.lines[0])
+  }
+
+  @Test
+  fun `a rain has one end, that of the radar first, and an amount only when it ends with it`() {
+    // The radar rains its whole hour, the quarter hours until 13 h.
+    val longer = DetailsBoard.coming(point(radar { 3.0 }, quarters { if (it < 3) 0.6 else 0.0 }), now)!!
+    assertEquals("Modérée jusqu’à 13${nb}h${nb}20", longer.lines[0])
+    // The radar is dry in ten minutes, the quarter hours rain until 14 h 30.
+    val p = point(radar { if (it < 2) 3.0 else 0.0 }, quarters { if (it < 9) 0.6 else 0.0 })
+    assertEquals("Modérée jusqu’à 12${nb}h${nb}30", DetailsBoard.coming(p, now)!!.lines[0])
+    // The amount the card does not give is over the bars.
+    assertEquals(listOf("5,4 mm"), DetailsBoard.near(p, now, w)!!.amounts.map { it.text })
+    // Twelve hours of it.
+    val on = wet.copy(shortTerm = null, hours = hours(rain = { 1.0 }))
+    assertEquals("Modérée ces 12 prochaines heures", DetailsBoard.coming(on, now)!!.lines[0])
+  }
+
+  @Test
+  fun `a rain announced never ends before it starts`() {
+    // A few drops in five minutes, the rain in forty-five.
+    val c = DetailsBoard.coming(point(radar { if (it == 1) 0.3 else if (it >= 9) 3.0 else 0.0 }, quarters { if (it in 3..6) 0.6 else 0.0 }), now)!!
+    assertEquals("Pluie dans environ 45${nb}min", c.title)
+    assertTrue(c.lines[0], c.lines[0].startsWith("Probable de") && c.lines[0].endsWith("jusqu’à 14${nb}h"))
+  }
+
+  @Test
+  fun `a heavy rain after the one under way keeps its amount in the drawing`() {
+    val p = point(radar { if (it < 6) 1.0 else 0.0 }, quarters { if (it < 2) 0.3 else if (it in 6..14) 1.0 else 0.0 })
+    val c = DetailsBoard.coming(p, now)!!
+    assertTrue(c.toString(), c.lines[0].startsWith("Faible"))
+    assertTrue(DetailsBoard.near(p, now, w)!!.amounts.any { it.text == "9,0 mm" || it.text == "9 mm" })
+  }
+
+  @Test
+  fun `a rain only likely is said with its chance`() {
+    fun chances(from: Int, pct: Double = 77.0, rain: (Int) -> Double = { 0.0 }) = hours(rain = rain).mapIndexed { i, h -> if (i in from..from + 2) h.copy(rainProbabilityPct = pct) else h }
+    val c = DetailsBoard.coming(point(gust = 71.0, hours = chances(7)), now)!!
+    assertEquals("Pas de pluie dans l’heure", c.title)
+    assertEquals("Sec jusqu'à 19${nb}h, puis pluie possible (77$nb% au plus)", c.lines[0])
+    // Before a shower that has an amount, on a line of its own.
+    val both = DetailsBoard.coming(point(hours = chances(6, rain = { if (it == 10) 2.0 else 0.0 }), short = quarters { if (it in 12..14) 0.6 else 0.0 }), now)!!
+    assertTrue(both.toString(), both.title.startsWith("Pluie à 15"))
+  }
+
+  @Test
+  fun `without a radar nothing is said twice`() {
+    val c = DetailsBoard.coming(point(rain = null, short = null, hours = hours(gust = { if (it == 6) 90.0 else 30.0 }, rain = { if (it < 4) 1.0 else 0.0 })), now)!!
+    assertTrue(c.title, c.title.startsWith("Pluie") && "afales" !in c.title)
+    assertEquals(listOf("Rafales de 90$kmh vers 18${nb}h"), c.lines)
+    val ice = DetailsBoard.coming(point(rain = null, short = null, hours = hours(rain = { if (it < 4) 1.0 else 0.0 }).map { it.copy(weatherCode = if (it.timeUtc < hour + 4 * 3600) 66 else 3) }), now)!!
+    assertTrue(ice.title, ice.title.startsWith("Pluie verglaçante"))
+    assertTrue(ice.warn.toString(), ice.warn.isEmpty())
+  }
+
+  @Test
+  fun `a storm of the weather codes and a sleet are said too`() {
+    val codes = wet.copy(hours = hours().map { if (it.timeUtc == hour + 5 * 3600) it.copy(weatherCode = 95) else it })
+    assertTrue(DetailsBoard.coming(codes, now)!!.lines.any { it == "Orage probable de 17${nb}h à 18${nb}h" })
+    val sleet = DetailsBoard.coming(wet.copy(shortTerm = quarters(kind = { "rain_snow" }) { if (it < 7) 0.6 else 0.0 }), now)!!
+    assertTrue(sleet.lines[0], sleet.lines[0].startsWith("Pluie et neige · modérée"))
+  }
+
+  @Test
+  fun `a source of last resort keeps its credit`() {
+    assertTrue(DetailsBoard.namesWeather(wet))
+    assertTrue(!DetailsBoard.namesWeather(wet.copy(provider = "MET Norway (fallback)")))
   }
 
   @Test

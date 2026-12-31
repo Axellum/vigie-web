@@ -941,7 +941,7 @@ private fun HomeTab(
     }
   }
   // The foot of the Détails names them already, with the models.
-  if (p.provider != null && (board || DetailsBoard.providers(p) == null)) Credits(stringResource(R.string.credits_weather, p.provider))
+  if (p.provider != null && (board || !DetailsBoard.namesWeather(p))) Credits(stringResource(R.string.credits_weather, p.provider))
   DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
   more?.second?.forEach { Credits(it) }
   val shownVigils = listOfNotNull(warnings.official, warnings.beach).flatMap(Vigil::credited)

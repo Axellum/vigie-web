@@ -577,8 +577,10 @@ object HomeBoard {
    * The rain tile: its two lines, its bars (mm/h), and the hours written under them. [short] is the small widget's one
    * sentence for the same thing, when it says it shorter: a dry hour then a known next rain or end of the dry spell (« Pas de
    * pluie » and « avant demain vers 9 h »), as the site's small widget. [window]: when the rain is likely to start, as parts (0 to 1) of the width of the bars.
+   * For the one card of the Détails, which says its end by every source: [how], a rain under way or announced within the hour without its amount (its window and
+   * its strength; null for a few drops), [shower] the one its amount is of; [dry]: no rain in the hour, none from AROME-PI after it.
    */
-  data class RainTile(val head: String, val sub: String, val bars: List<Bar>, val marks: List<String>, val short: Pair<String, String>? = null, val window: Pair<Float, Float>? = null)
+  data class RainTile(val head: String, val sub: String, val bars: List<Bar>, val marks: List<String>, val short: Pair<String, String>? = null, val window: Pair<Float, Float>? = null, val how: String? = null, val shower: Shower? = null, val dry: Boolean = false)
 
   private val STALE = Regex("""\(stale""", RegexOption.IGNORE_CASE)
 
@@ -620,6 +622,9 @@ object HomeBoard {
     fun Shower.said(): String = "${mmText(mm)} ${Lang.pick("jusqu’à", "until")} ${day(to)}${hm(to, p.utcOffsetS)}"
     val hourEnd = hour.lastOrNull()?.takeIf { hour[0].known }?.let { it.at + it.minutes * 60L } ?: (now + 3600)
     var short: Pair<String, String>? = null
+    var strength: String? = null
+    var shower: Shower? = null
+    var dry = false
     val sub =
       if (said?.light == true) ""
       else if (wet.isNotEmpty()) {
@@ -633,10 +638,12 @@ object HomeBoard {
         // It is that of the whole shower, hours of it at times: said until when, or beside the bars of the hour it read as theirs.
         // A widget has no room for that: it has the amount of a shower that ends with its bars, and no other.
         val until = sh?.takeIf { same && it.mm >= 0.05 }?.let { if (!clock) it.said() else if (it.to <= hourEnd) mmText(it.mm) else null }
-        listOfNotNull(if (a == b) a else Lang.pick("$a, puis $b", "$a, then $b"), until).joinToString(" · ")
+        strength = if (a == b) a else Lang.pick("$a, puis $b", "$a, then $b")
+        shower = sh?.takeIf { until != null }
+        listOfNotNull(strength, until).joinToString(" · ")
       } else if (first == 0) {
         // Measured by the radar, not yet in the late steps: its rate, when it gives one.
-        p.rainSoon?.let { intensity(it.radarRate) }.orEmpty()
+        p.rainSoon?.let { intensity(it.radarRate) }.orEmpty().also { strength = it }
       } else {
         val sh = nextShower(p, now, hourEnd)
         if (sh != null) {
@@ -653,6 +660,7 @@ object HomeBoard {
             }
           if (sh.mm >= 0.05) sh.said() else ""
         } else {
+          dry = true
           val next = nextRainAt(p, now, nowcastEnd(p) ?: (now + 3600))
           // The small widget says a dry hour and what comes after it in one sentence; not a dry half hour, said in full.
           if (next != null && first < 0 && p.rainSoon?.halfHour != true) short = Lang.pick("Pas de pluie", "No rain") to next.widgetEnd
@@ -669,8 +677,8 @@ object HomeBoard {
         ((s.from(now) - start) / span).coerceIn(0f, 1f) to ((s.to - start) / span).coerceIn(0f, 1f)
       }
     // The wait goes with its window, before the strength; the hour of a widget stands alone, there is no room for it.
-    val words = if (clock) sub else listOf(said?.window(now, p.utcOffsetS).orEmpty(), sub).filter { it.isNotEmpty() }.joinToString(" · ")
-    return RainTile(head, words, bars, marks, short, window)
+    fun after(it: String) = listOf(said?.window(now, p.utcOffsetS).orEmpty(), it).filter { w -> w.isNotEmpty() }.joinToString(" · ")
+    return RainTile(head, if (clock) sub else after(sub), bars, marks, short, window, strength?.let(::after), shower, dry)
   }
 
   // ----------------------------------------------------------------------------------------------------------- season
@@ -1337,12 +1345,8 @@ object HomeBoard {
     var peak = on[0]
     for (h in on) if (h.lightningPer100km2 > peak.lightningPer100km2) peak = h
     val rank = on.maxOf { stormRank(it) }
-    val w = if (Lang.en) (if (rank >= 2) "Storm likely" else "Storm possible") else if (rank >= 2) "Orage probable" else "Orage possible"
-    fun day(ts: Long) = dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }
     val off = p.utcOffsetS
-    val head =
-      if (Lang.en) (if (from <= now) "$w until ${day(to)}${hm(to, off)}" else "$w ${day(from)}from ${hm(from, off)} to ${hm(to, off)}")
-      else if (from <= now) "$w jusqu’à ${day(to)}${hm(to, off)}" else "$w ${day(from)}de ${hm(from, off)} à ${hm(to, off)}"
+    val head = stormHead(p, now, rank, from, to)
     val v = peak.lightningPer100km2
     val vt = if (v >= 1) fmt(v.roundToLong().toDouble()) else fmt(v, 1)
     // « 0,5 éclair », « 1 éclair », « 2 éclairs »: the singular under 2 in French; « 1 strike », « 0.5 strikes » in English.
@@ -1352,6 +1356,15 @@ object HomeBoard {
       if (Lang.en) (if (pk <= now) "Strongest now · $vt $bolts / 100${NBSP}km²" else "Strongest about ${hm(pk, off)} · $vt $bolts / 100${NBSP}km²")
       else if (pk <= now) "Le plus fort maintenant · $vt $bolts / 100${NBSP}km²" else "Le plus fort vers ${hm(pk, off)} · $vt $bolts / 100${NBSP}km²"
     return StormTile(head, sub, rank, from)
+  }
+
+  /** « Orage probable jusqu’à 22 h », « Orage possible demain de 16 h à 18 h »: a storm of [rank] over [from, to). */
+  fun stormHead(p: PointNow, now: Long, rank: Int, from: Long, to: Long): String {
+    val w = if (Lang.en) (if (rank >= 2) "Storm likely" else "Storm possible") else if (rank >= 2) "Orage probable" else "Orage possible"
+    fun day(ts: Long) = dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }
+    val off = p.utcOffsetS
+    return if (Lang.en) (if (from <= now) "$w until ${day(to)}${hm(to, off)}" else "$w ${day(from)}from ${hm(from, off)} to ${hm(to, off)}")
+    else if (from <= now) "$w jusqu’à ${day(to)}${hm(to, off)}" else "$w ${day(from)}de ${hm(from, off)} à ${hm(to, off)}"
   }
 
   /** The rain said under a storm: the two lines of the rain tile whose place it takes, in one. Null without a nowcast. */

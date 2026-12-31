@@ -212,35 +212,42 @@ private fun CalmCard(c: DetailsBoard.Calm, pal: BoardPalette, pill: (@Composable
   }
 }
 
-/** The card of a place that is not calm ([DetailsBoard.Coming]), the button of the rain alert beside its lines. */
+/** The card of a place that is not calm ([DetailsBoard.Coming]), the button of the rain alert beside its last line, so that the others have the whole width. */
 @Composable
 private fun ComingCard(c: DetailsBoard.Coming, pal: BoardPalette, pill: (@Composable () -> Unit)?) {
   val shape = RoundedCornerShape(12.dp)
+  val lines = c.lines.map { it to false } + c.warn.map { it to true }
   Column(
     Modifier.fillMaxWidth().background(pal.rain.copy(alpha = 0.1f), shape).border(1.dp, pal.rain.copy(alpha = 0.45f), shape).padding(horizontal = 12.dp, vertical = 10.dp),
-    verticalArrangement = Arrangement.spacedBy(4.dp),
+    verticalArrangement = Arrangement.spacedBy(3.dp),
   ) {
     Text(Units.unbroken(c.title), color = pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold, lineHeight = 1.2.em)
+    lines.dropLast(1).forEach { (text, warn) -> ComingLine(text, warn, pal) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        c.lines.forEach { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.3.em) }
-        c.warn.forEach { Text(it, color = pal.orange, fontSize = fs(13f), fontWeight = FontWeight.Bold, lineHeight = 1.3.em) }
-      }
+      Box(Modifier.weight(1f)) { lines.lastOrNull()?.let { (text, warn) -> ComingLine(text, warn, pal) } }
       pill?.invoke()
     }
   }
 }
 
+@Composable
+private fun ComingLine(text: String, warn: Boolean, pal: BoardPalette) {
+  Text(text, color = if (warn) pal.orange else pal.t2, fontSize = fs(13f), fontWeight = if (warn) FontWeight.Bold else FontWeight.Medium, lineHeight = 1.3.em)
+}
+
 /** The rain close by in one drawing, or the hour and the quarter hours apart where one of them is not given. */
 @Composable
 private fun NearBlocks(p: PointNow, now: Long, w: Float, pal: BoardPalette, bells: GustBells?) {
-  val near = DetailsBoard.near(p, now, w)
+  val near = DetailsBoard.near(p, now, w - NEAR_WORDS)
   if (near != null) NearBlock(near, w, pal, bells) else HourBlocks(p, now, w, pal, null, bells)
 }
 
 /** Where the bars of the rain close by stand, and how far the gusts go down to make room for their figure (card px). */
 private const val NEAR_FOOT = 122f
 private const val NEAR_GUSTS = 16f
+
+/** On the right of the bars, the room of « modérée » and « forte »: a heavy rain never goes over them. */
+private const val NEAR_WORDS = 48f
 
 /**
  * [DetailsBoard.near]: the bars of the radar on a light ground, those of the forecast after them, a strong and a moderate rain by the same
@@ -254,11 +261,11 @@ private fun NearBlock(n: DetailsBoard.Near, w: Float, pal: BoardPalette, bells: 
   Bloc(n.title, n.source, pal) {
     Canvas(Modifier.width(w.dp).height(146.dp)) {
       val k = density
-      val cw = w / q.n
+      val cw = (w - NEAR_WORDS) / q.n
       n.radarTo?.let { drawRoundRect(pal.text.copy(alpha = 0.05f), Offset(0f, 66 * k), Size(it * k, 58 * k), CornerRadius(4 * k)) }
       DetailsBoard.rainMarks().forEach { (y, word) ->
         val at = y - DetailsBoard.MINUTES_FOOT + NEAR_FOOT
-        drawLine(pal.hollow, Offset(0f, at * k), Offset((w - 46) * k, at * k), strokeWidth = k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * k, 3 * k)))
+        drawLine(pal.hollow, Offset(0f, at * k), Offset((w - NEAR_WORDS + 2) * k, at * k), strokeWidth = k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * k, 3 * k)))
         textTop(measurer, word, w, at - 7, 10f, pal.t4, align = 1)
       }
       q.gusts?.let { g ->
