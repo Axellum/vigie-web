@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
@@ -18,6 +19,7 @@ import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.Catalogue
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
@@ -32,15 +34,22 @@ import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.board.AreasListView
 import fr.auxfilsdesidees.vigie.ui.board.AroundBoardView
 import fr.auxfilsdesidees.vigie.ui.board.BeachBoardView
+import fr.auxfilsdesidees.vigie.ui.board.BeachStar
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+import fr.auxfilsdesidees.vigie.ui.board.MountainSection
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.NearbyChip
 import fr.auxfilsdesidees.vigie.ui.board.NearbyChips
 import fr.auxfilsdesidees.vigie.ui.board.ReadNotes
 import fr.auxfilsdesidees.vigie.ui.board.SkiBoardView
+import fr.auxfilsdesidees.vigie.ui.board.SkiCoverPage
+import fr.auxfilsdesidees.vigie.ui.board.SkiReads
+import fr.auxfilsdesidees.vigie.ui.scene.BeachKinds
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.MountainKinds
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
+import fr.auxfilsdesidees.vigie.ui.scene.rememberDrawn
 
 /*
  * The fourth tab when it is not « Mer » (NearbyBoard.fourth): « Plages » by the sea, « Pistes » near a ski area. Its reads go
@@ -71,9 +80,15 @@ internal fun fourthOf(place: Place, followsSpots: Boolean, nearby: NearbyViewMod
   return NearbyBoard.fourth(false, beaches?.items, areas?.items)
 }
 
-/** The page of the fourth tab under the head of the card: its chips, then the page of the chip chosen. */
+/** What the page of a cover has from the app around: its head, at the [hour] chosen, and the bar of its pages. */
+internal class CoverFrame(val place: FollowedPlace, val head: @Composable (hour: String?) -> Unit, val pages: @Composable () -> Unit)
+
+/**
+ * The page of the fourth tab under the head of the card ([card]): its chips, then the page of the chip chosen. A ski area the app draws has its cover
+ * in place of that head ([cover]).
+ */
 @Composable
-internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: PointNow, nearby: NearbyViewModel) {
+internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: PointNow, nearby: NearbyViewModel, cover: CoverFrame, card: @Composable (@Composable () -> Unit) -> Unit) {
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val kept by nearby.kept.collectAsStateWithLifecycle()
   val base = nearby.baseUrl
@@ -83,9 +98,9 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
   val unread = stringResource(R.string.sea_unread)
   fun status(name: String) = if (reads[name]?.failed == true) unread else loading
   fun point(name: String): PointNow? = reads[name].of<PointNow>()
-  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+  val framed: @Composable (@Composable () -> Unit) -> Unit = { page -> card { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { page() } } }
     when (fourth) {
-      NearbyBoard.Fourth.Beaches -> {
+      NearbyBoard.Fourth.Beaches -> framed {
         val items = reads[NearbyReader.beaches(base, place.lat, place.lon).first].of<Catalogue<NearBeach>>()?.items.orEmpty()
         var selected by rememberSaveable(place.pointKey) { mutableStateOf<String?>(null) }
         var showAll by rememberSaveable(place.pointKey) { mutableStateOf(false) }
@@ -123,7 +138,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
             onOpen = { selected = it.id },
             onStar = { nearby.toggle(it.id) },
             now = now,
-            waves = DrawnScenes.beachAt(place.lat, place.lon)?.takeIf { DrawnScenes.onOpenSea(it, items, nearestIsCalm = calm != null) }?.let { wavesOf(it, nearby, placeReadUtc, now) } ?: SpotWaves.None,
+            waves = DrawnScenes.beachAt(place.lat, place.lon)?.takeIf { DrawnScenes.onOpenSea(it, items, nearestIsCalm = calm != null) }?.let { wavesOf(it, nearby, placeReadUtc, now) } ?: BeachKinds.waves(tellsSea = calm == null),
             notes = ReadNotes.of(listOf(ReadNotes.Source(ReadNotes.weather(), reads[ask.first], missed = false)), now, placeRead.utcOffsetS),
           )
         } else {
@@ -150,7 +165,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
             tide = if (hasTide) reads[tideAsk.first].of<BeachTide>() else null,
             quality = if (bathing) reads[bathAsk.first].of<String>() else null,
             now = now,
-            waves = DrawnScenes.beachListed(b.lat, b.lon)?.takeIf { b.tellsSea }?.let { wavesOf(it, nearby, placeReadUtc, now) } ?: SpotWaves.None,
+            waves = DrawnScenes.beachListed(b.lat, b.lon)?.takeIf { b.tellsSea }?.let { wavesOf(it, nearby, placeReadUtc, now) } ?: BeachKinds.waves(b.tellsSea),
             notes =
               ReadNotes.of(
                 listOfNotNull(
@@ -166,11 +181,10 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
       }
       NearbyBoard.Fourth.Ski -> {
         val areas = reads[NearbyReader.areas(base, place.lat, place.lon).first].of<Catalogue<SkiArea>>()?.items.orEmpty()
-        if (areas.isNotEmpty()) SkiPage(areas, place, kept, reads, nearby, placeReadUtc, now, ::status)
+        if (areas.isNotEmpty()) SkiPage(areas, place, kept, reads, nearby, placeReadUtc, now, ::status, cover, framed) else framed {}
       }
       NearbyBoard.Fourth.Sea -> Unit
     }
-  }
 }
 
 /**
@@ -216,6 +230,8 @@ private fun SkiPage(
   placeReadUtc: Long,
   now: Long,
   status: (String) -> String,
+  cover: CoverFrame,
+  framed: @Composable (@Composable () -> Unit) -> Unit,
 ) {
         val base = nearby.baseUrl
         val uri = LocalUriHandler.current
@@ -239,17 +255,17 @@ private fun SkiPage(
         val chipAreas = (first + listOfNotNull(next) + listOfNotNull(opened)).distinct()
         val rest = areas.size - chipAreas.size
         val shown = opened ?: chipAreas.first()
-        NearbyChips(
-          chipAreas.map { NearbyChip(NearbyBoard.shortName(it.name), kept = it.id in kept) } + if (rest > 0) listOf(NearbyChip(NearbyBoard.moreAround(rest), more = true)) else emptyList(),
-          if (listOpen) chipAreas.size else chipAreas.indexOf(shown),
-        ) { i ->
+        val chips = chipAreas.map { NearbyChip(NearbyBoard.shortName(it.name), kept = it.id in kept) } + if (rest > 0) listOf(NearbyChip(NearbyBoard.moreAround(rest), more = true)) else emptyList()
+        val pick = { i: Int ->
           if (i >= chipAreas.size) listOpen = !listOpen
           else {
             selected = chipAreas[i].id
             listOpen = false
           }
         }
-        if (listOpen) {
+        val chipsView: @Composable () -> Unit = { NearbyChips(chips, if (listOpen) chipAreas.size else chipAreas.indexOf(shown), pick) }
+        if (listOpen) framed {
+          chipsView()
           AreasListView(areas, kept, onOpen = { a -> selected = a.id; listOpen = false }, onStar = { nearby.toggle(it.id) })
         } else {
           val a = shown
@@ -271,24 +287,60 @@ private fun SkiPage(
           AskAgain(belowAsk?.first, placeReadUtc, nearby) { pulled -> belowAsk?.let { nearby.ask(it, 60 * MIN, PlaceParser::snow, pulled) } }
           val top = point(topAsk.first)
           val foot = footAsk?.let { point(it.first) }
-          SkiBoardView(
-            area = a,
-            kept = a.id in kept,
-            onStar = { nearby.toggle(a.id) },
-            top = top,
-            foot = foot,
-            status = status(topAsk.first),
-            bulletin = dangerNow(reads[avAsk.first], now),
-            onBulletin = { url -> openHttpsUri(uri, url) },
-            now = now,
-            snowAlert = link?.let { snowButton(it, a) },
-            snow = snow,
-            snowBelow = belowAsk?.let { reads[it.first].of<SnowDepth>() },
-            topFailed = reads[topAsk.first]?.failed == true,
-            footFailed = footAsk?.let { reads[it.first]?.failed } == true,
-            snowWaiting = snowAsk != null && reads[snowAsk.first].waiting || belowAsk != null && reads[belowAsk.first].waiting,
-            notes = skiNotes(reads[topAsk.first], footAsk?.let { reads[it.first] }, reads[avAsk.first], snowAsk?.let { reads[it.first] }, now, (top ?: foot)?.utcOffsetS ?: 0),
-          )
+          val below = belowAsk?.let { reads[it.first].of<SnowDepth>() }
+          val bulletin = dangerNow(reads[avAsk.first], now)
+          val footFailed = footAsk?.let { reads[it.first]?.failed } == true
+          val snowWaiting = snowAsk != null && reads[snowAsk.first].waiting || belowAsk != null && reads[belowAsk.first].waiting
+          val notes = skiNotes(reads[topAsk.first], footAsk?.let { reads[it.first] }, reads[avAsk.first], snowAsk?.let { reads[it.first] }, now, (top ?: foot)?.utcOffsetS ?: 0)
+          val onBulletin: (String) -> Unit = { url -> openHttpsUri(uri, url) }
+          val snowAlert = link?.let { snowButton(it, a) }
+          // An area the app has a drawing for opens on it, once its top is read; the others, and a screen with no room for it, keep their page.
+          val size = rememberCoverSize(mountain = true)
+          val (drawn, undraw) = rememberDrawn(DrawnScenes.mountainOf(a.id) ?: MountainKinds.of(a))
+          val hours = remember(top, foot, now) { MountainSection.hours(top, foot, now) }
+          val footM = a.footM
+          val topM = a.topM
+          if (size != null && drawn != null && top != null && footM != null && topM != null && MountainSection.draws(hours, footM, topM)) {
+            SkiCoverPage(
+              size,
+              drawn,
+              undraw,
+              a,
+              footM,
+              topM,
+              SkiReads(top, foot, hours, bulletin, snow, below, snowWaiting, footFailed, notes),
+              chips = chips.map { it.label },
+              selected = chipAreas.indexOf(a),
+              onSelect = pick,
+              star = BeachStar(on = a.id in kept, label = NearbyBoard.starLabel(a.id in kept)) { nearby.toggle(a.id) },
+              go = areaGo(cover.place, a, a.id in kept, snow, below, now, nearby),
+              now = now,
+              snowAlert = snowAlert,
+              onBulletin = onBulletin,
+              head = cover.head,
+              pages = cover.pages,
+            )
+          } else framed {
+            chipsView()
+            SkiBoardView(
+              area = a,
+              kept = a.id in kept,
+              onStar = { nearby.toggle(a.id) },
+              top = top,
+              foot = foot,
+              status = status(topAsk.first),
+              bulletin = bulletin,
+              onBulletin = onBulletin,
+              now = now,
+              snowAlert = snowAlert,
+              snow = snow,
+              snowBelow = below,
+              topFailed = reads[topAsk.first]?.failed == true,
+              footFailed = footFailed,
+              snowWaiting = snowWaiting,
+              notes = notes,
+            )
+          }
         }
 }
 

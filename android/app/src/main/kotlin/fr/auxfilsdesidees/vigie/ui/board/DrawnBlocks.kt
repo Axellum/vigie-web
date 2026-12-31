@@ -15,10 +15,11 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SnowDepth
-import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnMountain
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnPlace
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnSceneView
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.MountainKinds
 import fr.auxfilsdesidees.vigie.ui.scene.SceneAsk
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 
@@ -27,10 +28,11 @@ import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
  * the sky of [p], the foot of the area ([atFoot]) or its top until the foot is read, with what the page says falls at the foot and what
  * it says falls on the summits alone (between [footM] and [topM]), and with the snow the model gives, once it is read ([snowWaiting]);
  * [below]: that under the foot of the area, where it was to be read ([deeper], [DrawnScenes.askedBelow]).
+ * A mountain made up ([MountainKinds]) has no village, and the altitudes brought to its own.
  */
 @Composable
 internal fun MountainDrawing(
-  place: DrawnMountain,
+  place: DrawnPlace,
   p: PointNow,
   atFoot: Boolean,
   snow: SnowDepth?,
@@ -47,8 +49,12 @@ internal fun MountainDrawing(
   onFailed: () -> Unit,
 ) {
   val off = p.utcOffsetS
+  val villageM = (place as? DrawnMountain)?.village?.altitudeM
   val ask =
-    if (snowWaiting) null else SceneAsk(DrawnScenes.instant(h?.ts ?: now, now), off, DrawnScenes.mountainWeather(p, h, atFoot, footM, topM, place.village.altitudeM, now), snowFromM = DrawnScenes.snowFromM(snow, below))
+    if (snowWaiting) null
+    else
+      SceneAsk(DrawnScenes.instant(h?.ts ?: now, now), off, DrawnScenes.mountainWeather(p, h, atFoot, footM, topM, villageM, now), snowFromM = DrawnScenes.snowFromM(snow, below))
+        .let { MountainKinds.onto(place, footM, topM, it) }
   val line =
     if (snowWaiting) null else DrawnScenes.snowLine(place, snow, below, deeper, MountainSection.groundDate(snow?.modelDate, now, off))
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -62,13 +68,13 @@ internal fun MountainDrawing(
  * a finger goes through, and the words of the one chosen.
  */
 @Composable
-internal fun BeachDrawing(place: DrawnBeach, p: PointNow, spot: SpotWaves, now: Long, w: Float, pal: BoardPalette, onFailed: () -> Unit) {
+internal fun BeachDrawing(place: DrawnPlace, p: PointNow, spot: SpotWaves, now: Long, w: Float, pal: BoardPalette, onFailed: () -> Unit) {
   val off = p.utcOffsetS
   // Rain or snow by the code alone, as in the words and in the drawing: the rule of the cold of a mountain is not that of a beach.
   val hours = remember(p, now) { MountainSection.hours(p, null, now).map { it.copy(topC = null) } }
   // The bars do not depend on heights: none here.
   val ribbon = remember(hours, now, off, w, Lang.en) { MountainSection.ribbon(hours, now, off, 0, 0, w) }
-  var chosen by rememberSaveable(place.file) { mutableStateOf<Long?>(null) }
+  var chosen by rememberSaveable(place) { mutableStateOf<Long?>(null) }
   val index = ribbon?.let { SeaBoard.ribbonIndex(it.hours, chosen) } ?: 0
   val ts = hours.getOrNull(index)?.ts ?: now
   val waves = DrawnScenes.wavesAt(p, ts, now, spot)
@@ -89,7 +95,7 @@ internal fun BeachDrawing(place: DrawnBeach, p: PointNow, spot: SpotWaves, now: 
  * the sky and the sea the page says for that hour.
  */
 @Composable
-internal fun SpotDrawing(place: DrawnBeach, beach: Beach, at: Long, hour: String, now: Long, offsetS: Int, w: Float, pal: BoardPalette, onFailed: () -> Unit) {
+internal fun SpotDrawing(place: DrawnPlace, beach: Beach, at: Long, hour: String, now: Long, offsetS: Int, w: Float, pal: BoardPalette, onFailed: () -> Unit) {
   val ask = DrawnScenes.spotAsk(beach, at, now, offsetS)
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     SectionHeader(place.subject, pal) {}

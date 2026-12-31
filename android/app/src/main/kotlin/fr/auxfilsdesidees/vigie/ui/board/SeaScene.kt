@@ -55,6 +55,8 @@ object SeaScene {
   /** Whether an hour is one of the night, for the scene and for its words: one of the two answers is enough to say it. */
   private fun night(air: BeachAirHour?, sea: SeaHour?): Boolean = air?.isDay == false || sea?.daylight == false
 
+  internal fun nightAt(b: Beach, t: Long): Boolean = night(airAt(b, t), seaAt(b, t))
+
   /**
    * The height of the tide at [t]: between the two extremes around it on a half cosine (the card's `tideAtTime`), else the
    * hour's own; null without either. Two extremes given at the same time would divide 0 by 0: such a pair is passed over.
@@ -219,7 +221,7 @@ object SeaScene {
   data class Span(val text: String, val tempC: Double? = null)
 
   /** The code of the sky at [at]: that of now, read at the beach, else that of its hour. */
-  private fun codeAt(b: Beach, at: Long, future: Boolean): Int? = airAt(b, at)?.weatherCode.let { if (future) it else b.weather?.weatherCode ?: it }
+  internal fun codeAt(b: Beach, at: Long, future: Boolean): Int? = airAt(b, at)?.weatherCode.let { if (future) it else b.weather?.weatherCode ?: it }
 
   /** « Couvert · 8° »: the sky and the air. */
   private fun sky(b: Beach, at: Long, future: Boolean): List<Span> {
@@ -235,7 +237,7 @@ object SeaScene {
   }
 
   /** The rain of the hour of [at]. The sky of now may say a rain that hour does not have an amount of: null then, no « 0 mm/h » under « Pluie faible ». */
-  private fun rainAt(b: Beach, at: Long, future: Boolean): Double? = airAt(b, at)?.precipMm?.takeUnless { !future && (codeAt(b, at, false) ?: 0) >= 51 && it < 0.05 }
+  internal fun rainAt(b: Beach, at: Long, future: Boolean): Double? = airAt(b, at)?.precipMm?.takeUnless { !future && (codeAt(b, at, false) ?: 0) >= 51 && it < 0.05 }
 
   /** « ressenti 7° · 0 mm/h »: what the air feels like (now only) and the rain of the hour. */
   private fun felt(b: Beach, at: Long, future: Boolean): List<Span> {
@@ -313,7 +315,7 @@ object SeaScene {
   fun tideWord(m: Double?): String? = m?.let { "${if (it > 0) "+" else ""}${Units.tide(it)}" }
 
   /** « +1,19 m »: the height of the water as the table writes it, with its sign. */
-  private fun water(m: Double): String = "${if (m > 0) "+" else ""}${Units.sea(m, 2)}"
+  internal fun water(m: Double): String = "${if (m > 0) "+" else ""}${Units.sea(m, 2)}"
 
   /** What the scene says to a screen reader: its words, read in one go. */
   fun aria(lines: List<List<Span>>): String = lines.joinToString(". ") { l -> l.joinToString("") { it.text } }

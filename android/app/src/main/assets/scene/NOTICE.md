@@ -13,3 +13,7 @@ The site's files, copied as they are from `src/lib/scene/data/` (the mountains) 
 The runs, projected on the drawing, are offered under the ODbL 1.0 too: <https://opendatacommons.org/licenses/odbl/1-0/>. The far relief: NASA JPL (2013), NASA Shuttle Radar Topography Mission Global 3 arc second, <https://doi.org/10.5067/MEASURES/SRTM/SRTMGL3.003>.
 
 Cassis is composed by hand: `cassis.bin` holds the line of the shore and the lighthouses, no outline of the land, so its page credits no relief.
+
+## The made-up places
+
+`kinds/` holds the site's eight landscapes of no place in particular, copied as they are from `src/lib/scene/kinds/`: the beaches `sand.bin`, `cliff.bin`, `cove.bin`, `town.bin` and `tropical.bin`, the mountains `high.bin`, `forest.bin` and `gentle.bin`. Nothing in them comes from a map, a survey or a photograph, so there is no source to credit: the page says that the drawing is made up. How they were made is in the notice beside the originals. A test keeps the copies equal to them.

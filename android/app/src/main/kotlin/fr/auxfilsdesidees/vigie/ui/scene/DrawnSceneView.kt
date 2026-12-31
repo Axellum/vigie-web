@@ -24,6 +24,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -67,21 +68,27 @@ import kotlinx.coroutines.withContext
 internal fun DrawnSceneView(place: DrawnPlace, ask: SceneAsk?, hour: String, line: String?, w: Float, pal: BoardPalette, onFailed: () -> Unit) {
   val drawn = DrawnScenes.width(w)
   Column(Modifier.padding(start = ((w - drawn) / 2).dp).width(drawn.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-    ScenePicture(place, ask, DrawnScenes.aria(place, hour), drawn, pal, onFailed)
-    Text(
-      buildAnnotatedString {
-        append(DrawnScenes.reliefCredit(place))
-        if (place is DrawnMountain && place.runs && ask?.snowFromM != null) {
-          append(" · ")
-          withLink(LinkAnnotation.Url(DrawnScenes.RUNS_URL, TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline)))) { append(DrawnScenes.runsCredit()) }
-        }
-      },
-      color = pal.t4,
-      fontSize = fs(11f),
-      fontWeight = FontWeight.Medium,
-    )
+    ScenePicture(place, ask, DrawnScenes.aria(place, hour), drawn, drawn / DrawnScenes.ASPECT, pal, RoundedCornerShape(12.dp), onFailed)
+    DrawingCredit(place, ask?.snowFromM != null, pal)
     if (line != null) Text(line, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
   }
+}
+
+/** Who the drawing is from: its relief, and its runs where they are drawn, on the snow alone ([runs]). */
+@Composable
+internal fun DrawingCredit(place: DrawnPlace, runs: Boolean, pal: BoardPalette) {
+  Text(
+    buildAnnotatedString {
+      append(DrawnScenes.reliefCredit(place))
+      if (place is DrawnMountain && place.runs && runs) {
+        append(" · ")
+        withLink(LinkAnnotation.Url(DrawnScenes.RUNS_URL, TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline)))) { append(DrawnScenes.runsCredit()) }
+      }
+    },
+    color = pal.t4,
+    fontSize = fs(11f),
+    fontWeight = FontWeight.Medium,
+  )
 }
 
 /**
@@ -95,25 +102,25 @@ internal fun <T : DrawnPlace> rememberDrawn(place: T?): Pair<T?, () -> Unit> {
 }
 
 /** The scene of a place, read from the app's files. Long: never on the thread of the screen. */
-internal fun open(context: Context, place: DrawnPlace): Stage =
-  place.stage(GZIPInputStream(context.assets.open("scene/${place.file}.bin")).use { it.readBytes() })
+internal fun open(context: Context, place: DrawnPlace, cover: Boolean = false): Stage =
+  place.stage(GZIPInputStream(context.assets.open("scene/${place.file}.bin")).use { it.readBytes() }, cover)
 
 /**
  * The picture itself. Its layers are painted out of the thread of the screen, an hour at a time, and not while it is off the screen;
  * then it moves as the app's other scenes do: 30 s after it was last touched or its hour changed, and not at all out of sight, in
  * the background, with the animations turned off in the phone's settings or its battery saver on ([SeaScene.runs]). An hour chosen
- * then shows at once.
+ * then shows at once. [w] × [h] dp, cut to [shape]; [cover]: what the picture at the top of a page has beyond the drawing.
  */
 @Composable
-private fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Float, pal: BoardPalette, onFailed: () -> Unit) {
+internal fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Float, h: Float, pal: BoardPalette, shape: Shape, onFailed: () -> Unit, cover: Room? = null) {
   val context = LocalContext.current.applicationContext
-  val stage = remember(place) { lazy { open(context, place) } }
+  val stage = remember(place) { lazy { open(context, place, cover != null) } }
   // Compose may hold what a page remembered until the next one is drawn: the heaviest goes with the page.
   DisposableEffect(stage) { onDispose { if (stage.isInitialized()) stage.value.close() } }
-  val (width, height) = DrawnScenes.pixels(w, LocalDensity.current.density)
+  val (width, height) = DrawnScenes.pixels(w, LocalDensity.current.density, h)
   val player =
-    remember(stage, width, height) {
-      ScenePlayer<SceneAsk, Painted>(now = { System.nanoTime() / 1_000_000 }) { withContext(Dispatchers.Default) { stage.value.paintHour(it, width, height) } }
+    remember(stage, width, height, cover) {
+      ScenePlayer<SceneAsk, Painted>(now = { System.nanoTime() / 1_000_000 }) { withContext(Dispatchers.Default) { stage.value.paintHour(it, width, height, cover ?: Room.NONE) } }
     }
 
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -150,10 +157,9 @@ private fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Flo
   val falls = ask?.weather?.let { it.rain + it.snow + (it.snowAbove?.mm ?: 0.0) } ?: 0.0
   val clock = sceneClock(runs, SeaScene.wakeKey(ask?.t ?: 0) to touches, SeaScene.frameMs(falls), gate::refresh)
 
-  val shape = RoundedCornerShape(12.dp)
   Spacer(
     Modifier.width(w.dp)
-      .height((w / DrawnScenes.ASPECT).dp)
+      .height(h.dp)
       .onGloballyPositioned { seen = !it.boundsInWindow().isEmpty }
       // A touch sets it moving again, taken from nothing else (the page still scrolls under the finger).
       .pointerInput(Unit) {
@@ -175,7 +181,7 @@ private fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Flo
         drawIntoCanvas {
           val canvas = it.nativeCanvas
           val saved = canvas.save()
-          canvas.scale((size.width / now.to.hour.w).toFloat(), (size.height / HEIGHT).toFloat())
+          canvas.scale((size.width / now.to.hour.w).toFloat(), (size.height / now.to.hour.room.height).toFloat())
           drawFrame(Pen(canvas), now.from, now.to, now.share, seconds)
           canvas.restoreToCount(saved)
         }

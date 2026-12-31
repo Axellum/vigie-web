@@ -100,15 +100,15 @@ internal val TENTS =
     }
   }
 
-private class Parasol(val share: Double, val y: Double, val colour: Int)
+internal class Parasol(val share: Double, val y: Double, val colour: Int)
 
 private val PARASOL_PLACES =
   listOf(Parasol(0.07, 330.0, 0xd9574a), Parasol(0.2, 316.0, 0xf0b542), Parasol(0.15, 356.0, 0x3b86b8), Parasol(0.33, 340.0, 0xf6efe2), Parasol(0.27, 372.0, 0xd9574a))
 
-/** Les Sables-d'Olonne: its parasols. */
-internal val PARASOLS =
+/** Parasols, open in the season when neither the weather nor the night sends everybody home. */
+internal fun parasolsAt(places: List<Parasol>) =
   OnSand(folded = { h -> !season(h.month) || wet(h.weather) || h.weather.windKmh > 45 || h.light.night > 0.5 }) { g, spot, _ ->
-    for (o in PARASOL_PLACES) {
+    for (o in places) {
       val x = spot.look.w * o.share
       val size = spot.perM(o.y)
       if (o.y < spot.look.shore(x) + 4) continue
@@ -129,6 +129,9 @@ internal val PARASOLS =
       g.restore()
     }
   }
+
+/** Les Sables-d'Olonne: its parasols. */
+internal val PARASOLS = parasolsAt(PARASOL_PLACES)
 
 /** Le Pilat: people on the crest of the dune, at their size. */
 internal val CREST =

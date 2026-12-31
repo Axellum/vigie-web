@@ -205,11 +205,13 @@ import fr.auxfilsdesidees.vigie.ui.errorText
 import fr.auxfilsdesidees.vigie.ui.of
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.rememberWallNowUtc
+import fr.auxfilsdesidees.vigie.ui.scene.BeachKinds
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 import fr.auxfilsdesidees.vigie.ui.skiNotes
 import fr.auxfilsdesidees.vigie.ui.snowBelowAsk
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
+import fr.auxfilsdesidees.vigie.ui.theme.StatusBarInk
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.ui.waiting
 import fr.auxfilsdesidees.vigie.ui.wavesOf
@@ -517,13 +519,12 @@ fun SeaMapScreen(
   }
   // On the IGN's plan, light, the clock and the icons of the system's bars are drawn dark; as the theme again when the map closes.
   val view = LocalView.current
+  StatusBarInk(dark = ui.background == MapBackground.PlanIgn)
   DisposableEffect(ui.background, view) {
     val bars = view.context.activity()?.window?.let { WindowCompat.getInsetsController(it, view) }
     val light = ui.background == MapBackground.PlanIgn
-    bars?.isAppearanceLightStatusBars = light
     bars?.isAppearanceLightNavigationBars = light
     onDispose {
-      bars?.isAppearanceLightStatusBars = VigieColors.light
       bars?.isAppearanceLightNavigationBars = VigieColors.light
     }
   }
@@ -1467,9 +1468,10 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
     tide = turns?.let { PlaceMarks.nextWaters(it, now, coefficients, marks.markCredits[TownKind.Beach]) },
     quality = bathAsk?.let { reads[it.first].of<String>() },
     now = now,
-    drawn = drawn,
+    // The beaches of the map are those of France: the others have a made-up one.
+    drawn = drawn ?: BeachKinds.of(place.name, place.lat, place.lon),
     sea = sea,
-    waves = drawn?.takeIf { sea }?.let { wavesOf(it, nearby, 0L, now) } ?: SpotWaves.None,
+    waves = drawn?.takeIf { sea }?.let { wavesOf(it, nearby, 0L, now) } ?: BeachKinds.waves(sea),
   )
 }
 
