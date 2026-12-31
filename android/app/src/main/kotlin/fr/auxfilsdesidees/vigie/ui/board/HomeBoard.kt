@@ -617,6 +617,7 @@ object HomeBoard {
     // The amount of the rain under way where AROME-PI gives it; after a dry hour, AROME-PI's next rain within its six hours, its
     // quarter hours for bars (the card's tile since vigie-api #167 and #195).
     fun day(ts: Long): String = dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }
+    fun Shower.said(): String = "${mmText(mm)} ${Lang.pick("jusqu’à", "until")} ${day(to)}${hm(to, p.utcOffsetS)}"
     val hourEnd = hour.lastOrNull()?.takeIf { hour[0].known }?.let { it.at + it.minutes * 60L } ?: (now + 3600)
     var short: Pair<String, String>? = null
     val sub =
@@ -625,9 +626,14 @@ object HomeBoard {
         val a = intensity(wet[0].r)
         val b = intensity(wet.maxOf { it.r })
         val sh = nextShower(p, now, now)
-        // Beside a window, the amount of a shower of AROME-PI that falls in it only, never of another rain.
-        val same = sh != null && (said?.marginMin == null || (sh.from < said.to && sh.to > said.from(now)))
-        (if (a == b) a else Lang.pick("$a, puis $b", "$a, then $b")) + if (sh != null && same && sh.mm >= 0.05) " · ${mmText(sh.mm)}" else ""
+        // Beside a window, the amount of a shower of AROME-PI that falls in it only; else, of one that rains with
+        // the bars: never of another rain, hours later at times.
+        val wetEnd = wet.last().let { if (it.known) it.at + it.minutes * 60L else hourEnd }
+        val same = sh != null && (if (said?.marginMin == null) sh.from <= wetEnd && sh.to > wet[0].at else sh.from < said.to && sh.to > said.from(now))
+        // It is that of the whole shower, hours of it at times: said until when, or beside the bars of the hour it read as theirs.
+        // A widget has no room for that: it has the amount of a shower that ends with its bars, and no other.
+        val until = sh?.takeIf { same && it.mm >= 0.05 }?.let { if (!clock) it.said() else if (it.to <= hourEnd) mmText(it.mm) else null }
+        listOfNotNull(if (a == b) a else Lang.pick("$a, puis $b", "$a, then $b"), until).joinToString(" · ")
       } else if (first == 0) {
         // Measured by the radar, not yet in the late steps: its rate, when it gives one.
         p.rainSoon?.let { intensity(it.radarRate) }.orEmpty()
@@ -645,7 +651,7 @@ object HomeBoard {
               val r = if (x.timeUtc + sh.m > hourEnd && rainsAt(x)) maxOf(x.rainMm?.let { it * 3600 / sh.m } ?: 0.0, 0.1) else 0.0
               Bar(r, (sh.m / 60).toInt(), true, x.timeUtc)
             }
-          if (sh.mm >= 0.05) "${mmText(sh.mm)} ${Lang.pick("jusqu’à", "until")} ${day(sh.to)}${hm(sh.to, p.utcOffsetS)}" else ""
+          if (sh.mm >= 0.05) sh.said() else ""
         } else {
           val next = nextRainAt(p, now, nowcastEnd(p) ?: (now + 3600))
           // The small widget says a dry hour and what comes after it in one sentence; not a dry half hour, said in full.
