@@ -653,13 +653,15 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/board/NearbyBoard.kt` | what Plages and Pistes say: the fourth tab, the sea around, a beach's tiles, an area's line and sentence, the avalanche level at its heights (tested on the JVM) |
 | `ui/board/NearbyBoardView.kt` | Plages and Pistes drawn: the chips, « Autour », a beach, an area, its bulletin with the band of heights and the slopes |
 | `ui/board/DrawnBlocks.kt` | the mountain of a ski area and a beach on their pages: the drawing at the hour of the page, its words, the beach's hours |
-| `ui/scene/BeachKinds.kt`, `MountainKinds.kt`, `BeachKindMarks.kt`, `Foreground.kt` | the made-up places: which one a place is given (tested on the JVM against the site's cases), how each is drawn |
+| `ui/scene/place/` | the real places, painted from what is seen from one point: the file read, the ground, the buildings, the trees, the sea, and how each is composed (tested on the JVM against the site's figures) |
+| `ui/scene/BeachKinds.kt`, `MountainKinds.kt` | which view a place nobody drew is given, that of its coast or of its range or a made-up one (tested on the JVM against the site's cases) |
+| `ui/scene/BeachKindMarks.kt`, `Foreground.kt` | how the made-up places are drawn |
 | `ui/scene/DrawnScenes.kt` | the places the app draws, which place shows which, what a drawing is asked and the words under it (tested on the JVM) |
 | `ui/scene/ScenePlayer.kt`, `DrawnSceneView.kt` | one hour painted at a time and the change from an hour to the next (tested on the JVM); the picture on the page, its credit, when it moves |
 | `ui/scene/StillPicture.kt` | a drawn place as one picture that does not move, painted once, for « J'y vais ou pas ? » |
-| `ui/scene/Stage.kt`, `MountainStage.kt`, `BeachStage.kt` | the layers of an hour and what a frame lays down, for a mountain and for a beach |
+| `ui/scene/Stage.kt`, `MountainStage.kt`, `BeachStage.kt` | the layers of an hour and what a frame lays down, for a made-up mountain and a made-up beach |
 | `ui/scene/SceneMath.kt`, `SceneLight.kt`, `Relief.kt`, `Coast.kt` | the chance, the sun, the moon and the colours of an hour, the files read (tested on the JVM against the site's figures) |
-| `ui/scene/Pen.kt`, `SceneSky.kt`, `Village.kt`, `Sea.kt`, `BeachMarks.kt`, `BeachMarks2.kt`, `BeachSand.kt`, `BeachSand2.kt` | the strokes of a browser's canvas on the phone's; the sky and what falls, the village, the sea, the landmarks of a beach, what stands on its sand and moves before it |
+| `ui/scene/Pen.kt`, `SceneSky.kt`, `Village.kt`, `Sea.kt`, `BeachMarks.kt` | the strokes of a browser's canvas on the phone's; the sky and what falls; the houses, the sea and what lies on the sand of the made-up places |
 | `app/src/main/assets/scene/` | the site's files of these places, copied (a test compares them), and their notice |
 | `ui/board/BoardPalette.kt` | the card's dark and light colours: temperature ramp, rain and wind blues, the « Lueur » of a column |
 | `ui/board/BoardColumns.kt` | the hours and the days of the home page and their heights, drawn once for the app and the widgets |

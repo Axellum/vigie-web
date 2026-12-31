@@ -34,7 +34,7 @@ internal data class Still(val place: DrawnPlace, val ask: SceneAsk)
 /** A place is drawn no wider than this for its height: past it its land would end inside the picture. */
 private const val WIDEST = 7.0 / 4
 
-/** The last pictures painted: a page that comes back has its own at once. A few only, of about 1 MB each. */
+/** The last pictures painted: a page that comes back has its own at once. A few only, of about 3 MB each. */
 private val painted = LruCache<Still, ImageBitmap>(4)
 
 /** Paints [still] once, on [width] × [height] pixels, and lets go of all it needed. Long: never on the thread of the screen. */
