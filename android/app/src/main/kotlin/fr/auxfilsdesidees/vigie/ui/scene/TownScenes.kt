@@ -63,7 +63,7 @@ internal class TownList(private val lats: IntArray, private val lons: IntArray, 
   }
 
   companion object {
-    /** Farther than this from every town, a point is out at sea, or in no country the list knows. */
+    /** Farther than this from every town, nothing says whether a point is in the open country or out at sea. */
     const val NEAR_KM = 16.0
     private const val SOUTH = 41.0
     private const val WEST = -6.0
@@ -104,13 +104,13 @@ internal object DrawnTowns {
 
   /**
    * The landscape of a point of mainland France or of Corsica; null elsewhere. [inFrance]: its region is known to be there; else the
-   * nearest town says on which side of the border it is.
+   * nearest town says on which side of the border it is. The list does not know the shore: a point at sea near a town has a landscape too.
    */
   fun sceneAt(list: TownList, lat: Double, lon: Double, inFrance: Boolean = false): TownScene? {
     if (!NearbyParser.inMainland(lat, lon)) return null
     val near = list.near(lat, lon)
-    val nearest = near.firstOrNull() ?: return null
-    if (nearest.abroad && !inFrance) return null
+    // Far from every town: the open country when its region is known, perhaps the sea when it is not.
+    if (!inFrance && near.firstOrNull()?.abroad != false) return null
     val towns = near.filter { !it.abroad }
     return when {
       towns.any { it.people >= CITY && it.km <= reach(it.people, CITY_DENSITY) } || towns.filter { it.km <= AROUND_KM }.sumOf { it.people } >= CITY_AROUND -> TownScene.CITY

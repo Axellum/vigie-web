@@ -6,7 +6,7 @@ Target: `android/app/src/main/assets/scene/towns.bin`, read by `TownList` in `To
 
 Zipped; one row of three unsigned 16-bit numbers (high byte first) for each place, in columns: every latitude, every longitude, every
 population. Latitude: (degrees - 41) * 5000; longitude: (degrees + 6) * 4000; population: hundreds of people, 65535 for a place abroad.
-Kept: the places of mainland France and Corsica, and those abroad within 20 km of one of them, which tell the border.
+Kept: the places of mainland France and Corsica, and those abroad within 32 km of one of them, which tell the border.
 
 Standard library only; no network calls. Pass `--check` to fail if the asset is out of sync.
 """
@@ -26,7 +26,8 @@ DST = REPO_ROOT / "android" / "app" / "src" / "main" / "assets" / "scene" / "tow
 
 SOUTH, NORTH, WEST, EAST = 41.0, 51.6, -6.0, 10.2
 ABROAD = 65535
-BORDER_KM = 20.0
+# Twice the reach of the app (`TownList.NEAR_KM`): a point that far from a town of France may be nearer to one abroad.
+BORDER_KM = 32.0
 
 
 def km(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -52,7 +53,7 @@ def rows() -> list[tuple[int, int, int]]:
 
     def near(at: tuple[float, float]) -> bool:
         i, j = int(at[0] * 5), int(at[1] * 5)
-        return any(km(at, p) <= BORDER_KM for x in range(i - 1, i + 2) for y in range(j - 2, j + 3) for p in cells.get((x, y), ()))
+        return any(km(at, p) <= BORDER_KM for x in range(i - 2, i + 3) for y in range(j - 3, j + 4) for p in cells.get((x, y), ()))
 
     kept = [(lat, lon, min(ABROAD - 1, people // 100)) for lat, lon, people in home] + [(*at, ABROAD) for at in abroad if near(at)]
     return sorted((round((lat - 41) * 5000), round((lon + 6) * 4000), people) for lat, lon, people in kept)

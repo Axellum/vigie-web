@@ -4,7 +4,7 @@ import java.time.LocalDate
 import kotlin.math.exp
 import kotlin.math.max
 
-/** What a made-up town draws of itself: what never moves, behind its [water] and before it, then what moves. */
+/** What a made-up town draws of itself: what never moves, behind its [water] and before it, then what moves, then what stands before that. */
 internal interface TownDrawing {
   /** What its clouds start from. */
   val seed: Int
@@ -18,7 +18,17 @@ internal interface TownDrawing {
   fun front(g: Pen, h: TownHour)
 
   fun moving(g: Pen, h: TownHour, f: Frame)
+
+  /** Whether something stands before what moves ([near]): one more layer to keep. */
+  val nearer: Boolean
+    get() = false
+
+  fun near(g: Pen, h: TownHour) {}
 }
+
+/** The picture of a town [w] wide: it looks south, and the sun crosses the whole of it; lower on a cover, under the words. */
+internal fun townView(lat: Double, lon: Double, w: Double, covered: Boolean) =
+  View(lat, lon, azimuth = 180.0, pxPerDeg = w / WIDE_DEG, horizon = SKYLINE) { SKYLINE - 8 - (if (covered) SUN_COVERED else SUN_HIGH) * (1 - exp(-max(-4.0, it) / 26)) }
 
 /** The height the sky ends at. */
 private const val SKYLINE = 262.0
@@ -37,18 +47,15 @@ private const val MIRROR_SCALE = 0.35
 private const val FOG = 0.85
 
 /**
- * A made-up town under the sky of a real place: painted once an hour in one layer, then what moves over it. Snow lies on it as soon as the
+ * A made-up town under the sky of a real place: painted once an hour in one layer or two, and what moves over the first. Snow lies on it as soon as the
  * hour asked has some on the ground ([SceneAsk.snowFromM], whatever its altitude: the page knows whether that place has some).
  */
 internal class TownStage(private val drawing: TownDrawing, private val lat: Double, private val lon: Double) : Stage {
   override val seed = drawing.seed
 
   /** The sun crosses the whole picture, however wide it is: known once an hour was painted. */
-  @Volatile override var view = viewOf(400.0, covered = false)
+  @Volatile override var view = townView(lat, lon, 400.0, covered = false)
     private set
-
-  private fun viewOf(w: Double, covered: Boolean) =
-    View(lat, lon, azimuth = 180.0, pxPerDeg = w / WIDE_DEG, horizon = SKYLINE) { SKYLINE - 8 - (if (covered) SUN_COVERED else SUN_HIGH) * (1 - exp(-max(-4.0, it) / 26)) }
 
   private fun hourOf(w: Double, ask: SceneAsk, moment: Moment, sky: SkyColours, colours: IntArray, room: Room): TownHour {
     val month = LocalDate.ofEpochDay(Math.floorDiv(ask.t + ask.offsetS, 86_400L)).monthValue
@@ -58,7 +65,7 @@ internal class TownStage(private val drawing: TownDrawing, private val lat: Doub
   override fun colours(moment: Moment) = coloursAt(MOUNTAIN, moment)
 
   override fun paint(hour: Hour): List<Layer> {
-    view = viewOf(hour.w, covered = hour.room.sky > 0)
+    view = townView(lat, lon, hour.w, covered = hour.room.sky > 0)
     val h = hourOf(hour.w, hour.ask, hour.moment, hour.sky, hour.colours, hour.room)
     fun layer(scale: Double = hour.scale, draw: (Pen) -> Unit) = paintLayer(scale, 0.0, 0.0, hour.w, HEIGHT, draw = draw)
     val water = drawing.water
@@ -82,7 +89,7 @@ internal class TownStage(private val drawing: TownDrawing, private val lat: Doub
       if (h.weather.fog) drawFog(g, h.w, h.hills.mist, FOG)
       g.lay(front, 1.0)
     }
-    return listOf(town)
+    return if (drawing.nearer) listOf(town, layer { drawing.near(it, h) }) else listOf(town)
   }
 
   private fun drawRiver(g: Pen, h: TownHour, y: Double, mirror: Layer) {
@@ -110,7 +117,9 @@ internal class TownStage(private val drawing: TownDrawing, private val lat: Doub
       f.g.fillStyle(alpha(h.hills.mist, FOG_TOP * FOG * fog))
       f.g.fillRect(0.0, f.top, f.w, 0.0 - f.top)
     }
-    shown.lay(0)
+    // Its outline is not the same in the fog, nor when the leaves fall.
+    shown.lay(0, fades = true)
     drawing.moving(f.g, h, f)
+    if (drawing.nearer) shown.lay(1, fades = true)
   }
 }

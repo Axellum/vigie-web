@@ -84,7 +84,7 @@
     <string name="readout_night">nuit</string>
     <string name="credits_weather">Météo : %1$s, lue par l\'API de Vigie.</string>
     <string name="credits_sea">Verdicts : règles de Vigie, à partir des données de la houle, du vent et de la marée.</string>
-    <string name="credits_places">Lieux : GeoNames (www.geonames.org), CC BY 4.0, par la recherche du site de Vigie.</string>
+    <string name="credits_places">Lieux : GeoNames (www.geonames.org), CC BY 4.0, par la recherche du site de Vigie et une petite liste dans l’appli.</string>
     <string name="credits_ski_areas">Domaines skiables : © contributeurs OpenStreetMap (ODbL) et IGN (BD TOPO, RGE ALTI, Licence Ouverte).</string>
     <string name="hours_no_spot">Aucun spot suivi ici : la frise montre seulement la météo.</string>
     <!-- %1$s = « près d'Ajaccio » / « près de Brest » (Words.near) -->

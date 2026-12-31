@@ -37,12 +37,17 @@ class TownScenesTest {
   @Test
   fun `far from every town it is the countryside`() {
     assertEquals(TownScene.COUNTRY, at(44.4, 3.6))
+    // In the forests of the Côte-d'Or, the nearest town of the list is 27 km away.
+    assertTrue(list.near(47.67, 4.81).isEmpty())
+    assertEquals(TownScene.COUNTRY, at(47.67, 4.81, "Bourgogne-Franche-Comté"))
+    assertNull("nothing says that it is not at sea", at(47.67, 4.81))
   }
 
   @Test
   fun `none abroad, overseas nor out at sea`() {
     assertNull("Geneva", at(46.2, 6.15))
     assertNull("Kehl", at(48.573, 7.815))
+    assertNull("the Spanish side of the Pyrenees", at(42.675, 0.326))
     assertNull("Monaco", at(43.738, 7.424))
     assertNull("Turin", at(45.07, 7.69))
     assertNull("London", at(51.5, -0.12))
@@ -91,12 +96,15 @@ class TownScenesTest {
 
   @Test
   fun `the sun stays in the picture from its rise to its set, whatever its width`() {
-    // The longest day of the year in Lille, as the light of the scene has it.
-    val rise = sunAt(50.63, 3.06, 1_781_840_100.0)
-    for (w in listOf(320.0, 412.0, 700.0)) {
-      val stage = TownStage(TownCity, 50.63, 3.06)
-      val x = w / 2 + turnFrom(stage.view.azimuth, rise.azimuth) * w / 262
-      assertTrue("$x of $w", x in 0.0..w)
-    }
+    // The rise of the longest day of the year in Lille, then its set.
+    for (t in listOf(1_781_840_100.0, 1_781_899_400.0))
+      for (w in listOf(320.0, 412.0, 700.0))
+        for (covered in listOf(false, true)) {
+          val view = townView(50.63, 3.06, w, covered)
+          val x = w / 2 + turnFrom(view.azimuth, sunAt(50.63, 3.06, t).azimuth) * view.pxPerDeg
+          assertTrue("$x of $w", x in 0.0..w)
+          // Nor is a part of the picture left that it never reaches.
+          assertTrue("$x of $w", x < w * 0.06 || x > w * 0.94)
+        }
   }
 }

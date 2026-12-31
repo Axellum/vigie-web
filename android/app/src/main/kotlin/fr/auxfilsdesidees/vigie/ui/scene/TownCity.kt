@@ -240,7 +240,14 @@ internal object TownCity : TownDrawing {
     }
     val black = mix(hills.dark, hills.forest2, 0.18)
     for (i in 0..bridge.arches) (x0 + bridge.span * i).let { drawLamp(g, h, it + 2, bridge.road(it) - 5, 21.0, black, spread = 1.5) }
-    // The quay it is seen from.
+  }
+
+  override val nearer = true
+
+  /** The quay it is seen from, its tree and its lamp: the river and its barge go by behind them. */
+  override fun near(g: Pen, h: TownHour) {
+    val w = h.w
+    val black = mix(h.hills.dark, h.hills.forest2, 0.18)
     drawLeafy(g, h, w * 0.045, 408.0, 176.0, seed = 9, leaf = 0x6b9457, dark = true)
     g.fillStyle(black)
     g.beginPath()
