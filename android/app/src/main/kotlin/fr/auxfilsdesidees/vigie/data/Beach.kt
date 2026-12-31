@@ -62,6 +62,8 @@ data class SeaHour(
   /** The note of Vigie for the surf in that hour (`rating`): its points out of those that could be scored. */
   val points: Double? = null,
   val outOf: Double? = null,
+  /** Whether a strong wind keeps the note down whatever the swell (`rating.limited_by`); false too when the API does not say. */
+  val limitedByWind: Boolean = false,
   /** The power of the swell (`swell_power_kw_m`, kW per metre of crest). */
   val swellPowerKwM: Double? = null,
   /** The angle between the swell and the facing of the beach (`swell_angle_deg`, 0 = head on). */
@@ -489,6 +491,7 @@ object BeachParser {
       daylight = h["daylight"].bool(),
       points = rating?.get("points").dbl(),
       outOf = rating?.get("out_of").dbl(),
+      limitedByWind = rating?.get("limited_by").str() == "wind",
       swellPowerKwM = h["swell_power_kw_m"].dbl(),
       swellAngleDeg = h["swell_angle_deg"].dbl(),
     )

@@ -298,6 +298,7 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
       KeysView(p.keys, pal, Modifier.weight(1f))
       if (p.points != null && p.outOf != null && p.outOf > 0) ScoreView(p.points, p.outOf, pal)
     }
+    p.limited?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
   }
   val cut: @Composable () -> Unit = {
     val c = p.cut

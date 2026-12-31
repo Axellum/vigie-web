@@ -135,6 +135,9 @@
 {/snippet}
 
 {#snippet why(r: SurfRating)}
+	{#if r.limitedBy === 'wind'}
+		<p class="criteria-limited">{surfText(lang, 'limitedByWind', { points: r.points, outOf: r.outOf })}</p>
+	{/if}
 	<ul class="criteria">
 		{#each r.criteria as c (c.name)}
 			<li>
@@ -392,6 +395,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+	}
+	.criteria-limited {
+		margin: 0 0 8px;
+		font-weight: 600;
 	}
 	.criteria li {
 		display: grid;

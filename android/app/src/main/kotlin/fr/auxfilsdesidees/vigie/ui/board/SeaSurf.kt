@@ -355,6 +355,8 @@ internal object SeaSurf {
     val floorCredit: String? = null,
     /** The note at the foot of the tab: the survey only when one is drawn, the breaking point only when it is estimated. */
     val note: String = SeaSurf.note(false, null, false),
+    /** Under the note of Vigie: that a strong wind keeps it down ([limited]); null when none does. */
+    val limited: String? = null,
   ) {
     /** Whether where the waves come from keeps its own round: only when the head of the tab has none, the way the beach faces not being known. */
     val partsRound: Boolean
@@ -487,6 +489,7 @@ internal object SeaSurf {
       surveyYears = years,
       floorCredit = floor?.let { floorCredit(b.seabed, b.spot.bottom) },
       note = note(floor != null, years, estimated(cut)),
+      limited = if (h?.limitedByWind == true) limited() else null,
     )
   }
 
@@ -674,6 +677,8 @@ internal object SeaSurf {
       )
     }
   }
+
+  fun limited(): String = Lang.pick("Note limitée par le vent fort, quelle que soit la houle.", "Score limited by the strong wind, whatever the swell.")
 
   fun scoreOf(outOf: Double): String = Lang.pick("sur ${HomeBoard.fmt(outOf)}", "out of ${HomeBoard.fmt(outOf)}")
 

@@ -635,6 +635,8 @@ export default {
 	'Rain possible ({p})': 'Regen mogelijk ({p})',
 	'Rain possible ({p}) until {h}': 'Regen mogelijk ({p}) tot {h}',
 	'Rain possible ({p}) for the next 12 hours': 'Regen mogelijk ({p}) de komende 12 uur',
+	'Rating limited by the strong wind: {points} out of {outOf}, whatever the swell.':
+		'Score beperkt door de harde wind: {points} van {outOf}, ongeacht de deining.',
 	'up to {p}': 'tot {p}',
 	', rain around {h}': ', regen rond {h}',
 	', snow around {h}': ', sneeuw rond {h}',
@@ -3578,6 +3580,8 @@ export default {
 	'unavailable for {types}': 'niet beschikbaar voor {types}',
 	'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0':
 		'onder 10 km/h: 2; aflandig (vanaf het land, binnen 45 graden) onder 35 km/h: 2; langs de kust onder 20 km/h: 1; al het andere: 0',
+	'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0. A strong wind also limits the whole rating, whatever the swell: from 30 km/h (offshore: 35) it stays under 75 % of what could be scored, from 40 km/h under 50 %':
+		'onder 10 km/h: 2; aflandig (vanaf het land, binnen 45 graden) onder 35 km/h: 2; langs de kust onder 20 km/h: 1; al het andere: 0. Harde wind beperkt ook de hele score, ongeacht de deining: vanaf 30 km/h (aflandig: 35) blijft die onder 75 % van de mogelijke punten, vanaf 40 km/h onder 50 %',
 	'under 10 min': 'minder dan 10 min',
 	'under 6 h': 'minder dan 6 u',
 	'under 8 s: 0; 8 to 11 s: 1; 11 s and over: 2': 'onder 8 s: 0; 8 tot 11 s: 1; 11 s en meer: 2',

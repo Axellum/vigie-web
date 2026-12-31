@@ -370,6 +370,8 @@ export default {
 	'Centres of the communes: INSEE (geo.api.gouv.fr).': 'Centros de los municipios: INSEE (geo.api.gouv.fr).',
 	Chairlift: 'Telesilla',
 	Chance: 'Prob.',
+	'Rating limited by the strong wind: {points} out of {outOf}, whatever the swell.':
+		'Nota limitada por el viento fuerte: {points} de {outOf}, sea cual sea el mar de fondo.',
 	'chance ¦ Chance': 'Probabilidad',
 	'Chance of 1 mm of rain or more per window of 3 hours, each window named by the hour it ends':
 		'Probabilidad de 1 mm de lluvia o más por tramo de 3 horas; cada tramo lleva el nombre de su hora final',
@@ -3599,6 +3601,8 @@ export default {
 	'unavailable for {types}': 'no disponible para {types}',
 	'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0':
 		'menos de 10 km/h: 2; de tierra (del lado de tierra, en un margen de 45 grados) a menos de 35 km/h: 2; paralelo a la costa a menos de 20 km/h: 1; cualquier otro caso: 0',
+	'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0. A strong wind also limits the whole rating, whatever the swell: from 30 km/h (offshore: 35) it stays under 75 % of what could be scored, from 40 km/h under 50 %':
+		'menos de 10 km/h: 2; de tierra (del lado de tierra, en un margen de 45 grados) a menos de 35 km/h: 2; paralelo a la costa a menos de 20 km/h: 1; cualquier otro caso: 0. Un viento fuerte también limita toda la nota, sea cual sea el mar de fondo: desde 30 km/h (de tierra: 35) queda por debajo del 75 % de los puntos posibles, desde 40 km/h por debajo del 50 %',
 	'under 10 min': 'menos de 10 min',
 	'under 6 h': 'menos de 6 h',
 	'under 8 s: 0; 8 to 11 s: 1; 11 s and over: 2': 'menos de 8 s: 0; de 8 a 11 s: 1; 11 s o más: 2',

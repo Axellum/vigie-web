@@ -230,6 +230,11 @@
 					</div>
 				{/if}
 			</dl>
+			{#if hour.rating?.limitedBy === 'wind'}
+				<p class="limited small">
+					{surfText(lang, 'limitedByWind', { points: hour.rating.points, outOf: hour.rating.outOf })}
+				</p>
+			{/if}
 		</section>
 
 		<div class="days" role="group" aria-label={surfText(lang, 'daysPick')}>
@@ -410,8 +415,13 @@
 		height: 100%;
 		background: #f5c84b;
 	}
-	.rose h3 {
+	.rose h3,
+	.rose .limited {
 		grid-column: 1 / -1;
+	}
+	.rose .limited {
+		margin: 0;
+		font-weight: 600;
 	}
 	.rose {
 		grid-area: rose;
