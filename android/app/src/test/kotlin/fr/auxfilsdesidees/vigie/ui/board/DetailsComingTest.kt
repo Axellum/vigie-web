@@ -279,6 +279,10 @@ class DetailsComingTest {
     assertEquals(listOf("Rafales fortes de 15${nb}h à 17${nb}h${nb}15", "Au plus fort$nb: 75$kmh vers 17${nb}h"), said(with(mapOf(19 to 75.0), two)))
     // Half an hour of it, from 12 h 45: neither « jusqu'à 14 h », as if it blew now, nor the whole hour.
     assertEquals("Rafales de 52$kmh vers 12${nb}h${nb}45", with(mapOf(2 to 52.0, 3 to 52.0)) { 30.0 }.title)
+    // The wind measured in the last minutes of the hour gives no end of its own, « jusqu'à 13 h 07 ».
+    val late = hour + 52 * 60
+    val calm = point(short = null, hours = hours(gust = { if (it == 0) 62.0 else 20.0 }), gust = 55.0, read = late)
+    assertEquals("Rafales fortes jusqu'à 13${nb}h", DetailsBoard.coming(calm.copy(rainSoon = calm.rainSoon!!.copy(startUtc = late)), late)!!.title)
     // A gust alone hides nothing of the storm of the night after it.
     val night = with(mapOf(1 to 52.0)) { if (it == 10) 84.0 else if (it == 17) 110.0 else if (it in 8..21) 60.0 else 20.0 }
     assertEquals(listOf("Rafales fortes entre 12${nb}h${nb}30 et demain 10${nb}h", "Au plus fort$nb: 110$kmh demain vers 5${nb}h"), said(night))

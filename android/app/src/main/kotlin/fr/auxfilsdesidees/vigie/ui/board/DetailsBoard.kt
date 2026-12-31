@@ -485,7 +485,8 @@ object DetailsBoard {
    */
   private fun gustSpell(p: PointNow, now: Long, fine: List<Pair<Long, Double>>, measured: Double?): Pair<String, Long>? {
     val hours = HomeBoard.currentHours(p, now)
-    val more = (fine + listOfNotNull(measured?.let { now to it })).filter { it.second >= Words.STRONG_GUST_KMH }.map { it.first to it.first + stepS(p) }
+    // The wind measured is that of the instant: it gives no end.
+    val more = fine.filter { it.second >= Words.STRONG_GUST_KMH }.map { it.first to it.first + stepS(p) } + listOfNotNull(measured?.takeIf { it >= Words.STRONG_GUST_KMH }?.let { now to now })
     val wind = Words.strongWind(hours, now, more) ?: return null
     if (wind.to - wind.from <= 3600 && hours.none { it.timeUtc <= now && (it.gustKmh ?: 0.0) >= Words.STRONG_GUST_KMH }) return null
     val said = Words.strongGusts(wind, now, p.utcOffsetS).removePrefix(", ").replaceFirstChar { it.uppercase() }
