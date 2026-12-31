@@ -99,45 +99,8 @@ internal val LocalPageAhead = compositionLocalOf { false }
 /** How long what a picture shows stays the same before it is painted for a page nobody sees. */
 private const val SETTLED_MS = 150L
 
-/** How long the scene of a picture waits for another hour. */
-private const val LAND_KEPT_MS = 10_000L
-
-/**
- * The scene of a picture, on the thread of the screen. What painting an hour needs weighs 12 to 30 MB: it stays from an hour to the next while the picture is seen
- * ([keep]) and its hours change ([rest]), and is read again otherwise, in less than a tenth of a second.
- */
-private class OpenScene(private val context: Context, val place: DrawnPlace) {
-  private var stage: Lazy<Stage>? = null
-  private var paintings = 0
-  private var kept = false
-
-  suspend fun paint(ask: SceneAsk, width: Int, height: Int, room: Room): Painted {
-    val stage = stage ?: lazy { open(context, place) }.also { stage = it }
-    paintings++
-    try {
-      // A picture of another size has taken its place: the rest is not painted for nothing.
-      return ScenePictures.painted { withContext(Dispatchers.Default) { stage.value.paintHour(ask, width, height, room, wanted = { ensureActive() }) } }
-    } finally {
-      paintings--
-      if (!kept) close()
-    }
-  }
-
-  fun keep(on: Boolean) {
-    kept = on
-    if (!on) close()
-  }
-
-  /** No hour was asked for a while. */
-  fun rest() = close()
-
-  private fun close() {
-    // Never under a painting: its end closes it.
-    if (paintings > 0) return
-    stage?.let { if (it.isInitialized()) it.value.close() }
-    stage = null
-  }
-}
+/** How long a picture is seen before its scene is made ready for another hour, where it was painted before the page came. */
+private const val READY_MS = 1_500L
 
 /**
  * The picture itself. Its layers are painted out of the thread of the screen, an hour at a time, and not while it is off the screen, but for a page made ready
@@ -149,7 +112,9 @@ private class OpenScene(private val context: Context, val place: DrawnPlace) {
 @Composable
 internal fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Float, h: Float, pal: BoardPalette, shape: Shape, onFailed: () -> Unit, cover: Room? = null) {
   val context = LocalContext.current.applicationContext
-  val scene = remember(place) { OpenScene(context, place) }
+  // What painting an hour needs weighs 12 to 30 MB: kept from an hour to the next while the picture is seen, let go once painted for a page nobody sees yet.
+  val scene = remember(place) { Opened({ open(context, place) }, Stage::close) }
+  val waves = remember(place) { Waves() }
   val (width, height) = DrawnScenes.pixels(w, LocalDensity.current.density, h)
   val pictures = remember(context) { ScenePictures.of(context) }
   val player =
@@ -157,7 +122,13 @@ internal fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Fl
       val room = cover ?: Room.NONE
       ScenePlayer<SceneAsk, Painted>(now = { System.nanoTime() / 1_000_000 }) {
           val key = PictureKey(place, it, width, height, room)
-          pictures[key] ?: scene.paint(it, width, height, room).also { painted -> pictures[key] = painted }
+          pictures[key]
+            ?: scene
+              .use { stage ->
+                // A picture of another size has taken its place: the rest is not painted for nothing.
+                ScenePictures.painted { withContext(Dispatchers.Default) { stage.value.paintHour(it, width, height, room, wanted = { ensureActive() }) } }
+              }
+              .also { painted -> pictures[key] = painted }
         }
         .also { player -> if (ask != null) pictures[PictureKey(place, ask, width, height, room)]?.let { player.start(ask, it) } }
     }
@@ -198,9 +169,19 @@ internal fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Fl
       failed()
     }
   }
-  LaunchedEffect(scene, come) {
-    delay(LAND_KEPT_MS)
-    scene.rest()
+  // Its picture painted before the page came, an hour chosen on it would wait for its land to be read again.
+  LaunchedEffect(scene, width, height, cover, seen && started) {
+    if (!seen || !started) return@LaunchedEffect
+    delay(READY_MS)
+    try {
+      scene.use { stage -> withContext(Dispatchers.Default) { stage.value.ready(width, height, cover ?: Room.NONE) } }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      Log.w("DrawnScene", "${place.file}: not made ready", e)
+    } catch (e: OutOfMemoryError) {
+      Log.w("DrawnScene", "${place.file}: not made ready", e)
+    }
   }
   // The words over it need more room than at first: the picture painted for the lower page stays until that of this one is there.
   var last by remember(scene) { mutableStateOf<Painted?>(null) }
@@ -238,7 +219,7 @@ internal fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Fl
           val canvas = it.nativeCanvas
           val saved = canvas.save()
           canvas.scale((size.width / now.to.hour.w).toFloat(), (size.height / now.to.hour.room.height).toFloat())
-          drawFrame(Pen(canvas), now.from, now.to, now.share, seconds)
+          drawFrame(Pen(canvas), now.from, now.to, now.share, seconds, waves)
           canvas.restoreToCount(saved)
         }
       }

@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.collectLatest
 
 /*
  * The pages of the places beside the one shown, made ready while nothing moves: the finger then only slides them in. Before, a page was made under the finger, which
- * held the slide for 0.2 to 0.3 s, and its landscape painted once it was there, 0.4 to 1.4 s later (a phone of the middle range, 2026-12-31).
+ * held the slide for 0.1 to 0.3 s, and its landscape painted once it was there, 0.3 to 1.2 s after the finger (a phone of the middle range, 2026-12-31).
  */
 
 /** Whether some of the page is on the screen: false for one made ready beside it, which then keeps no picture of its bands on the graphics chip. */
@@ -40,8 +40,17 @@ internal fun nextAhead(at: Int, count: Int, way: Int, made: Set<Int>): Int? = li
 internal class PagesAhead(private var at: Int, private val clock: () -> Long, private val busy: () -> Boolean = { false }) : NestedScrollConnection {
   /** Those made ready, by their rank; of the tab on show only. */
   private var made by mutableStateOf(setOf(at))
-  private var movedMs = clock() + FIRST_MS - QUIET_MS
+  private var movedMs = 0L
   private var way = 1
+
+  init {
+    opens()
+  }
+
+  /** The page on show is itself being made, or the app comes back to it: it goes first. */
+  fun opens() {
+    movedMs = clock() + FIRST_MS - QUIET_MS
+  }
 
   fun has(page: Int): Boolean = page in made
 
@@ -94,7 +103,7 @@ internal class PagesAhead(private var at: Int, private val clock: () -> Long, pr
     /** Less once a page has slid in: the next one may come as fast. */
     const val SETTLED_MS = 120L
 
-    /** More when it is itself being made, as the app opens or its tab changes. */
+    /** More when it is itself being made, as the app opens, comes back or its tab changes. */
     const val FIRST_MS = 900L
     const val BREATH_MS = 250L
   }
@@ -110,6 +119,7 @@ internal fun rememberPagesAhead(pager: PagerState, keys: List<String>, tab: Any)
     val roomy = ScenePictures.roomy(context)
     // Once stopped, nothing is composed any more and they would stay.
     owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      pages.opens()
       try {
         snapshotFlow { pager.settledPage }
           .collectLatest {
@@ -149,10 +159,10 @@ internal class ReadsAhead(private val nearby: NearbyViewModel, private val sea: 
   val nearbyReads: NearbyReads =
     object : NearbyReads by nearby {
       override fun ask(ask: Pair<String, String>, maxAgeS: Long, parse: (String) -> Any?, pulled: Boolean) =
-        if (shown) nearby.ask(ask, maxAgeS, parse, pulled) else later(ask.first, { nearby.copy(ask.first, parse) }) { nearby.ask(ask, maxAgeS, parse) }
+        if (shown) nearby.ask(ask, maxAgeS, parse, pulled) else later(ask.first, { nearby.copy(ask.first, parse) }) { nearby.ask(ask, maxAgeS, parse, pulled) }
 
       override fun askEnds(a: SkiArea, maxAgeS: Long, pulled: Boolean) =
-        if (shown) nearby.askEnds(a, maxAgeS, pulled) else later("${a.id} ends", { nearby.copyEnds(a) }) { nearby.askEnds(a, maxAgeS) }
+        if (shown) nearby.askEnds(a, maxAgeS, pulled) else later("${a.id} ends", { nearby.copyEnds(a) }) { nearby.askEnds(a, maxAgeS, pulled) }
     }
 
   val seaReads: SeaReads =

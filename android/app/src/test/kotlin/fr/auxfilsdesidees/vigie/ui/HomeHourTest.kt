@@ -26,4 +26,28 @@ class HomeHourTest {
     assertEquals(20_000L to null, back(HomeHour(20_000L), 0))
     assertEquals(null to null, back(HomeHour(), 0))
   }
+
+  @Test
+  fun `the time counts from when its place was left, not from when its page goes`() {
+    fun left() = HomeHour(20_000L, 1_798_365_600L).apply { leave(clock) }
+    val h = left()
+    // Its page stayed made beside that of another place, nine minutes, then went with the app.
+    clock += 9 * 60_000L
+    assertEquals(20_000L to 1_798_365_600L, back(h, 30_000))
+    assertEquals(null to null, back(left().also { clock += 9 * 60_000L }, 2 * 60_000))
+  }
+
+  @Test
+  fun `back on show it is kept for a while, then now again, and one never left stays`() {
+    val h = HomeHour(20_000L, 1_798_365_600L)
+    h.comeBack(clock)
+    assertEquals(20_000L, h.day)
+    h.leave(clock)
+    h.comeBack(clock + HomeHour.KEPT_MS - 1)
+    assertEquals(20_000L, h.day)
+    h.leave(clock)
+    h.comeBack(clock + HomeHour.KEPT_MS)
+    assertEquals(null, h.day)
+    assertEquals(null, h.hourUtc)
+  }
 }

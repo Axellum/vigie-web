@@ -126,6 +126,24 @@ class PagesAheadTest {
       assertEquals(listOf(2), pages.made())
     }
 
+  @Test
+  fun `the app back a minute later, the page on show goes first again`() =
+    runTest(main) {
+      val pages = pages(2)
+      val before = backgroundScope.launch { pages.make(6) }
+      after(5_000)
+      before.cancel()
+      pages.left()
+      after(60_000)
+      pages.opens()
+      pages.settled(2)
+      backgroundScope.launch { pages.make(6) }
+      after(PagesAhead.FIRST_MS - 1)
+      assertEquals(listOf(2), pages.made())
+      after(1)
+      assertEquals(listOf(2, 3), pages.made())
+    }
+
   // ---------------------------------------------------------------------------------------------------- its reads
 
   private val asked = mutableListOf<String>()
@@ -155,6 +173,26 @@ class PagesAheadTest {
       repeat(3) { ask(reads) }
       advanceUntilIdle()
       assertEquals(emptyList<String>(), asked)
+    }
+
+  @Test
+  fun `a copy known to be past its time is asked for again once the page is on show, though it was just read`() =
+    runTest(main) {
+      var now = 1_000_000L
+      val reader = NearbyReader("https://api", clock = { now }, fetch = { asked += it; "{}" })
+      val near = NearbyViewModel(reader, null, clock = { now }, work = main)
+      val bulletin = "bulletin" to "https://api/bulletin"
+      near.ask(bulletin, 900L, { it })
+      advanceUntilIdle()
+      asked.clear()
+      now += 5 * 60_000L
+      val reads = ReadsAhead(near, sea)
+      reads.nearbyReads.ask(bulletin, 900L, { it }, pulled = true)
+      advanceUntilIdle()
+      assertEquals(emptyList<String>(), asked)
+      reads.show(true)
+      advanceUntilIdle()
+      assertEquals(listOf("https://api/bulletin"), asked)
     }
 
   @Test

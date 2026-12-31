@@ -431,9 +431,13 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
       if (f != null && (inView || ahead.has(page) && app.pageOf(f) != HomeState.Loading)) {
         val comes by remember(page, pager) { derivedStateOf { pager.targetPage == page } }
         val reads = remember(nearby, sea) { ReadsAhead(nearby, sea) }
-        SideEffect { reads.show(shown || comes) }
-        CompositionLocalProvider(LocalPageShown provides shown, LocalPageAhead provides !shown, LocalPageInView provides near::value) {
-          held.SaveableStateProvider(f.key) { PlacePages(app, f, Dots(page, places.size), viewModel, reads.seaReads, reads.nearbyReads, pull, tab, onTab, onSettings, onWarnings) }
+        // Read here, and not in the effect alone, which nothing would run again as the page comes.
+        val asks = shown || comes
+        SideEffect { reads.show(asks) }
+        val dots = remember(page, places.size) { Dots(page, places.size) }
+        val viewed = remember(near) { { near.value } }
+        CompositionLocalProvider(LocalPageShown provides shown, LocalPageAhead provides !shown, LocalPageInView provides viewed) {
+          held.SaveableStateProvider(f.key) { PlacePages(app, f, dots, viewModel, reads.seaReads, reads.nearbyReads, pull, tab, onTab, onSettings, onWarnings) }
         }
       }
     }

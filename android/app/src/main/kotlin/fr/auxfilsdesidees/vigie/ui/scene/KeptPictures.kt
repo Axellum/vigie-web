@@ -38,8 +38,8 @@ internal class KeptPictures<K : Any, P : Any>(private val most: Long, private va
 internal data class PictureKey(val place: DrawnPlace, val ask: SceneAsk, val width: Int, val height: Int, val room: Room)
 
 /**
- * The [KeptPictures] of the app. A cover weighs 3.5 to 6 MB: those of the place shown and of the two beside it hold in it. A phone with little memory keeps the
- * last one, and all of it is given back when the app leaves the screen or the phone runs short.
+ * The [KeptPictures] of the app. A cover weighs 3.5 to 6 MB: those of the place shown and of the two beside it hold in it, each with the scene that painted it, closed,
+ * for its frames. A phone with little memory keeps the last one, and all of it is given back when the app leaves the screen or the phone runs short.
  */
 internal object ScenePictures {
   private const val MOST = 20L shl 20
