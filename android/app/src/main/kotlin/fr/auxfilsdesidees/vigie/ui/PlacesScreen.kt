@@ -571,7 +571,7 @@ private fun HitLine(hit: PlaceHit, selected: Boolean, onClick: () -> Unit) {
 /** One ski area of the settings list: its [name], and once read its heights, its lift count and its distance to the shown place. */
 @Composable
 private fun SkiAreaLine(name: String, area: SkiArea?, actions: @Composable () -> Unit) {
-  Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
     Icon(painterResource(R.drawable.ic_mountain), contentDescription = null, tint = VigieColors.Accent, modifier = Modifier.size(18.dp))
     Spacer(Modifier.width(10.dp))
     Column(Modifier.weight(1f)) {
@@ -587,7 +587,7 @@ private fun SkiAreaLine(name: String, area: SkiArea?, actions: @Composable () ->
 /** A spot of a list: its name, its commune and its distance to the place; [actions] at the end of the line. */
 @Composable
 internal fun SpotLine(spot: CatalogueSpot?, name: String, from: Place, actions: @Composable () -> Unit) {
-  Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) {
       Text(name, color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
       if (spot != null) {
