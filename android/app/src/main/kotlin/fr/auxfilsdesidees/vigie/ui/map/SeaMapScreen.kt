@@ -941,7 +941,8 @@ fun SeaMapScreen(
             setCover(RIGHT, null)
           } else setCover(BOTTOM, null)
         }
-        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+        // A sheet goes down to the edge of the screen, under the buttons of the phone.
+        .windowInsetsPadding((if (sheet != null) WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal) else WindowInsets.navigationBars).union(WindowInsets.ime)),
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       val rainShown = weather.rain && weather.area != null && !alone
@@ -1089,14 +1090,16 @@ fun SeaMapScreen(
           }
         val sizeMode = sheetSize(shown, tall)
         val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+        // The room of the buttons of the phone, which the sheet covers: its top does not move for it.
+        val phoneFoot = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
         // Its share of the screen, or what the credits leave of the room under the search where that is less: on a recent Android the
         // screen counts the phone's own bars, and the credits went up under the search.
         val sheetModifier =
           Modifier.weight(1f, fill = false).then(
             when (sizeMode) {
-              SheetSize.Compact -> Modifier.heightIn(max = screenHeight * SHEET_TALL)
-              SheetSize.Short -> Modifier.height(screenHeight * SHEET_SHORT)
-              SheetSize.Tall -> Modifier.height(screenHeight * SHEET_TALL)
+              SheetSize.Compact -> Modifier.heightIn(max = screenHeight * SHEET_TALL + phoneFoot)
+              SheetSize.Short -> Modifier.height(screenHeight * SHEET_SHORT + phoneFoot)
+              SheetSize.Tall -> Modifier.height(screenHeight * SHEET_TALL + phoneFoot)
             }
           )
         SheetView(
@@ -1340,7 +1343,17 @@ private fun SheetView(
         Icon(painterResource(R.drawable.ic_close), stringResource(R.string.map_sheet_close), tint = VigieColors.Text3, modifier = Modifier.size(22.dp))
       }
     }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Its words pass under the thin bar of the gestures, never under three buttons, whose foot is higher.
+    val foot = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+    val gestures = with(LocalDensity.current) { foot.getBottom(this).toDp() } <= 32.dp
+    Column(
+      Modifier.fillMaxWidth()
+        .then(if (gestures) Modifier else Modifier.windowInsetsPadding(foot))
+        .verticalScroll(rememberScrollState())
+        .then(if (gestures) Modifier.windowInsetsPadding(foot) else Modifier)
+        .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
       when (sheet) {
         is SeaMapViewModel.Sheet.Spot -> SpotBody(sheet.spot, viewModel)
         is SeaMapViewModel.Sheet.Ski ->
