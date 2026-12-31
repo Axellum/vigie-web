@@ -1,10 +1,13 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import android.os.SystemClock
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -19,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -32,11 +36,15 @@ import fr.auxfilsdesidees.vigie.data.Geo
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
+/** How long after the first a second tap can still be meant for the button that was there. */
+private const val SECOND_TAP_MS = 600L
+
 /**
  * The first launch (sketch C, chosen with A): step 1, the place (search or position); step 2, the spots near it, the
  * nearest within 60 km ticked (three at most). « C'est parti » saves both; everything can be changed later in the
- * settings page.
+ * settings page. The button of the step stays on the screen, under the page: without a scroll, nothing said it was there.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FirstLaunch(viewModel: HomeViewModel, nearby: NearbyViewModel? = null) {
   val catalogue by viewModel.catalogue.collectAsStateWithLifecycle()
@@ -47,29 +55,57 @@ internal fun FirstLaunch(viewModel: HomeViewModel, nearby: NearbyViewModel? = nu
   // The ticked spots, null until the user touches one (the suggestion then stands).
   var ticked by rememberSaveable(picked?.lat, picked?.lon) { mutableStateOf<ArrayList<String>?>(null) }
   val place = picked
+  val choosing = step == 1 || place == null
+  // « C'est parti » comes where « Suivant » was: the second tap of a double one would save the spots without showing them.
+  val since = remember(choosing) { SystemClock.uptimeMillis() }
+  // While a place is typed, its button cannot be used yet: the answers have its room over the keyboard.
+  val typing = WindowInsets.isImeVisible && place == null
 
-  SkyPage {
+  SkyPage(
+    foot =
+      if (typing) null
+      else {
+        {
+          Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (!choosing) TextButton(onClick = { step = 1 }) { Text(stringResource(R.string.back), color = VigieColors.Text2) }
+            Spacer(Modifier.weight(1f))
+            if (choosing)
+              MainButton(stringResource(R.string.first_next), enabled = place != null) {
+                val chosen = place ?: return@MainButton
+                val skiId = pickedSkiAreaId
+                if (skiId != null) {
+                  viewModel.clearSearch()
+                  viewModel.addPlace(chosen, emptyList())
+                  nearby?.keep(skiId)
+                  nearby?.askArea(skiId)
+                } else {
+                  step = 2
+                }
+              }
+            else
+              MainButton(stringResource(R.string.first_done), enabled = true) {
+                val chosen = place ?: return@MainButton
+                if (SystemClock.uptimeMillis() - since < SECOND_TAP_MS) return@MainButton
+                // The ticked spots in distance order: the nearest ticked one goes in the frise.
+                val spots = (catalogue as? CatalogueState.Ready)?.spots?.let { all ->
+                  val on = ticked ?: Geo.suggested(all, chosen.lat, chosen.lon)
+                  Geo.nearest(all, chosen.lat, chosen.lon).map { it.first.id }.filter { it in on }
+                }.orEmpty()
+                viewModel.clearSearch()
+                viewModel.addPlace(chosen, spots)
+              }
+          }
+        }
+      }
+  ) {
     Text(stringResource(R.string.first_step, step), color = VigieColors.Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-    if (step == 1 || place == null) {
+    if (choosing) {
       Text(stringResource(R.string.first_where), color = VigieColors.Text, style = MaterialTheme.typography.headlineSmall)
       Text(stringResource(R.string.first_where_text), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
       Glass {
         PlaceSearch(viewModel, picked) { chosenPlace, skiAreaId ->
           picked = chosenPlace
           pickedSkiAreaId = skiAreaId
-        }
-      }
-      Spacer(Modifier.height(4.dp))
-      MainButton(stringResource(R.string.first_next), enabled = place != null) {
-        val chosen = place ?: return@MainButton
-        val skiId = pickedSkiAreaId
-        if (skiId != null) {
-          viewModel.clearSearch()
-          viewModel.addPlace(chosen, emptyList())
-          nearby?.keep(skiId)
-          nearby?.askArea(skiId)
-        } else {
-          step = 2
         }
       }
     } else {
@@ -106,20 +142,6 @@ internal fun FirstLaunch(viewModel: HomeViewModel, nearby: NearbyViewModel? = nu
               }
             }
           }
-        }
-      }
-      Spacer(Modifier.height(4.dp))
-      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { step = 1 }) { Text(stringResource(R.string.back), color = VigieColors.Text2) }
-        Spacer(Modifier.weight(1f))
-        MainButton(stringResource(R.string.first_done), enabled = true) {
-          // The ticked spots in distance order: the nearest ticked one goes in the frise.
-          val spots = (catalogue as? CatalogueState.Ready)?.spots?.let { all ->
-            val chosen = ticked ?: Geo.suggested(all, place.lat, place.lon)
-            Geo.nearest(all, place.lat, place.lon).map { it.first.id }.filter { it in chosen }
-          }.orEmpty()
-          viewModel.clearSearch()
-          viewModel.addPlace(place, spots)
         }
       }
     }
