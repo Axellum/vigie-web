@@ -1,12 +1,6 @@
 // @vitest-environment node
-import { readFileSync, readdirSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { beachItself, beachKindOf } from './beachKinds';
-import { BEACH_KIND_STYLES } from './beachKindStyles';
-import { readBeach } from './beachPaint';
-import { BEACH_STYLES } from './beachStyles';
-import { HORIZON, lookAt } from './coast';
 import { snowAbove, weatherOf } from './light';
 import {
 	MOUNTAIN_KINDS,
@@ -16,26 +10,7 @@ import {
 	snowOnView,
 	weatherOnView
 } from './mountainKinds';
-import { readMountain } from './relief';
 import { SCENES } from './scenes';
-
-const DATA = new URL('./kinds/', import.meta.url);
-const file = (name: string) => {
-	const raw = gunzipSync(readFileSync(new URL(`${name}.bin`, DATA)));
-	return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
-};
-/** What the Android app still draws, from the files of `kinds/`: the site has real views under the same names (`place/`). */
-const MOUNTAINS = ['high', 'forest', 'gentle'] as const;
-const BEACHES = ['sand', 'cliff', 'cove', 'town', 'tropical'] as const;
-const APP: { mountainKinds: Record<(typeof MOUNTAINS)[number], { footM: number; topM: number }> } =
-	JSON.parse(readFileSync(new URL('../../../e2e/fixtures/scene-kinds.json', import.meta.url), 'utf8'));
-
-it('there is one file for each made-up kind of the app, and no other', () => {
-	expect(readdirSync(DATA).filter((f) => f.endsWith('.bin'))).toEqual(
-		[...BEACHES, ...MOUNTAINS].map((k) => `${k}.bin`).sort()
-	);
-	for (const kind of Object.keys(BEACH_KIND_STYLES)) expect(BEACH_STYLES[kind]).toBeUndefined();
-});
 
 describe('the beach a bathing site is given', () => {
 	// The west of the Cotentin: none of the coasts told apart.
@@ -116,21 +91,6 @@ describe('the beach a bathing site is given', () => {
 	] as const)('%s is another beach but at the one it was taken at: %s', (kind, _, lat, lon, itself) => {
 		expect(beachItself({ kind, lat, lon })).toBe(itself);
 	});
-	it.each(BEACHES)('%s: the sand comes to the eye, the sea to the horizon', (kind) => {
-		const { coast, style } = readBeach(file(kind), kind);
-		expect(style).toBe(BEACH_KIND_STYLES[kind]);
-		for (const W of [640, 700]) {
-			const look = lookAt(coast, W);
-			let sand = 0;
-			for (let x = 0; x <= W; x += 10) {
-				expect(look.shore(x)).toBeGreaterThanOrEqual(HORIZON);
-				if (look.shore(x) < 400) sand++;
-			}
-			expect(sand).toBeGreaterThan(5);
-		}
-		// Nothing one would look for on the spot.
-		expect(coast.lights).toEqual([]);
-	});
 });
 
 describe('the mountain a ski area is given', () => {
@@ -177,16 +137,6 @@ describe('the mountain a ski area is given', () => {
 		['forest', 'Saint-Pierre-de-Chartreuse', 45.356, 5.838, false]
 	] as const)('%s is another mountain but at the one it was taken at: %s', (kind, _, lat, lon, itself) => {
 		expect(mountainItself({ kind, lat, lon })).toBe(itself);
-	});
-	it.each(MOUNTAINS)('%s: its file is read, and holds the altitudes its snow is brought to', (kind) => {
-		const m = readMountain(file(kind)),
-			own = APP.mountainKinds[kind];
-		expect(m.runs).toEqual([]);
-		expect(m.landmarks).toEqual([]);
-		expect(own.footM).toBeLessThan(m.highM);
-		// Snow at the top of the area only still whitens something.
-		expect(own.topM).toBeLessThan(m.highM);
-		expect(own.topM).toBeGreaterThan(m.highM - 150);
 	});
 	it('has its snow as far between its foot and its top as the area has', () => {
 		const real = { footM: 1500, topM: 2500 },

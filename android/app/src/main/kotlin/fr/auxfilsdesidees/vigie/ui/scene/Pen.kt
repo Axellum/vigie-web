@@ -1,7 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
 import android.graphics.Bitmap
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -133,8 +132,15 @@ internal class Pen(val canvas: Canvas) {
     begun = true
   }
 
-  fun rect(x: Double, y: Double, w: Double, h: Double) {
-    path.addRect(x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat(), Path.Direction.CW)
+  /** Added to the path, where [ellipse] draws at once. */
+  fun oval(x: Double, y: Double, a: Double, b: Double) {
+    around(x, y, a, b)
+    path.addOval(box, Path.Direction.CW)
+    begun = true
+  }
+
+  fun roundRect(x: Double, y: Double, w: Double, h: Double, r: Double) {
+    path.addRoundRect(x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat(), r.toFloat(), r.toFloat(), Path.Direction.CW)
     begun = true
   }
 
@@ -147,14 +153,6 @@ internal class Pen(val canvas: Canvas) {
   fun fill() = canvas.drawPath(path, fillPaint())
 
   fun stroke() = canvas.drawPath(path, strokePaint())
-
-  /** What [draw] fills has soft edges, [points] wide as a page's `blur()` counts them: for a layer, too long for a frame. */
-  fun blurred(points: Double, draw: () -> Unit) {
-    // Android turns the radius it is given into that width: 0.57735 of it, and a half.
-    filling.maskFilter = BlurMaskFilter(((points - 0.5) / 0.57735).toFloat(), BlurMaskFilter.Blur.NORMAL)
-    draw()
-    filling.maskFilter = null
-  }
 
   // --------------------------------------------------------------------------------------------------------- what needs no path
 
@@ -275,21 +273,6 @@ internal fun halo(x: Double, y: Double, r: Double, vararg stops: Stop): Shader =
  * prepared, and a call to the file of the styles would have it read the marks of this one before they are.
  */
 internal fun to(vararg numbers: Double) = numbers
-
-/** A closed shape through its points, two numbers each. */
-internal fun Pen.polygon(vararg points: Double) {
-  beginPath()
-  for (i in points.indices step 2) lineTo(points[i], points[i + 1])
-  closePath()
-  fill()
-}
-
-/** A line through the middles of its points, [xs] and [ys]: always soft. */
-internal fun Pen.softLine(xs: DoubleArray, ys: DoubleArray) {
-  moveTo(xs[0], ys[0])
-  for (i in 1 until xs.size - 1) quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[i + 1]) / 2, (ys[i] + ys[i + 1]) / 2)
-  lineTo(xs.last(), ys.last())
-}
 
 /** The ground under a line, down to the foot of the drawing, in the colour already chosen. */
 internal fun Pen.ground(w: Double, step: Double, line: (Double) -> Double) {

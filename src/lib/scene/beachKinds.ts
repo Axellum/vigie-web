@@ -123,10 +123,8 @@ const inTown = (at: Site, towns: readonly Town[]) =>
  * The beach a site is given: that of its coast, unless its own name or the town around it says better. Beyond the coasts told apart
  * it has the plainest one, a beach of sand. `towns`: those of the neighbourhood, with their people.
  */
-export const beachKindOf = (site: Site, towns: readonly Town[]): BeachKind =>
-	beachKindOn(coastOf(site), site, towns);
-/** The same on a coast given. On none, it is the rule of the Android app, which tells no coast apart (`kindCases.test.ts`). */
-export function beachKindOn(coast: BeachKind | undefined, site: Site, towns: readonly Town[]): BeachKind {
+export function beachKindOf(site: Site, towns: readonly Town[]): BeachKind {
+	const coast = coastOf(site);
 	const name = fold(site.name ?? '');
 	if (!coast && Math.abs(site.lat) < 24) return 'tropical';
 	if (COVES.includes(coast) && COVE.test(name)) return 'cove';

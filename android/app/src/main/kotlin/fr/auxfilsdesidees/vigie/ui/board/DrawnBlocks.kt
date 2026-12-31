@@ -28,7 +28,7 @@ import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
  * the sky of [p], the foot of the area ([atFoot]) or its top until the foot is read, with what the page says falls at the foot and what
  * it says falls on the summits alone (between [footM] and [topM]), and with the snow the model gives, once it is read ([snowWaiting]);
  * [below]: that under the foot of the area, where it was to be read ([deeper], [DrawnScenes.askedBelow]).
- * A mountain made up ([MountainKinds]) has no village, and the altitudes brought to its own.
+ * A mountain that stands for the area ([MountainKinds]) names no village, and has the altitudes brought to its own.
  */
 @Composable
 internal fun MountainDrawing(
@@ -49,7 +49,7 @@ internal fun MountainDrawing(
   onFailed: () -> Unit,
 ) {
   val off = p.utcOffsetS
-  val villageM = (place as? DrawnMountain)?.village?.altitudeM
+  val villageM = (place as? DrawnMountain)?.villageM
   val ask =
     if (snowWaiting) null
     else

@@ -1,7 +1,6 @@
 // A real place at an hour: the colours of the light and of the place, then what is painted once an hour, the ground and what stands on it.
 import {
 	COAST,
-	MOUNTAIN,
 	coloursAt,
 	type Moment,
 	type MountainColour,
@@ -12,7 +11,7 @@ import { HEIGHT, clamp, lerp, mix, paintLayer, smooth, turnFrom, type Ink, type 
 import type { BeachAsk, MountainAsk } from '../play';
 import type { Hour, HourAsk } from '../player';
 import { drawFog, moonShown, moonlight } from '../sky';
-import { colourGround, groundOf, type Ground, type Tones } from './ground';
+import { colourGround, groundOf, type Ground, type Lighting, type Tones } from './ground';
 import { readPanorama, villageOf, type Panorama, type Tree } from './panorama';
 import { forestOf } from './forest';
 import {
@@ -135,6 +134,25 @@ export function shineOf(m: Pick<Panorama, 'azimuth' | 'pxPerDeg' | 'width'>, mom
 			smooth(75, 35, Math.abs(off))
 	};
 }
+/** The light the ground is coloured in. */
+export function lightingOf(m: Panorama, moment: Moment, tones: Tones, snowFromM: number | null): Lighting {
+	const { night, grey } = moment.light,
+		h = moment.sun.height,
+		{ off, shineX, shine } = shineOf(m, moment);
+	return {
+		tones,
+		// Lit from behind, the picture keeps a side: the shadows then lie towards the eye.
+		right: 0.08 + 0.84 * smooth(-7, 7, Math.abs(off) > 90 ? (off > 0 ? 180 - off : -180 - off) : off),
+		sun: night > 0.5 ? 0.85 : 1 - 0.72 * grey,
+		sunAboveM:
+			!m.sea && night <= 0.5 && h < 7 ? lerp(m.highM - 40, m.lowM - 100, clamp((h + 1.5) / 7.5) ** 0.7) : 0,
+		snowFromM,
+		haze: 0.62 + 0.3 * grey,
+		mist: m.sea ? 0 : 0.35 + 0.35 * grey + (moment.weather.fog ? 0.8 : 0),
+		shineX,
+		shine
+	};
+}
 /** The layers of an hour: the ground, then what stands on it. The sea moves between the two. */
 export function paintPlace(
 	p: OpenPlace,
@@ -143,23 +161,8 @@ export function paintPlace(
 	const { m, place } = p,
 		{ night, grey, day } = moment.light,
 		tones = tonesOf(c, moment, sky, place.tones),
-		h = moment.sun.height,
-		{ off, shineX, shine } = shineOf(m, moment);
-	// Lit from behind, the picture keeps a side: the shadows then lie towards the eye.
-	const right = 0.08 + 0.84 * smooth(-7, 7, Math.abs(off) > 90 ? (off > 0 ? 180 - off : -180 - off) : off),
-		sun = night > 0.5 ? 0.85 : 1 - 0.72 * grey;
-	const light = {
-		tones,
-		right,
-		sun,
-		sunAboveM:
-			!m.sea && night <= 0.5 && h < 7 ? lerp(m.highM - 40, m.lowM - 100, clamp((h + 1.5) / 7.5) ** 0.7) : 0,
-		snowFromM: ask.snowFromM ?? null,
-		haze: 0.62 + 0.3 * grey,
-		mist: m.sea ? 0 : 0.35 + 0.35 * grey + (moment.weather.fog ? 0.8 : 0),
-		shineX,
-		shine
-	};
+		light = lightingOf(m, moment, tones, ask.snowFromM ?? null),
+		{ right, sun } = light;
 	if (p.ground?.width !== width || p.ground.height !== height) p.ground = groundOf(m, width, height);
 	const pixels = new ImageData(colourGround(m, p.ground, light), width, height),
 		box = { x: 0, y: 0, w: W, h: HEIGHT },

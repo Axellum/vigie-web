@@ -1,0 +1,1 @@
+- Android app: the beaches and the ski areas are drawn as on the site, from what the IGN measured: the twenty-six beaches and the twenty-two mountains that have their own drawing, and for the others in France a real view of their coast, of their range or of a place of their sort, called another place. No landscape is made up any more.

@@ -228,10 +228,9 @@ private fun seaCredit(p: PointNow?, spot: SpotWaves = SpotWaves.None): String? {
 /**
  * « Autour »: the sea and the sky of the place ([around], read with its sea; [aroundStatus] while it is not there), the
  * beaches of [beaches] within 14 km with where they are from the place ([lat], [lon]) and their star, the wind and the
- * showers of 24 hours. A place on a beach the app draws has its drawing first, with the [waves] of its nearest surf spot, one at another beach of France a
- * made-up one ([BeachKinds]); the sea
- * read too long ago for that drawing is then left out of the words around it too. [showAll] opens the rest of the list. [calm]: the
- * nearest beach, where there is no sea to tell because it has none ([NearbyBoard.calmBeach]).
+ * showers of 24 hours. A place on a beach the app draws has its drawing first, with the [waves] of its nearest surf spot, one at another
+ * beach of France that of another place ([BeachKinds]); the sea read too long ago for that drawing is then left out of the words around
+ * it too. [showAll] opens the rest of the list. [calm]: the nearest beach, where there is no sea to tell because it has none ([NearbyBoard.calmBeach]).
  */
 @Composable
 internal fun AroundBoardView(
@@ -571,7 +570,7 @@ private fun SkiBody(
         val footM = area.footM
         val topM = area.topM
         val sectionHours = remember(top, foot, now) { MountainSection.hours(top, foot, now) }
-        // An area the app draws has its drawing first, at the hour of the section, the others of France a made-up one; the weather is that of its village.
+        // An area the app draws has its drawing first, at the hour of the section, the others of France that of another place ([MountainKinds]); the weather is that of its village.
         val (mountain, undraw) = rememberDrawn(DrawnScenes.mountainOf(area.id) ?: MountainKinds.of(area))
         val drawing: (@Composable (MountainSection.Hour?, String) -> Unit)? =
           mountain?.let { place ->

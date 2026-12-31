@@ -2,7 +2,6 @@
 // drawing, and nothing else says that they are there.
 import { describe, expect, it } from 'vitest';
 import { momentOf, weatherOf, type SceneWeather } from './light';
-import { TURN_LOWEST, VILLAGE_TOP } from './mountainStage';
 import { TURN, drawFalling, type Frame } from './sky';
 
 interface Shade {
@@ -63,7 +62,7 @@ const rain = weatherOf({ code: 63, mm: 2, windKmh: 0 }),
 
 describe('snow on the summits and rain on the village', () => {
 	it('is flakes above the height it turns at, and drops below', () => {
-		for (const turn of [120, 160, TURN_LOWEST]) {
+		for (const turn of [120, 160, 206]) {
 			const { snow, rain: drops } = drawn({ ...rain, snowAbove }, turn);
 			expect(snow(0, turn - TURN)).toBeGreaterThan(5);
 			expect(snow(turn + TURN, 400)).toBe(0);
@@ -73,12 +72,6 @@ describe('snow on the summits and rain on the village', () => {
 			expect(snow(turn - TURN, turn + TURN)).toBeGreaterThan(0);
 			expect(drops(turn - TURN, turn + TURN)).toBeGreaterThan(0);
 		}
-	});
-
-	it('never has a flake on the village, even at its lowest', () => {
-		const { snow } = drawn({ ...rain, snowAbove }, TURN_LOWEST);
-		expect(snow(0, VILLAGE_TOP)).toBeGreaterThan(5);
-		expect(snow(VILLAGE_TOP, 400)).toBe(0);
 	});
 
 	it('leaves a dry village dry', () => {

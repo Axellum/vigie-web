@@ -1,692 +1,194 @@
 {
-	"beachKinds": [
-		"sand",
-		"cliff",
-		"cove",
-		"town",
-		"tropical"
-	],
+	"beachKinds": {
+		"sand": {"lat": 49.373, "lon": -1.799},
+		"cliff": {"lat": 49.74, "lon": 0.304},
+		"cove": {"lat": 43.211, "lon": 5.418},
+		"town": {"lat": 45.62, "lon": -1.017},
+		"tropical": {"lat": 16.32, "lon": -61.791},
+		"landes": {"lat": 44.035, "lon": -1.343},
+		"basque": {"lat": 43.433, "lon": -1.6},
+		"charente": {"lat": 45.661, "lon": -1.137},
+		"bretagne": {"lat": 47.788, "lon": -3.798},
+		"granit": {"lat": 48.835, "lon": -3.515},
+		"fleurie": {"lat": 49.307, "lon": -0.066},
+		"opale": {"lat": 50.81, "lon": 1.598},
+		"languedoc": {"lat": 42.77, "lon": 3.04},
+		"azur": {"lat": 43.15, "lon": 6.424},
+		"corse": {"lat": 42.728, "lon": 9.208},
+		"reunion": {"lat": -21.085, "lon": 55.226}
+	},
 	"mountainKinds": {
-		"high": {
-			"seed": 855,
-			"footM": 1150,
-			"topM": 2900,
-			"front": {
-				"woods": 1,
-				"firs": [
-					[
-						0.985,
-						156
-					],
-					[
-						0.94,
-						122
-					],
-					[
-						0.9,
-						88
-					],
-					[
-						0.86,
-						60
-					],
-					[
-						0.82,
-						36
-					],
-					[
-						0.02,
-						58
-					],
-					[
-						0.055,
-						34
-					]
-				]
-			}
-		},
-		"forest": {
-			"seed": 863,
-			"footM": 820,
-			"topM": 1720,
-			"front": {
-				"woods": 1.5,
-				"firs": [
-					[
-						0.015,
-						142
-					],
-					[
-						0.06,
-						112
-					],
-					[
-						0.105,
-						128
-					],
-					[
-						0.15,
-						82
-					],
-					[
-						0.19,
-						54
-					],
-					[
-						0.225,
-						34
-					],
-					[
-						0.985,
-						74
-					],
-					[
-						0.95,
-						46
-					]
-				],
-				"house": 0.63
-			}
-		},
-		"gentle": {
-			"seed": 649,
-			"footM": 900,
-			"topM": 1240,
-			"front": {
-				"woods": 0.5,
-				"firs": [],
-				"tree": 0.12,
-				"fence": true
-			}
-		}
+		"high": {"footM": 1500, "topM": 3300, "lat": 45.383, "lon": 6.72},
+		"forest": {"footM": 910, "topM": 1700, "lat": 45.342, "lon": 5.814},
+		"gentle": {"footM": 1300, "topM": 1540, "lat": 45.643, "lon": 5.984},
+		"south": {"footM": 1660, "topM": 2830, "lat": 44.668, "lon": 6.776},
+		"pyrenees": {"footM": 960, "topM": 2690, "lat": 42.796, "lon": 0.411},
+		"auvergne": {"footM": 1050, "topM": 1700, "lat": 45.514, "lon": 2.733},
+		"jura": {"footM": 880, "topM": 1570, "lat": 46.303, "lon": 5.939},
+		"vosges": {"footM": 570, "topM": 1140, "lat": 47.859, "lon": 6.825},
+		"needles": {"footM": 770, "topM": 1740, "lat": 41.75, "lon": 9.171}
 	},
 	"beaches": [
-		{
-			"name": "Plage du Rey",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": null,
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Calanque de Morgiou",
-			"lat": 43.21,
-			"lon": 5.44,
-			"towns": [],
-			"kind": "cove",
-			"facing": 160
-		},
-		{
-			"name": "Les Criques",
-			"lat": 42.48,
-			"lon": 3.13,
-			"towns": [],
-			"kind": "cove",
-			"facing": 160
-		},
-		{
-			"name": "CALA ROSSA",
-			"lat": 41.6,
-			"lon": 9.3,
-			"towns": [],
-			"kind": "cove",
-			"facing": 160
-		},
-		{
-			"name": "PLAGE DES GALETS",
-			"lat": 50.0,
-			"lon": 1.3,
-			"towns": [],
-			"kind": "cliff",
-			"facing": 280
-		},
-		{
-			"name": "Plage des Falaises",
-			"lat": 49.7,
-			"lon": 0.2,
-			"towns": [],
-			"kind": "cliff",
-			"facing": 340
-		},
-		{
-			"name": "La Valleuse",
-			"lat": 49.6,
-			"lon": 0.1,
-			"towns": [],
-			"kind": "cliff",
-			"facing": 340
-		},
-		{
-			"name": "Plage du Crique-Vert",
-			"lat": 48.9,
-			"lon": -3.2,
-			"towns": [],
-			"kind": "cove",
-			"facing": 340
-		},
-		{
-			"name": "Les Calandres",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage de la Galetterie",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Écueil de l’Anse",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Calanque des Sables",
-			"lat": 43.2,
-			"lon": 5.4,
-			"towns": [],
-			"kind": "cove",
-			"facing": 160
-		},
-		{
-			"name": "Les Galets de la Dune",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [],
-			"kind": "cliff",
-			"facing": 280
-		},
-		{
-			"name": "Les Dunes",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.509,
-					"lon": -1.8,
-					"population": 60000
-				}
-			],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "La Grande-Plage",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.509,
-					"lon": -1.8,
-					"population": 60000
-				}
-			],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage du Grand Sablé",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.509,
-					"lon": -1.8,
-					"population": 60000
-				}
-			],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Calanque",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.509,
-					"lon": -1.8,
-					"population": 60000
-				}
-			],
-			"kind": "cove",
-			"facing": 280
-		},
-		{
-			"name": "Calanque",
-			"lat": 16.2,
-			"lon": -61.5,
-			"towns": [],
-			"kind": "tropical",
-			"facing": 280
-		},
-		{
-			"name": "Plage des Galets",
-			"lat": -21.0,
-			"lon": 55.4,
-			"towns": [],
-			"kind": "tropical",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 23.99,
-			"lon": -60.0,
-			"towns": [],
-			"kind": "tropical",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 24.0,
-			"lon": -60.0,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.509,
-					"lon": -1.8,
-					"population": 12000
-				}
-			],
-			"kind": "town",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.518,
-					"lon": -1.8,
-					"population": 12000
-				}
-			],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.522,
-					"lon": -1.8,
-					"population": 60000
-				}
-			],
-			"kind": "town",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.536,
-					"lon": -1.8,
-					"population": 60000
-				},
-				{
-					"lat": 46.502,
-					"lon": -1.8,
-					"population": 5000
-				}
-			],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.5,
-					"lon": -1.8,
-					"population": null
-				}
-			],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.512,
-					"lon": -1.8,
-					"population": 10000
-				}
-			],
-			"kind": "town",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.5,
-					"lon": -1.8,
-					"population": 9999
-				}
-			],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.514,
-					"lon": -1.8,
-					"population": 49999
-				}
-			],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 46.5,
-			"lon": -1.8,
-			"towns": [
-				{
-					"lat": 46.526,
-					"lon": -1.8,
-					"population": 50000
-				}
-			],
-			"kind": "town",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 43.1,
-			"lon": 3.1,
-			"towns": [],
-			"kind": "sand",
-			"facing": 160
-		},
-		{
-			"name": "Plage",
-			"lat": 48.7,
-			"lon": -2.3,
-			"towns": [],
-			"kind": "sand",
-			"facing": 340
-		},
-		{
-			"name": "Plage",
-			"lat": 44.0,
-			"lon": -1.3,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 50.7,
-			"lon": 1.6,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 44.2,
-			"lon": 5.0,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 43.0,
-			"lon": 2.9,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 48.55,
-			"lon": -2.0,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		},
-		{
-			"name": "Plage",
-			"lat": 49.0,
-			"lon": -4.8,
-			"towns": [],
-			"kind": "sand",
-			"facing": 280
-		}
+		{"name": "Plage du Rey", "lat": 49.3, "lon": -1.65, "towns": [], "kind": "sand"},
+		{"name": null, "lat": 49.3, "lon": -1.65, "towns": [], "kind": "sand"},
+		{"name": "", "lat": 49.3, "lon": -1.65, "towns": [], "kind": "sand"},
+		{"name": "Calanque de Morgiou", "lat": 43.21, "lon": 5.44, "towns": [], "kind": "cove"},
+		{"name": "Les Criques", "lat": 42.48, "lon": 3.13, "towns": [], "kind": "cove"},
+		{"name": "CALA ROSSA", "lat": 41.6, "lon": 9.3, "towns": [], "kind": "corse"},
+		{"name": "PLAGE DES GALETS", "lat": 50.0, "lon": 1.3, "towns": [], "kind": "cliff"},
+		{"name": "Plage des Falaises", "lat": 49.7, "lon": 0.2, "towns": [], "kind": "cliff"},
+		{"name": "La Valleuse", "lat": 49.6, "lon": 0.1, "towns": [], "kind": "cliff"},
+		{"name": "Plage du Crique-Vert", "lat": 48.9, "lon": -3.2, "towns": [], "kind": "granit"},
+		{"name": "Les Calandres", "lat": 49.3, "lon": -1.65, "towns": [], "kind": "sand"},
+		{"name": "Plage de la Galetterie", "lat": 49.3, "lon": -1.65, "towns": [], "kind": "sand"},
+		{"name": "Écueil de l’Anse", "lat": 49.3, "lon": -1.65, "towns": [], "kind": "sand"},
+		{"name": "Calanque des Sables", "lat": 43.2, "lon": 5.4, "towns": [], "kind": "cove"},
+		{"name": "Les Galets de la Dune", "lat": 49.3, "lon": -1.65, "towns": [], "kind": "cliff"},
+		{"name": "Les Dunes", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.309, "lon": -1.65, "population": 60000}], "kind": "sand"},
+		{"name": "La Grande-Plage", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.309, "lon": -1.65, "population": 60000}], "kind": "sand"},
+		{"name": "Plage du Grand Sablé", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.309, "lon": -1.65, "population": 60000}], "kind": "sand"},
+		{"name": "Calanque", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.309, "lon": -1.65, "population": 60000}], "kind": "cove"},
+		{"name": "Calanque", "lat": 16.2, "lon": -61.5, "towns": [], "kind": "tropical"},
+		{"name": "Plage des Galets", "lat": -21.0, "lon": 55.4, "towns": [], "kind": "reunion"},
+		{"name": "Plage", "lat": 23.99, "lon": -60.0, "towns": [], "kind": "tropical"},
+		{"name": "Plage", "lat": 24.0, "lon": -60.0, "towns": [], "kind": "sand"},
+		{"name": "Plage", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.309, "lon": -1.65, "population": 12000}], "kind": "town"},
+		{"name": "Plage", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.318, "lon": -1.65, "population": 12000}], "kind": "sand"},
+		{"name": "Plage", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.322, "lon": -1.65, "population": 60000}], "kind": "town"},
+		{"name": "Plage", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.336, "lon": -1.65, "population": 60000}, {"lat": 49.302, "lon": -1.65, "population": 5000}], "kind": "sand"},
+		{"name": "Plage", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.3, "lon": -1.65, "population": null}], "kind": "sand"},
+		{"name": "Plage", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.312, "lon": -1.65, "population": 10000}], "kind": "town"},
+		{"name": "Plage", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.3, "lon": -1.65, "population": 9999}], "kind": "sand"},
+		{"name": "Plage", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.314, "lon": -1.65, "population": 49999}], "kind": "sand"},
+		{"name": "Plage", "lat": 49.3, "lon": -1.65, "towns": [{"lat": 49.326, "lon": -1.65, "population": 50000}], "kind": "town"},
+		{"name": "Plage", "lat": 43.1, "lon": 3.1, "towns": [], "kind": "languedoc"},
+		{"name": "Plage", "lat": 48.7, "lon": -2.3, "towns": [], "kind": "granit"},
+		{"name": "Plage", "lat": 44.0, "lon": -1.3, "towns": [], "kind": "landes"},
+		{"name": "Plage", "lat": 50.7, "lon": 1.6, "towns": [], "kind": "opale"},
+		{"name": "Plage", "lat": 44.2, "lon": 5.0, "towns": [], "kind": "sand"},
+		{"name": "Plage", "lat": 43.0, "lon": 2.9, "towns": [], "kind": "languedoc"},
+		{"name": "Plage", "lat": 48.55, "lon": -2.0, "towns": [], "kind": "granit"},
+		{"name": "Plage", "lat": 49.0, "lon": -4.8, "towns": [], "kind": "sand"},
+		{"name": "Plage du Crique-Vert", "lat": 49.3, "lon": -1.65, "towns": [], "kind": "cove"},
+		{"name": "Lacanau", "lat": 45.0, "lon": -1.2, "towns": [], "kind": "landes"},
+		{"name": "Capbreton", "lat": 43.65, "lon": -1.45, "towns": [], "kind": "landes"},
+		{"name": "Hendaye", "lat": 43.374, "lon": -1.774, "towns": [], "kind": "basque"},
+		{"name": "Anglet", "lat": 43.51, "lon": -1.54, "towns": [], "kind": "basque"},
+		{"name": "Royan", "lat": 45.62, "lon": -1.03, "towns": [], "kind": "charente"},
+		{"name": "Noirmoutier", "lat": 47.02, "lon": -2.3, "towns": [], "kind": "charente"},
+		{"name": "Carnac", "lat": 47.57, "lon": -3.07, "towns": [], "kind": "bretagne"},
+		{"name": "Crozon", "lat": 48.23, "lon": -4.5, "towns": [], "kind": "bretagne"},
+		{"name": "Roscoff", "lat": 48.72, "lon": -3.98, "towns": [], "kind": "granit"},
+		{"name": "Dinard", "lat": 48.64, "lon": -2.06, "towns": [], "kind": "granit"},
+		{"name": "Cabourg", "lat": 49.29, "lon": -0.12, "towns": [], "kind": "fleurie"},
+		{"name": "Honfleur", "lat": 49.42, "lon": 0.22, "towns": [], "kind": "fleurie"},
+		{"name": "Fécamp", "lat": 49.76, "lon": 0.37, "towns": [], "kind": "cliff"},
+		{"name": "Le Touquet", "lat": 50.52, "lon": 1.58, "towns": [], "kind": "opale"},
+		{"name": "Bray-Dunes", "lat": 51.08, "lon": 2.52, "towns": [], "kind": "opale"},
+		{"name": "Le Barcarès", "lat": 42.79, "lon": 3.04, "towns": [], "kind": "languedoc"},
+		{"name": "Les Saintes-Maries", "lat": 43.45, "lon": 4.43, "towns": [], "kind": "languedoc"},
+		{"name": "Banyuls", "lat": 42.48, "lon": 3.13, "towns": [], "kind": "cove"},
+		{"name": "Bandol", "lat": 43.13, "lon": 5.75, "towns": [], "kind": "cove"},
+		{"name": "Le Lavandou", "lat": 43.14, "lon": 6.37, "towns": [], "kind": "azur"},
+		{"name": "Menton", "lat": 43.77, "lon": 7.5, "towns": [], "kind": "azur"},
+		{"name": "Porticcio", "lat": 41.88, "lon": 8.78, "towns": [], "kind": "corse"},
+		{"name": "Le Gosier", "lat": 16.2, "lon": -61.5, "towns": [], "kind": "tropical"},
+		{"name": "Saint-Pierre", "lat": -21.34, "lon": 55.47, "towns": [], "kind": "reunion"},
+		{"name": "San Sebastián", "lat": 43.32, "lon": -1.98, "towns": [], "kind": "sand"},
+		{"name": "De Panne", "lat": 51.1, "lon": 2.59, "towns": [], "kind": "sand"},
+		{"name": "Ventimiglia", "lat": 43.79, "lon": 7.6, "towns": [], "kind": "sand"},
+		{"name": "Santa Teresa", "lat": 41.24, "lon": 9.18, "towns": [], "kind": "sand"},
+		{"name": "Jersey", "lat": 49.19, "lon": -2.1, "towns": [], "kind": "sand"},
+		{"name": "Deal", "lat": 51.22, "lon": 1.4, "towns": [], "kind": "sand"},
+		{"name": "Crique du Cap", "lat": 43.28, "lon": 3.51, "towns": [], "kind": "cove"},
+		{"name": "Les Galets", "lat": 49.29, "lon": -0.12, "towns": [], "kind": "cliff"},
+		{"name": "Les Galets", "lat": 50.52, "lon": 1.58, "towns": [], "kind": "cliff"},
+		{"name": "Crique", "lat": 43.14, "lon": 6.37, "towns": [], "kind": "azur"},
+		{"name": "Falaise", "lat": 45.0, "lon": -1.2, "towns": [], "kind": "landes"},
+		{"name": "Les Sables", "lat": 43.45, "lon": 4.43, "towns": [], "kind": "languedoc"},
+		{"name": "Prado", "lat": 43.26, "lon": 5.37, "towns": [{"lat": 43.278, "lon": 5.37, "population": 800000}], "kind": "town"},
+		{"name": "Malo", "lat": 51.05, "lon": 2.4, "towns": [{"lat": 51.059, "lon": 2.4, "population": 80000}], "kind": "opale"},
+		{"name": "Plage", "lat": 45.62, "lon": -1.03, "towns": [{"lat": 45.629, "lon": -1.03, "population": 18000}], "kind": "town"},
+		{"name": "Plage", "lat": 43.55, "lon": 7.02, "towns": [{"lat": 43.559, "lon": 7.02, "population": 74000}], "kind": "azur"},
+		{"name": "Grande Plage", "lat": 45.62, "lon": -1.03, "towns": [{"lat": 45.629, "lon": -1.03, "population": 18000}], "kind": "charente"}
 	],
 	"mountains": [
-		{
-			"country": "FR",
-			"footM": 1550,
-			"topM": 2399,
-			"kind": "high"
-		},
-		{
-			"country": "FR",
-			"footM": 1000,
-			"topM": 1900,
-			"kind": "forest"
-		},
-		{
-			"country": "FR",
-			"footM": 2100,
-			"topM": 2380,
-			"kind": "forest"
-		},
-		{
-			"country": "FR",
-			"footM": 900,
-			"topM": 1100,
-			"kind": "gentle"
-		},
-		{
-			"country": "FR",
-			"footM": null,
-			"topM": null,
-			"kind": "gentle"
-		},
-		{
-			"country": "FR",
-			"footM": null,
-			"topM": 2800,
-			"kind": "gentle"
-		},
-		{
-			"country": "FR",
-			"footM": 1500,
-			"topM": null,
-			"kind": "gentle"
-		},
-		{
-			"country": "FR",
-			"footM": 1950,
-			"topM": 2250,
-			"kind": "high"
-		},
-		{
-			"country": "FR",
-			"footM": 1951,
-			"topM": 2250,
-			"kind": "forest"
-		},
-		{
-			"country": "FR",
-			"footM": 1000,
-			"topM": 2249,
-			"kind": "forest"
-		},
-		{
-			"country": "FR",
-			"footM": 1000,
-			"topM": 1250,
-			"kind": "forest"
-		},
-		{
-			"country": "FR",
-			"footM": 1000,
-			"topM": 1249,
-			"kind": "gentle"
-		},
-		{
-			"country": "FR",
-			"footM": 2300,
-			"topM": 2549,
-			"kind": "gentle"
-		},
-		{
-			"country": "CH",
-			"footM": 1550,
-			"topM": 2399,
-			"kind": null
-		},
-		{
-			"country": "IT",
-			"footM": 1550,
-			"topM": 2399,
-			"kind": null
-		},
-		{
-			"country": null,
-			"footM": 1550,
-			"topM": 2399,
-			"kind": null
-		}
+		{"country": "FR", "footM": 1550, "topM": 2399, "lat": 45.5, "lon": 6.5, "kind": "high"},
+		{"country": "FR", "footM": 1000, "topM": 1900, "lat": 45.5, "lon": 6.5, "kind": "forest"},
+		{"country": "FR", "footM": 2100, "topM": 2380, "lat": 45.5, "lon": 6.5, "kind": "forest"},
+		{"country": "FR", "footM": 900, "topM": 1100, "lat": 45.5, "lon": 6.5, "kind": "gentle"},
+		{"country": "FR", "footM": null, "topM": null, "lat": 45.5, "lon": 6.5, "kind": "gentle"},
+		{"country": "FR", "footM": null, "topM": 2800, "lat": 45.5, "lon": 6.5, "kind": "gentle"},
+		{"country": "FR", "footM": 1500, "topM": null, "lat": 45.5, "lon": 6.5, "kind": "gentle"},
+		{"country": "FR", "footM": 1950, "topM": 2250, "lat": 45.5, "lon": 6.5, "kind": "high"},
+		{"country": "FR", "footM": 1951, "topM": 2250, "lat": 45.5, "lon": 6.5, "kind": "forest"},
+		{"country": "FR", "footM": 1000, "topM": 2249, "lat": 45.5, "lon": 6.5, "kind": "forest"},
+		{"country": "FR", "footM": 1000, "topM": 1250, "lat": 45.5, "lon": 6.5, "kind": "forest"},
+		{"country": "FR", "footM": 1000, "topM": 1249, "lat": 45.5, "lon": 6.5, "kind": "gentle"},
+		{"country": "FR", "footM": 2300, "topM": 2549, "lat": 45.5, "lon": 6.5, "kind": "gentle"},
+		{"country": "CH", "footM": 1550, "topM": 2399, "lat": 45.5, "lon": 6.5, "kind": null},
+		{"country": "IT", "footM": 1550, "topM": 2399, "lat": 45.5, "lon": 6.5, "kind": null},
+		{"country": null, "footM": 1550, "topM": 2399, "lat": 45.5, "lon": 6.5, "kind": null},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 44.5, "lon": 6.55, "kind": "south"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 44.93, "lon": 6.72, "kind": "south"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 44.18, "lon": 5.26, "kind": "south"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 45.01, "lon": 6.12, "kind": "high"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 45.17, "lon": 6.43, "kind": "high"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 45.9, "lon": 6.42, "kind": "high"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 46.16, "lon": 6.67, "kind": "high"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 42.51, "lon": 2.04, "kind": "pyrenees"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 42.98, "lon": -0.75, "kind": "pyrenees"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 45.51, "lon": 2.86, "kind": "auvergne"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 44.12, "lon": 3.58, "kind": "auvergne"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 46.48, "lon": 6.06, "kind": "jura"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 46.77, "lon": 6.35, "kind": "jura"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 46.28, "lon": 6.0, "kind": "jura"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 48.04, "lon": 6.96, "kind": "vosges"},
+		{"country": "FR", "footM": 1500, "topM": 2500, "lat": 42.08, "lon": 9.16, "kind": "needles"},
+		{"country": "FR", "footM": null, "topM": null, "lat": 46.77, "lon": 6.35, "kind": "jura"},
+		{"country": "ES", "footM": 1500, "topM": 2500, "lat": 42.51, "lon": 2.04, "kind": null}
 	],
 	"snow": [
-		{
-			"kind": "high",
-			"footM": 1500,
-			"topM": 2500,
-			"fromM": 2000,
-			"at": 2025
-		},
-		{
-			"kind": "high",
-			"footM": 1500,
-			"topM": 2500,
-			"fromM": 2500,
-			"at": 2900
-		},
-		{
-			"kind": "high",
-			"footM": 1500,
-			"topM": 2500,
-			"fromM": 2750,
-			"at": 2900
-		},
-		{
-			"kind": "high",
-			"footM": 1500,
-			"topM": 2500,
-			"fromM": 1500,
-			"at": 0
-		},
-		{
-			"kind": "high",
-			"footM": 1500,
-			"topM": 2500,
-			"fromM": 1200,
-			"at": 0
-		},
-		{
-			"kind": "high",
-			"footM": 1000,
-			"topM": 2000,
-			"fromM": 1250,
-			"at": 1587.5
-		},
-		{
-			"kind": "forest",
-			"footM": 1000,
-			"topM": 2000,
-			"fromM": 1500,
-			"at": 1270
-		},
-		{
-			"kind": "gentle",
-			"footM": 1000,
-			"topM": 1200,
-			"fromM": 1100,
-			"at": 1070
-		},
-		{
-			"kind": "gentle",
-			"footM": null,
-			"topM": 2500,
-			"fromM": 2000,
-			"at": null
-		},
-		{
-			"kind": "forest",
-			"footM": 1000,
-			"topM": null,
-			"fromM": 2000,
-			"at": null
-		},
-		{
-			"kind": "gentle",
-			"footM": 1000,
-			"topM": 1000,
-			"fromM": 2000,
-			"at": null
-		},
-		{
-			"kind": "gentle",
-			"footM": 1200,
-			"topM": 1000,
-			"fromM": 1100,
-			"at": null
-		}
+		{"kind": "high", "footM": 1500, "topM": 2500, "fromM": 2000, "at": 2400},
+		{"kind": "high", "footM": 1500, "topM": 2500, "fromM": 2500, "at": 3300},
+		{"kind": "high", "footM": 1500, "topM": 2500, "fromM": 2750, "at": 3300},
+		{"kind": "high", "footM": 1500, "topM": 2500, "fromM": 1500, "at": 0},
+		{"kind": "high", "footM": 1500, "topM": 2500, "fromM": 1200, "at": 0},
+		{"kind": "high", "footM": 1000, "topM": 2000, "fromM": 1250, "at": 1950},
+		{"kind": "forest", "footM": 1000, "topM": 2000, "fromM": 1500, "at": 1305},
+		{"kind": "gentle", "footM": 1000, "topM": 1200, "fromM": 1100, "at": 1420},
+		{"kind": "gentle", "footM": null, "topM": 2500, "fromM": 2000, "at": null},
+		{"kind": "forest", "footM": 1000, "topM": null, "fromM": 2000, "at": null},
+		{"kind": "gentle", "footM": 1000, "topM": 1000, "fromM": 2000, "at": null},
+		{"kind": "gentle", "footM": 1200, "topM": 1000, "fromM": 1100, "at": null},
+		{"kind": "south", "footM": 1500, "topM": 2500, "fromM": 2000, "at": 2245},
+		{"kind": "vosges", "footM": 900, "topM": 1300, "fromM": 1000, "at": 712.5},
+		{"kind": "jura", "footM": 1000, "topM": 1400, "fromM": 1000, "at": 0},
+		{"kind": "needles", "footM": 1500, "topM": 1900, "fromM": 2100, "at": 1740},
+		{"kind": "auvergne", "footM": null, "topM": 1800, "fromM": 1500, "at": null}
+	],
+	"beachesThemselves": [
+		{"name": "Carteret", "kind": "sand", "lat": 49.372, "lon": -1.795, "itself": true},
+		{"name": "the beach across the harbour of Carteret", "kind": "sand", "lat": 49.367, "lon": -1.772, "itself": false},
+		{"name": "Yport", "kind": "cliff", "lat": 49.74, "lon": 0.309, "itself": true},
+		{"name": "Fécamp", "kind": "cliff", "lat": 49.761, "lon": 0.36, "itself": false},
+		{"name": "Ambleteuse", "kind": "opale", "lat": 50.806, "lon": 1.6, "itself": true},
+		{"name": "Foncillon, in Royan", "kind": "town", "lat": 45.619, "lon": -1.033, "itself": false}
+	],
+	"mountainsThemselves": [
+		{"name": "La Féclaz", "kind": "gentle", "lat": 45.641, "lon": 5.985, "itself": true},
+		{"name": "Le Revard", "kind": "gentle", "lat": 45.674, "lon": 6.005, "itself": false},
+		{"name": "Lélex", "kind": "jura", "lat": 46.295, "lon": 5.954, "itself": true},
+		{"name": "Les Moussières", "kind": "jura", "lat": 46.314, "lon": 5.899, "itself": false},
+		{"name": "Pralognan-la-Vanoise", "kind": "high", "lat": 45.377, "lon": 6.728, "itself": true},
+		{"name": "Saint-Pierre-de-Chartreuse, its runs behind the eye", "kind": "forest", "lat": 45.356, "lon": 5.838, "itself": false}
+	],
+	"snowOnViews": [
+		{"kind": "high", "lat": 45.377, "lon": 6.728, "footM": 1406, "topM": 2356, "fromM": 1700, "at": 1700},
+		{"kind": "high", "lat": 45.377, "lon": 6.728, "footM": 1406, "topM": 2356, "fromM": 1406, "at": 0},
+		{"kind": "gentle", "lat": 45.641, "lon": 5.985, "footM": 1296, "topM": 1529, "fromM": 1296, "at": 0},
+		{"kind": "gentle", "lat": 45.641, "lon": 5.985, "footM": 1296, "topM": 1529, "fromM": 1400, "at": 1400},
+		{"kind": "high", "lat": 46.16, "lon": 6.67, "footM": 1500, "topM": 2500, "fromM": 2000, "at": 2400},
+		{"kind": "high", "lat": 46.16, "lon": 6.67, "footM": 1500, "topM": 2500, "fromM": 1500, "at": 0}
 	]
 }

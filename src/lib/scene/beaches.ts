@@ -1,5 +1,4 @@
-// The beaches Vigie draws, by the bathing sites whose page shows them, and what each is called. The site shows
-// the real place (`place/`); the Android app still draws the first sixteen from `coasts/` and `beachStyles.ts` (`reference.test.ts`).
+// The beaches Vigie draws, by the bathing sites whose page shows them, and what each is called. Their views are in `place/views/`.
 import { inLang, type Lang } from '../i18n';
 
 export interface BeachOf {
@@ -16,7 +15,7 @@ export interface BeachOf {
 	subject: { fr: string; en: string };
 }
 
-export const APP_BEACHES: readonly BeachOf[] = [
+export const BEACHES: readonly BeachOf[] = [
 	{
 		places: ['bathing-plage-centrale-sud-27f1'],
 		// One beach along the ocean, with the sea on the same side.
@@ -130,10 +129,7 @@ export const APP_BEACHES: readonly BeachOf[] = [
 		],
 		file: 'nice',
 		subject: { fr: 'La baie des Anges, à Nice', en: 'The Baie des Anges, in Nice' }
-	}
-];
-export const BEACHES: readonly BeachOf[] = [
-	...APP_BEACHES,
+	},
 	{
 		places: [
 			'bathing-face-av-du-gal-de-gaulle-c741',

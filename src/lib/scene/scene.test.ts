@@ -1,19 +1,10 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { snowLevelsFromApi } from '../snowMeasures';
 import { sunElevation } from '../timeLoupe';
-import { MOUNTAIN, SKY, between, coloursAt, momentOf, moonAt, sunAt, weatherOf, type Moment } from './light';
+import { SKY, between, coloursAt, momentOf, moonAt, sunAt, weatherOf } from './light';
 import { HEIGHT } from './paint';
-import { colourShape, readMountain, shapeOf, type Lighting, type Mountain } from './relief';
-import { runShows } from './runs';
-import { APP_SCENES, SCENES, askedBelow, sceneOf, snowDrawn, subjectOf } from './scenes';
+import { SCENES, askedBelow, sceneOf, snowDrawn, subjectOf } from './scenes';
 
-const DATA = new URL('./data/', import.meta.url);
-const mountain = (file: string): Mountain => {
-	const raw = gunzipSync(readFileSync(new URL(`${file}.bin`, DATA)));
-	return readMountain(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
-};
 const CLUSAZ = { lat: 45.904, lon: 6.424 };
 const at = (iso: string) => Date.parse(iso) / 1000;
 
@@ -96,25 +87,6 @@ describe('the scenes', () => {
 		expect(new Set(ids).size).toBe(ids.length);
 		expect(subjectOf('fr', SCENES[0])).toBe('Le mont Blanc');
 	});
-	it('has one file per scene of the app, and no other', () => {
-		const files = readdirSync(DATA).filter((f) => f.endsWith('.bin'));
-		expect(files.sort()).toEqual(APP_SCENES.map((s) => `${s.file}.bin`).sort());
-	});
-	it.each(APP_SCENES.map((s) => [s.file, s] as const))(
-		'%s: its file is read, and its credit fits it',
-		(file, s) => {
-			const m = mountain(file);
-			expect(m.planes.length).toBeGreaterThan(0);
-			// The Vosges are low and round: from 200 m of relief.
-			expect(m.highM).toBeGreaterThan(m.lowM + 200);
-			// The runs are OpenStreetMap's: a page that shows some says so, one that shows none does not.
-			expect(m.runs.length > 0).toBe(s.runs);
-			for (const [metres, points] of m.runs) {
-				expect(metres).toBeGreaterThan(0);
-				expect(points.length).toBeGreaterThan(1);
-			}
-		}
-	);
 });
 
 describe('the snow', () => {
@@ -181,41 +153,6 @@ describe('the snow', () => {
 		// It did not come: the page says that it has nothing lower.
 		for (const none of [null, snowLevelsFromApi({ status: 'unavailable' })])
 			expect(snowDrawn(gavarnie, none)).toEqual({ fromM: 1817, unknownBelow: true });
-	});
-	it('takes the runs away with it', () => {
-		expect(runShows(1500, 1100)).toBe(1);
-		expect(runShows(1000, 1100)).toBe(0);
-		expect(runShows(1150, 1100)).toBeGreaterThan(0);
-		expect(runShows(1150, 1100)).toBeLessThan(1);
-		expect(runShows(2400, null)).toBe(0);
-	});
-
-	it('whitens the mountain from there up, and leaves the sky clear', () => {
-		const m = mountain('la-clusaz');
-		const noon = momentOf(m, at('2026-12-21T11:30:00Z'), 3600, weatherOf({ code: 0, mm: 0, windKmh: 4 }));
-		const light = (moment: Moment, snowFromM: number | null): Lighting => ({
-			colours: coloursAt(MOUNTAIN, moment),
-			lamp: { azimuth: moment.sun.azimuth, height: 25 },
-			shade: 0.5,
-			sunAboveM: 0,
-			snowFromM,
-			mist: 0.75,
-			haze: 0.55
-		});
-		const width = 175,
-			height = 100,
-			shape = shapeOf(m, width, height);
-		const blue = (snowFromM: number | null) => {
-			const p = colourShape(m, shape, light(noon, snowFromM));
-			expect(p.length).toBe(width * height * 4);
-			// Nothing of the mountain at the top of the sky.
-			expect(p.slice(0, width * 4).every((v, i) => i % 4 !== 3 || v === 0)).toBe(true);
-			let sum = 0;
-			for (let i = 0; i < p.length; i += 4) if (p[i + 3] > 200) sum += p[i + 2];
-			return sum;
-		};
-		expect(blue(1000)).toBeGreaterThan(blue(1900) * 1.02);
-		expect(blue(1900)).toBeGreaterThan(blue(null) * 1.02);
 	});
 });
 

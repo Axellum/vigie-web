@@ -1,9 +1,8 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
 import fr.auxfilsdesidees.vigie.LangRes
-import fr.auxfilsdesidees.vigie.data.BeachSpot
 import fr.auxfilsdesidees.vigie.data.NearBeach
-import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.ui.scene.place.PLACES
 import java.io.File
 import java.util.zip.GZIPInputStream
 import kotlinx.serialization.json.Json
@@ -17,15 +16,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The made-up places, held to the cases of the site (`src/lib/scene/kindCases.test.ts` reads the same file). */
+/** The places nobody drew, held to the cases of the site (`src/lib/scene/kindCases.test.ts` reads the same file). */
 class SceneKindsTest {
   private val site: JsonObject = Json.parseToJsonElement(File("../../e2e/fixtures/scene-kinds.json").readText()).jsonObject
 
@@ -41,53 +37,50 @@ class SceneKindsTest {
 
   private fun kind(wire: String) = MountainKind.entries.first { it.wire == wire }
 
-  private fun asset(place: DrawnPlace) = GZIPInputStream(File("src/main/assets/scene/${place.file}.bin").inputStream()).use { it.readBytes() }
+  private fun asset(place: DrawnPlace) = GZIPInputStream(File("src/main/assets/${place.asset}").inputStream()).use { it.readBytes() }
 
-  private fun beach(name: String, sea: Boolean = true, openSea: Boolean? = true, lat: Double = 46.5, lon: Double = -1.8) = NearBeach("b", name, lat, lon, sea, 0.0, openSea)
+  private fun beach(name: String, sea: Boolean = true, openSea: Boolean? = true, lat: Double = 49.3, lon: Double = -1.65) = NearBeach("b", name, lat, lon, sea, 0.0, openSea)
 
   @Test
   fun `the kinds are those of the site, with the same figures`() {
-    assertEquals(site.getValue("beachKinds").jsonArray.map { it.jsonPrimitive.content }, BeachKind.entries.map { it.wire })
+    fun JsonObject.at() = number("lat") to number("lon")
+    val beaches = site.getValue("beachKinds").jsonObject
+    assertEquals(beaches.keys.toList(), BeachKind.entries.map { it.wire })
+    for (own in BeachKind.entries) assertEquals(own.wire, beaches.getValue(own.wire).jsonObject.at(), own.seen.lat to own.seen.lon)
     val mountains = site.getValue("mountainKinds").jsonObject
-    assertEquals(mountains.keys, MountainKind.entries.map { it.wire }.toSet())
+    assertEquals(mountains.keys.toList(), MountainKind.entries.map { it.wire })
     for (own in MountainKind.entries) {
       val theirs = mountains.getValue(own.wire).jsonObject
-      assertEquals(own.wire, theirs.metres("seed"), own.seed)
-      assertEquals(own.wire, theirs.number("footM"), own.footM, 0.0)
-      assertEquals(own.wire, theirs.number("topM"), own.topM, 0.0)
-      val front = theirs.getValue("front").jsonObject
-      assertEquals(own.wire, front.number("woods"), own.front.woods, 0.0)
-      assertEquals(own.wire, front.getValue("firs").jsonArray.map { f -> f.jsonArray.let { it[0].jsonPrimitive.double to it[1].jsonPrimitive.double } }, own.front.firs)
-      assertEquals(own.wire, front.maybe("house")?.jsonPrimitive?.double, own.front.house)
-      assertEquals(own.wire, front.maybe("tree")?.jsonPrimitive?.double, own.front.tree)
-      assertEquals(own.wire, front.maybe("fence")?.jsonPrimitive?.boolean == true, own.front.fence)
+      assertEquals(own.wire, theirs.number("footM") to theirs.number("topM"), own.footM to own.topM)
+      assertEquals(own.wire, theirs.at(), own.seen.lat to own.seen.lon)
     }
   }
 
   @Test
-  fun `the files are the site's, one for each kind and no other`() {
-    val copies = File("src/main/assets/scene/$KINDS")
-    val theirs = File("../../src/lib/scene/kinds").listFiles { f -> f.extension == "bin" }!!.sortedBy { it.name }
-    val wires = BeachKind.entries.map { it.wire } + MountainKind.entries.map { it.wire }
-    assertEquals(wires.map { "$it.bin" }.sorted(), theirs.map { it.name })
-    assertEquals(theirs.map { it.name }, copies.list()!!.sorted())
-    for (f in theirs) assertArrayEquals(f.name, f.readBytes(), File(copies, f.name).readBytes())
-    assertEquals(BeachKind.entries.toSet(), BEACH_KIND_STYLES.keys)
+  fun `a beach is given the kind of the site`() {
+    for (case in cases("beaches")) {
+      val towns = case.getValue("towns").jsonArray.map { it.jsonObject }.map { Neighbour(it.number("lat"), it.number("lon"), it.maybe("population")?.jsonPrimitive?.long) }
+      assertEquals("$case", case.text("kind"), BeachKinds.kindOf(case.text("name"), case.number("lat"), case.number("lon"), towns).wire)
+    }
   }
 
   @Test
-  fun `a beach is given the kind of the site, looking the same way`() {
-    for (case in cases("beaches")) {
-      val (lat, lon) = case.number("lat") to case.number("lon")
-      val towns = case.getValue("towns").jsonArray.map { it.jsonObject }.map { Neighbour(it.number("lat"), it.number("lon"), it.maybe("population")?.jsonPrimitive?.long) }
-      assertEquals("$case", case.text("kind"), BeachKinds.kindOf(case.text("name"), lat, lon, towns).wire)
-      assertEquals("$case", case.number("facing"), BeachKinds.facing(lat, lon), 0.0)
+  fun `the page says that it is another place, but at the one the view was taken at`() {
+    for (case in cases("beachesThemselves")) {
+      val place = BeachOfKind(BeachKind.entries.first { it.wire == case.text("kind") }, case.number("lat"), case.number("lon"))
+      assertEquals("$case", case.getValue("itself").jsonPrimitive.boolean, place.itself)
+      assertEquals("$case", place.itself, DrawnScenes.reliefCredit(place) == "Relief : IGN")
+    }
+    for (case in cases("mountainsThemselves")) {
+      val place = MountainOfKind(kind(case.text("kind")!!), case.number("lat"), case.number("lon"))
+      assertEquals("$case", case.getValue("itself").jsonPrimitive.boolean, place.itself)
+      assertEquals("$case", place.itself, DrawnScenes.reliefCredit(place) == "Relief : IGN")
     }
   }
 
   @Test
   fun `a ski area is given the kind of the site, and none outside France`() {
-    for (case in cases("mountains")) assertEquals("$case", case.text("kind"), MountainKinds.of(case.text("country"), case.metres("footM"), case.metres("topM"), 45.0, 6.0)?.kind?.wire)
+    for (case in cases("mountains")) assertEquals("$case", case.text("kind"), MountainKinds.of(case.text("country"), case.metres("footM"), case.metres("topM"), case.number("lat"), case.number("lon"))?.kind?.wire)
   }
 
   @Test
@@ -100,40 +93,43 @@ class SceneKindsTest {
   }
 
   @Test
-  fun `what a made-up mountain is asked has both its snows at its own altitudes, a real one what it was`() {
-    val made = MountainOfKind(MountainKind.HIGH, 45.0, 6.0)
+  fun `the snow of an area is at its real altitude on a view of its own, as on the site`() {
+    for (case in cases("snowOnViews")) {
+      val place = MountainOfKind(kind(case.text("kind")!!), case.number("lat"), case.number("lon"))
+      assertEquals("$case", case.number("at"), MountainKinds.altitudeOn(place, case.metres("footM"), case.metres("topM"), case.number("fromM"))!!, 1e-6)
+    }
+  }
+
+  @Test
+  fun `what the mountain of a kind is asked has both its snows at its own altitudes, a drawn one what it was`() {
+    val high = MountainOfKind(MountainKind.HIGH, 45.0, 6.0)
     val ask = SceneAsk(0, 0, SceneWeather.UNKNOWN.copy(snowAbove = SnowAbove(1.0, 2000.0)), snowFromM = 2500.0)
-    val on = MountainKinds.onto(made, 1500, 2500, ask)
-    assertEquals(2025.0, on.weather.snowAbove!!.fromM, 1e-9)
-    assertEquals(2900.0, on.snowFromM!!, 1e-9)
+    val on = MountainKinds.onto(high, 1500, 2500, ask)
+    assertEquals(2400.0, on.weather.snowAbove!!.fromM, 1e-9)
+    assertEquals(3300.0, on.snowFromM!!, 1e-9)
     // An area without its altitudes: no snow is drawn at an altitude nobody knows.
-    MountainKinds.onto(made, null, 2500, ask).let {
+    MountainKinds.onto(high, null, 2500, ask).let {
       assertNull(it.snowFromM)
       assertNull(it.weather.snowAbove)
     }
+    // At their real altitudes on a mountain drawn for the area, and on a view of the area itself.
     assertEquals(ask, MountainKinds.onto(DrawnScenes.MOUNTAINS.first(), 1500, 2500, ask))
+    assertEquals(ask, MountainKinds.onto(MountainOfKind(MountainKind.HIGH, 45.377, 6.728), 1406, 2356, ask))
   }
 
   @Test
   fun `every kind is read and opened under the sky of its place`() {
-    for (kind in BeachKind.entries) {
-      val place = BeachOfKind(kind, 46.5, -1.8)
-      assertEquals(kind.wire.sumOf { it.code }, place.stage(asset(place)).seed)
-      // Nothing one would look for on the spot.
-      assertTrue(kind.wire, readCoast(asset(place), BEACH_KIND_STYLES.getValue(kind)).lights.isEmpty())
-    }
-    for (kind in MountainKind.entries) {
-      val place = MountainOfKind(kind, 45.0, 6.0)
-      assertEquals(kind.seed, place.stage(asset(place)).seed)
-      val m = readMountain(asset(place))
-      assertTrue(kind.wire, m.runs.isEmpty() && kind.footM < m.highM && kind.topM < m.highM && kind.topM > m.highM - 150)
+    for (place in BeachKind.entries.map { BeachOfKind(it, 46.5, -1.8) } + MountainKind.entries.map { MountainOfKind(it, 46.5, -1.8) }) {
+      val stage = place.stage(asset(place))
+      assertEquals(place.file, 46.5 to -1.8, stage.view.lat to stage.view.lon)
+      assertEquals(place.file, PLACES.getValue(place.file).seed, stage.seed)
     }
   }
 
   @Test
   fun `the same kind at another place is another drawing, at the same place the same one`() {
-    assertEquals(BeachKinds.of("Plage", 46.5, -1.8), BeachKinds.of("Plage", 46.5, -1.8))
-    assertNotEquals(BeachKinds.of("Plage", 46.5, -1.8), BeachKinds.of("Plage", 43.1, 3.1))
+    assertEquals(BeachKinds.of("Plage", 49.3, -1.65), BeachKinds.of("Plage", 49.3, -1.65))
+    assertNotEquals(BeachKinds.of("Plage", 49.3, -1.65), BeachKinds.of("Plage", 49.31, -1.65))
   }
 
   @Test
@@ -149,27 +145,24 @@ class SceneKindsTest {
 
   @Test
   fun `around a place it is that of the nearest beach, a kilometre away at most, none beside a lake`() {
-    val sand = beach("Plage du Large", lat = 46.505)
-    val cove = beach("La Crique", lat = 46.503)
-    val lake = beach("Plage du Lac", sea = false, lat = 46.501)
-    assertEquals(BeachKind.COVE, BeachKinds.around(listOf(sand, cove), 46.5, -1.8)!!.kind)
-    assertNull(BeachKinds.around(listOf(sand, cove, lake), 46.5, -1.8))
-    assertNull(BeachKinds.around(listOf(beach("Plage", lat = 46.52)), 46.5, -1.8))
-    assertNull(BeachKinds.around(emptyList(), 46.5, -1.8))
+    val sand = beach("Plage du Large", lat = 49.305)
+    val cove = beach("La Crique", lat = 49.303)
+    val lake = beach("Plage du Lac", sea = false, lat = 49.301)
+    assertEquals(BeachKind.COVE, BeachKinds.around(listOf(sand, cove), 49.3, -1.65)!!.kind)
+    assertNull(BeachKinds.around(listOf(sand, cove, lake), 49.3, -1.65))
+    assertNull(BeachKinds.around(listOf(beach("Plage", lat = 49.32)), 49.3, -1.65))
+    assertNull(BeachKinds.around(emptyList(), 49.3, -1.65))
   }
 
   @Test
-  fun `the page says the drawing is made up, in both languages`() {
-    val beach = BeachKinds.of("Plage", 46.5, -1.8)
-    val mountain = MountainOfKind(MountainKind.GENTLE, 45.0, 6.0)
-    assertEquals("La plage", beach.subject)
-    assertEquals("Illustration : une plage inventée, pas celle-ci.", DrawnScenes.reliefCredit(beach))
-    assertEquals("Illustration : une montagne inventée, pas celle-ci.", DrawnScenes.reliefCredit(mountain))
+  fun `the page says in both languages that the view is that of another place`() {
+    val others = listOf(BeachKinds.of("Plage", 43.65, -1.45), MountainOfKind(MountainKind.JURA, 46.77, 6.35))
+    assertEquals(listOf("La plage", "La montagne"), others.map { it.subject })
+    assertEquals(listOf("Illustration : une autre plage, pas celle-ci · Relief : IGN", "Illustration : une autre montagne, pas celle-ci · Relief : IGN"), others.map(DrawnScenes::reliefCredit))
     LangRes.english()
     try {
-      assertEquals("The mountain", mountain.subject)
-      assertEquals("Illustration: a made-up beach, not this one.", DrawnScenes.reliefCredit(beach))
-      assertEquals("Illustration: a made-up mountain, not this one.", DrawnScenes.reliefCredit(mountain))
+      assertEquals(listOf("The beach", "The mountain"), others.map { it.subject })
+      assertEquals(listOf("Illustration: another beach, not this one · Relief: IGN", "Illustration: another mountain, not this one · Relief: IGN"), others.map(DrawnScenes::reliefCredit))
     } finally {
       LangRes.french()
     }
