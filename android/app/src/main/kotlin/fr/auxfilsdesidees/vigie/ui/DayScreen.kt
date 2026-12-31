@@ -221,14 +221,16 @@ internal class HomeHour(day: Long? = null, hourUtc: Long? = null) {
   }
 }
 
-/** The hour chosen on the Accueil of the place [key]: now again once the app has been left for a while ([HomeHour.KEPT_MS]). */
+/** The hour chosen on the Accueil of the place [key]: now again once the app, or that place, has been left for a while ([HomeHour.KEPT_MS]). */
 @Composable
 internal fun rememberHomeHour(key: String): HomeHour {
   val chosen = rememberSaveable(key, saver = HomeHour.saver()) { HomeHour() }
   val left = remember(chosen) { longArrayOf(0L) }
-  LifecycleStartEffect(chosen) {
-    if (left[0] > 0 && SystemClock.elapsedRealtime() - left[0] >= HomeHour.KEPT_MS) chosen.choose(null, null)
-    onStopOrDispose { left[0] = SystemClock.elapsedRealtime() }
+  // Its page may stay made beside the one on show ([PagesAhead]).
+  val shown = LocalPageShown.current
+  LifecycleStartEffect(chosen, shown) {
+    if (shown && left[0] > 0 && SystemClock.elapsedRealtime() - left[0] >= HomeHour.KEPT_MS) chosen.choose(null, null)
+    onStopOrDispose { if (shown) left[0] = SystemClock.elapsedRealtime() }
   }
   return chosen
 }

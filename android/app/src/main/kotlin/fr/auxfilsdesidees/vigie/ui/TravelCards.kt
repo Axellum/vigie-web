@@ -65,7 +65,7 @@ internal fun TravelCardView(
   travel: Travel,
   here: FollowedPlace,
   snap: Snapshot,
-  nearby: NearbyViewModel,
+  nearby: NearbyReads,
   viewModel: HomeViewModel,
   hasError: Boolean = false,
 ) {
@@ -81,7 +81,7 @@ private fun WelcomeCard(
   travel: Travel,
   here: FollowedPlace,
   snap: Snapshot,
-  nearby: NearbyViewModel,
+  nearby: NearbyReads,
   viewModel: HomeViewModel,
   hasError: Boolean,
 ) {

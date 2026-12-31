@@ -54,6 +54,17 @@ class ScenePlayerTest {
   }
 
   @Test
+  fun `an hour painted before, for another page, is there from the start and is not painted again`() = bench { b ->
+    b.player.start(8, Picture(8))
+    assertEquals(Triple(8, 8, 1.0), b.state())
+    ask(b, 8)
+    assertEquals(emptyList<Int>(), b.painted)
+    ask(b, 9)
+    assertEquals(listOf(9), b.painted)
+    assertEquals(Triple(8, 9, 0.0), b.state())
+  }
+
+  @Test
   fun `an hour is reached over the one before, in the time of the change`() = bench { b ->
     ask(b, 8)
     ask(b, 9)

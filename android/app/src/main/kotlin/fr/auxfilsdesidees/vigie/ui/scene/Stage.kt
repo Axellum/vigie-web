@@ -1,6 +1,8 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
 import android.graphics.PorterDuff
+import java.util.stream.IntStream
+import kotlin.streams.toList
 
 /*
  * What the player shows (the site's `player.ts` and its stages): an hour is painted once, in layers (the clouds, then those of its
@@ -45,7 +47,14 @@ internal class Hour(val ask: SceneAsk, val moment: Moment, val sky: SkyColours, 
 }
 
 /** [ground]: the colour of the foot of the drawing, which goes on under it; null without a [Room.foot]. */
-internal class Painted(val stage: Stage, val hour: Hour, val clouds: List<Layer>, val layers: List<Layer>, val ground: Int?)
+internal class Painted(val stage: Stage, val hour: Hour, val clouds: List<Layer>, val layers: List<Layer>, val ground: Int?) {
+  /** That of its stage when it was painted: a town sees the sky by the width of its picture, and may have been painted in another since. */
+  val view = stage.view
+
+  /** What its pictures weigh. */
+  val bytes: Long
+    get() = (clouds + layers).sumOf { it.picture.allocationByteCount.toLong() }
+}
 
 /** A frame to draw over the sky: from an hour to another, [share] of the way. */
 internal class Shown(val frame: Frame, val colours: IntArray, private val a: Painted, private val b: Painted, val share: Double) {
@@ -88,7 +97,7 @@ internal interface Stage {
   /** A frame, over the sky and under the rain. */
   fun draw(shown: Shown)
 
-  /** Its page is left: lets go of what only the painting of an hour needs. */
+  /** No other hour will be painted: lets go of what only that needs. What was painted is drawn all the same. */
   fun close() {}
 }
 
@@ -106,12 +115,13 @@ internal fun Stage.paintHour(ask: SceneAsk, width: Int, height: Int, room: Room 
   val hour = Hour(ask, moment, sky, colours(moment), width, height, room)
   val layers = paint(hour)
   wanted()
+  // Side by side, as the bands of the ground of a real place are.
   val clouds =
-    List(CLOUD_LAYERS) { k ->
+    IntStream.range(0, CLOUD_LAYERS).parallel().mapToObj { k ->
       paintLayer(hour.scale * CLOUD_SCALE, -CLOUD_MARGIN, room.top - CLOUD_MARGIN, hour.w + 2 * CLOUD_MARGIN, room.sky + view.horizon + 100) { g ->
         drawClouds(Frame(g, hour.w, 0.0, moment, sky, view, seed, room), k)
       }
-    }
+    }.toList()
   return Painted(this, hour, clouds, layers, if (room.foot > 0) groundOf(layers) else null)
 }
 
@@ -142,7 +152,7 @@ private const val GROUND_FADE = 46.0
 /** Draws a frame on [g], whose points are those of the scene and whose 0 is the top of its picture: from an hour to another, [share] of the way, at a time of the motion. */
 internal fun drawFrame(g: Pen, from: Painted, to: Painted, share: Double, seconds: Double) {
   val stage = to.stage
-  val view = stage.view
+  val view = to.view
   val moment = between(view.lat, view.lon, from.hour.moment, to.hour.moment, share)
   val sky = SkyColours(mixColours(from.hour.sky.all, to.hour.sky.all, share))
   val room = to.hour.room

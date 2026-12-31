@@ -131,6 +131,7 @@ internal class OpenPlace(private val style: PlaceStyle, val m: Panorama) {
   fun close() {
     closed = true
     ground = null
+    m.close()
   }
 
   fun tones(colours: MountainColours, moment: Moment, sky: SkyColours): Tones = tonesOf(colours, moment, sky, style.tones)

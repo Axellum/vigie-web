@@ -54,7 +54,6 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -65,6 +64,7 @@ import fr.auxfilsdesidees.vigie.data.TideExtreme
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+import fr.auxfilsdesidees.vigie.ui.board.rememberBoardMeasurer
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.Locale
 import kotlin.math.abs
@@ -219,7 +219,7 @@ internal fun FriseCard(
   ) {
     FriseGround(hours, spot, seaRows, lanes, offsetS, hasWeather, shift, vb, sea, words, dayWind, pal, dry, Modifier.matchParentSize())
     // The words are the same from one hour to the next, but for a few: all of them fit in the cache.
-    val measurer = rememberTextMeasurer(cacheSize = 48)
+    val measurer = rememberBoardMeasurer()
     Spacer(
       Modifier.matchParentSize().drawBehind {
         drawFriseReading(FriseGeometry(hours, density, size.width, shift, vb, sea), hours, cursor, today, spot, seaRows, report, lanes, offsetS, hasWeather, measurer, words, dayWind, pal)
@@ -249,7 +249,7 @@ private fun FriseGround(
   dry: Boolean,
   modifier: Modifier,
 ) {
-  val measurer = rememberTextMeasurer()
+  val measurer = rememberBoardMeasurer()
   Spacer(
     modifier.graphicsLayer().drawBehind {
       drawFriseGround(FriseGeometry(hours, density, size.width, shift, vb, sea), hours, spot, seaRows, lanes, offsetS, hasWeather, measurer, words, dayWind, pal, dry)

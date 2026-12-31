@@ -70,7 +70,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -366,7 +365,7 @@ private fun GaugeView(g: HomeBoard.Gauge, z: Float, pal: BoardPalette, modifier:
 @Composable
 private fun GaugeArt(g: HomeBoard.Gauge, z: Float, col: Color, pal: BoardPalette) {
   fun sz(n: Int) = (n * z).roundToInt().toFloat()
-  val measurer = rememberTextMeasurer()
+  val measurer = rememberBoardMeasurer()
   // No value at the hour shown: the room of the drawing stays, empty.
   if (g.level.isNaN()) {
     Box(Modifier.width(sz(28).dp))
@@ -488,7 +487,7 @@ private fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalett
   val yesterday = remember(p, now / 3600) { HomeBoard.sunDay(p, now, 1) }
   val moon = remember(now / 600) { HomeBoard.moonPhase(now) }
   val right = remember(p, moon.waxing) { moonRight(p, now, moon.waxing) }
-  val measurer = rememberTextMeasurer()
+  val measurer = rememberBoardMeasurer()
   val gw = w - 18 - 70
   val sh = h - 8
   val shape = RoundedCornerShape(12.dp)

@@ -74,7 +74,7 @@ internal fun lookAt(place: FollowedPlace?): HomeLook {
 
 /** The ski area the blocks of the mountain tell of at a place: the first kept there (its star), else the nearest; null without one within 15 km. */
 @Composable
-internal fun skiAreaOf(place: FollowedPlace, nearby: NearbyViewModel): SkiArea? {
+internal fun skiAreaOf(place: FollowedPlace, nearby: NearbyReads): SkiArea? {
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val kept by nearby.kept.collectAsStateWithLifecycle()
   val areas = reads[NearbyReader.areas(nearby.baseUrl, place.place.lat, place.place.lon).first].of<Catalogue<SkiArea>>()?.items.orEmpty()
@@ -100,7 +100,7 @@ internal class FollowedRead(val inland: Boolean, val beaches: List<FollowedBeach
  * [place] too, which « J'y vais ou pas ? » alone asks for where spots are followed, and only once it is drawn.
  */
 @Composable
-internal fun followedBeaches(place: FollowedPlace, choices: Choices, nearby: NearbyViewModel, anywhere: Boolean = false): FollowedRead {
+internal fun followedBeaches(place: FollowedPlace, choices: Choices, nearby: NearbyReads, anywhere: Boolean = false): FollowedRead {
   val base = nearby.baseUrl
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val kept by nearby.kept.collectAsStateWithLifecycle()
@@ -126,7 +126,7 @@ internal fun followedBeaches(place: FollowedPlace, choices: Choices, nearby: Nea
  * they have their copy on the phone. Null, and nothing of a beach is asked, without one.
  */
 @Composable
-private fun followedCard(place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyViewModel, afar: Set<String>): GoBlock.Card? {
+private fun followedCard(place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyReads, afar: Set<String>): GoBlock.Card? {
   val base = nearby.baseUrl
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val followed = followedBeaches(place, choices, nearby)
@@ -145,7 +145,7 @@ private fun followedCard(place: FollowedPlace, choices: Choices, now: Long, near
  * very beach, read as often as on the Accueil. Null while they are read, and where its position is not known.
  */
 @Composable
-internal fun beachGo(state: HomeState.Ready, place: FollowedPlace, beach: Beach, name: String, now: Long, nearby: NearbyViewModel): CoverGo? {
+internal fun beachGo(state: HomeState.Ready, place: FollowedPlace, beach: Beach, name: String, now: Long, nearby: NearbyReads): CoverGo? {
   val base = nearby.baseUrl
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val around = NearbyReader.beaches(base, place.place.lat, place.place.lon)
@@ -179,7 +179,7 @@ internal fun beachGo(state: HomeState.Ready, place: FollowedPlace, beach: Beach,
  * of the area, read as often as on the Accueil. Null while they are read.
  */
 @Composable
-internal fun areaGo(place: FollowedPlace, area: SkiArea, kept: Boolean, snow: SnowDepth?, below: SnowDepth?, now: Long, nearby: NearbyViewModel): CoverGo? {
+internal fun areaGo(place: FollowedPlace, area: SkiArea, kept: Boolean, snow: SnowDepth?, below: SnowDepth?, now: Long, nearby: NearbyReads): CoverGo? {
   if (!GoMountain.inSnowSeason(now) || area.country != "FR") return null
   val base = nearby.baseUrl
   val reads by nearby.reads.collectAsStateWithLifecycle()
@@ -209,7 +209,7 @@ internal class FollowedAreas(val known: Boolean, val own: FollowedArea?, val are
  * settings ([anywhere]). Out of the season nothing is asked.
  */
 @Composable
-internal fun followedAreas(place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyViewModel, anywhere: Boolean = false): FollowedAreas {
+internal fun followedAreas(place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyReads, anywhere: Boolean = false): FollowedAreas {
   val base = nearby.baseUrl
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val kept by nearby.kept.collectAsStateWithLifecycle()
@@ -235,7 +235,7 @@ internal fun followedAreas(place: FollowedPlace, choices: Choices, now: Long, ne
  * and nothing of an area is asked, without one.
  */
 @Composable
-private fun mountainCard(place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyViewModel, afar: Set<String>): GoBlock.Card? {
+private fun mountainCard(place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyReads, afar: Set<String>): GoBlock.Card? {
   val base = nearby.baseUrl
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val followed = followedAreas(place, choices, now, nearby)
@@ -272,7 +272,7 @@ private fun mountainCard(place: FollowedPlace, choices: Choices, now: Long, near
  * trip, in front of the reader alone ([GoTripViewModel.follow]).
  */
 @Composable
-private fun goCards(state: HomeState.Ready, place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyViewModel, afar: Set<String>): GoShown {
+private fun goCards(state: HomeState.Ready, place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyReads, afar: Set<String>): GoShown {
   val snap = state.snapshot
   val around = NearbyReader.beaches(nearby.baseUrl, place.place.lat, place.place.lon)
   val spots = place.spots.isNotEmpty()
@@ -290,7 +290,8 @@ private fun goCards(state: HomeState.Ready, place: FollowedPlace, choices: Choic
   val serverNow = GoBlock.nowUtc(snap, now)
   val ahead by rememberUpdatedState(serverNow - now)
   val leaves = remember(trip, serverNow) { trip?.let { RouteStore.nextDeparture(it, GoBlock.WAY, serverNow) } }
-  LaunchedEffect(trip, leaves, trips, owner) { if (trip != null) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { trips.follow(trip, leaves) { ahead } } }
+  val shown = LocalPageShown.current
+  LaunchedEffect(trip, leaves, trips, owner, shown) { if (trip != null && shown) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { trips.follow(trip, leaves) { ahead } } }
   val read by trips.read.collectAsStateWithLifecycle()
   val road = remember(state, read, trip, now) { read?.takeIf { it.trip == trip }?.let { GoBlock.trip(it, snap, now) } }
   return GoShown(listOfNotNull(beach, mountain, road), GoBlock.told(trip, road, trips.signedIn()))
@@ -306,7 +307,7 @@ private fun goCards(state: HomeState.Ready, place: FollowedPlace, choices: Choic
  * in place of its card, and only while the page is that of now; that card waits while the picture is not known. [pictured]: who the values of that picture are from, credited with those of the blocks.
  */
 @Composable
-internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: HomeLook, now: Long, chosen: HomeHour, sea: SeaViewModel, nearby: NearbyViewModel, opens: HomeOpens?, choices: Choices, then: Long? = null, drawing: HomeCover.Drawing = HomeCover.Drawing.None, pictured: PictureCredits? = null): Pair<HomeExtras, List<String>> {
+internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: HomeLook, now: Long, chosen: HomeHour, sea: SeaReads, nearby: NearbyReads, opens: HomeOpens?, choices: Choices, then: Long? = null, drawing: HomeCover.Drawing = HomeCover.Drawing.None, pictured: PictureCredits? = null): Pair<HomeExtras, List<String>> {
   val snap = state.snapshot
   val bySea = BlockFamily.Sea in look.families || BlockFamily.Surf in look.families
   val seaBlocks = look.drawn.filter { it.family == BlockFamily.Sea || it.family == BlockFamily.Surf }

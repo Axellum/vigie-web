@@ -38,7 +38,7 @@ internal class PagePull(private val place: () -> Unit, private val nearby: Nearb
  * from then on. The second pull read nothing more, and the avalanche danger of the morning stayed all day under a new hour.
  */
 @Composable
-internal fun AskAgain(key: Any?, placeReadUtc: Long, nearby: NearbyViewModel, ask: (pulled: Boolean) -> Unit) {
+internal fun AskAgain(key: Any?, placeReadUtc: Long, nearby: NearbyReads, ask: (pulled: Boolean) -> Unit) {
   val latest by rememberUpdatedState(ask)
   val pulls by nearby.pulls.collectAsStateWithLifecycle()
   val owner = LocalLifecycleOwner.current

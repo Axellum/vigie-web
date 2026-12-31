@@ -1,10 +1,12 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.PathParser
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -34,6 +36,20 @@ class FamilyIconsTest {
       MERIDIEN_ICONS.keys,
     )
     assertEquals(setOf("parapluie", "secheresse", "montagne", "fleur", "flamme", "danger"), CARD_GLYPHS.keys)
+  }
+
+  @Test
+  fun `a drawing is worked out once for its colours, and again for others`() {
+    // Its two layers alone, without a shape: no outline is made here.
+    val root = SvgReader.read("""<mask id="hole"></mask><g mask="url(#hole)"><g></g></g>""")
+    fun ink(color: Color) = SvgInk(mapOf("cloud" to color), SvgStyle0("none", "currentColor", 2f, color))
+    val white = root.strokes(ink(Color.White))
+    assertEquals(listOf(true, false), white.map { it.opens })
+    assertSame(white, root.strokes(ink(Color.White)))
+    assertNotSame(white, root.strokes(ink(Color.Red)))
+    // A colour that fades: those of its steps do not pile up, and the drawing stays the same.
+    repeat(100) { assertEquals(2, root.strokes(ink(Color.White.copy(alpha = it / 100f))).size) }
+    assertNotSame(white, root.strokes(ink(Color.White)))
   }
 
   @Test

@@ -15,37 +15,45 @@ import kotlinx.coroutines.launch
 /** What the Sea page has of a beach: the last good read (null before one), whether it is being read, whether the last read failed. */
 data class BeachState(val beach: Beach? = null, val reading: Boolean = false, val failed: Boolean = false)
 
+/** What the pages of a place ask of the beaches it follows, and what was read ([SeaViewModel]); a page made ready before it is on show asks later ([ReadsAhead]). */
+interface SeaReads {
+  val beaches: StateFlow<Map<String, BeachState>>
+  val askedSpot: StateFlow<String?>
+
+  fun spotShown()
+
+  fun ask(spotId: String, maxAgeS: Long)
+
+  fun keepOnly(spotIds: Set<String>)
+}
+
 /**
  * The beaches of the Sea page, asked only when the page shows one (as the card asks `vigie/card/beach`): its copy on the phone
  * first, at once, then the network when that copy is older than asked. A failed read keeps the copy.
  */
-class SeaViewModel(private val reader: BeachReader, private val clock: () -> Long = System::currentTimeMillis) : ViewModel() {
+class SeaViewModel(private val reader: BeachReader, private val clock: () -> Long = System::currentTimeMillis) : ViewModel(), SeaReads {
   private val _beaches = MutableStateFlow<Map<String, BeachState>>(emptyMap())
-  val beaches: StateFlow<Map<String, BeachState>> = _beaches.asStateFlow()
+  override val beaches: StateFlow<Map<String, BeachState>> = _beaches.asStateFlow()
   private val jobs = mutableMapOf<String, Job>()
 
-  /** Shows [spotId]: its copy, then a new read when the beach was read more than [maxAgeS] seconds ago. */
   private val _askedSpot = MutableStateFlow<String?>(null)
 
   /** The spot a notification of a slot named: the Mer tab shows it once, then [spotShown]. */
-  val askedSpot: StateFlow<String?> = _askedSpot.asStateFlow()
+  override val askedSpot: StateFlow<String?> = _askedSpot.asStateFlow()
 
   fun askSpot(id: String) {
     _askedSpot.value = id
   }
 
-  fun spotShown() {
+  override fun spotShown() {
     _askedSpot.value = null
   }
 
-  fun ask(spotId: String, maxAgeS: Long) {
+  /** Shows [spotId]: its copy, then a new read when the beach was read more than [maxAgeS] seconds ago. */
+  override fun ask(spotId: String, maxAgeS: Long) {
     if (jobs[spotId]?.isActive == true) return
     jobs[spotId] = viewModelScope.launch {
-      var beach = _beaches.value[spotId]?.beach
-      if (beach == null) {
-        beach = reader.saved(spotId)
-        if (beach != null) set(spotId) { it.copy(beach = beach) }
-      }
+      val beach = shown(spotId)
       if (beach != null && clock() / 1000 - beach.readUtc < maxAgeS) return@launch
       set(spotId) { it.copy(reading = true) }
       try {
@@ -60,8 +68,21 @@ class SeaViewModel(private val reader: BeachReader, private val clock: () -> Lon
     }
   }
 
+  /** Shows the copy of [spotId] kept on the phone, if there is one, and asks for nothing. */
+  fun copy(spotId: String) {
+    if (_beaches.value[spotId]?.beach == null) viewModelScope.launch { shown(spotId) }
+  }
+
+  private suspend fun shown(spotId: String): Beach? {
+    _beaches.value[spotId]?.beach?.let { return it }
+    val copy = reader.saved(spotId) ?: return null
+    // A read may have come meanwhile, for the page on show.
+    set(spotId) { if (it.beach == null) it.copy(beach = copy) else it }
+    return _beaches.value[spotId]?.beach
+  }
+
   /** Only the copies of [spotIds] stay on the phone (the spots no longer followed lose theirs). */
-  fun keepOnly(spotIds: Set<String>) {
+  override fun keepOnly(spotIds: Set<String>) {
     viewModelScope.launch { reader.keepOnly(spotIds) }
   }
 

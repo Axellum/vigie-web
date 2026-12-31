@@ -63,7 +63,7 @@ private const val MIN = 60L
 
 /** The catalogues of a place, read once a day: what makes the fourth tab « Plages » or « Pistes ». Nothing is asked where spots are followed. */
 @Composable
-internal fun AskCatalogues(place: Place, followsSpots: Boolean, nearby: NearbyViewModel) {
+internal fun AskCatalogues(place: Place, followsSpots: Boolean, nearby: NearbyReads) {
   LaunchedEffect(place.pointKey, followsSpots) {
     if (followsSpots) return@LaunchedEffect
     nearby.ask(NearbyReader.beaches(nearby.baseUrl, place.lat, place.lon), 24 * 60 * MIN, NearbyParser::beaches)
@@ -76,7 +76,7 @@ internal data class FourthTab(val page: NearbyBoard.Fourth?, val known: Boolean)
 
 /** The fourth tab of [place], from the catalogues read so far: a town far from the sea and from the runs has none, rather than an empty page. */
 @Composable
-internal fun fourthOf(place: Place, followsSpots: Boolean, nearby: NearbyViewModel): FourthTab {
+internal fun fourthOf(place: Place, followsSpots: Boolean, nearby: NearbyReads): FourthTab {
   val reads = nearby.reads.collectAsStateWithLifecycle()
   // Read apart: the pages around are not drawn again at each read of a beach or of an area.
   val tab by
@@ -103,7 +103,7 @@ internal class CoverFrame(val place: FollowedPlace, val head: @Composable (hour:
  * in place of that head ([cover]).
  */
 @Composable
-internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: PointNow, nearby: NearbyViewModel, cover: CoverFrame, card: @Composable (@Composable () -> Unit) -> Unit) {
+internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: PointNow, nearby: NearbyReads, cover: CoverFrame, card: @Composable (@Composable () -> Unit) -> Unit) {
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val kept by nearby.kept.collectAsStateWithLifecycle()
   val base = nearby.baseUrl
@@ -209,11 +209,11 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
  * be read again says its age, by the rule of that tab ([DrawnScenes.oldSince]). [placeReadUtc]: when the place of the page was read ([AskAgain]).
  */
 @Composable
-internal fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, placeReadUtc: Long, now: Long): SpotWaves = beach.sites.first().let { wavesOf(it.lat, it.lon, nearby, placeReadUtc, now) }
+internal fun wavesOf(beach: DrawnBeach, nearby: NearbyReads, placeReadUtc: Long, now: Long): SpotWaves = beach.sites.first().let { wavesOf(it.lat, it.lon, nearby, placeReadUtc, now) }
 
 /** The same for a shore at this point. */
 @Composable
-internal fun wavesOf(lat: Double, lon: Double, nearby: NearbyViewModel, placeReadUtc: Long, now: Long): SpotWaves {
+internal fun wavesOf(lat: Double, lon: Double, nearby: NearbyReads, placeReadUtc: Long, now: Long): SpotWaves {
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val spotsAsk = NearbyReader.spots(nearby.baseUrl)
   AskAgain(spotsAsk.first, placeReadUtc, nearby) { nearby.ask(spotsAsk, 24 * 60 * MIN, VigieParser::catalogue) }
@@ -246,7 +246,7 @@ private fun SkiPage(
   place: Place,
   kept: List<String>,
   reads: Map<String, NearbyRead>,
-  nearby: NearbyViewModel,
+  nearby: NearbyReads,
   placeReadUtc: Long,
   now: Long,
   status: (String) -> String,

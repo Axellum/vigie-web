@@ -168,6 +168,45 @@ class HomeViewModelFreshnessTest {
   }
 
   @Test
+  fun `the page of a place beside the one on show has its copy, and nothing is asked of it before it is shown`() = runTest {
+    val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
+    val ajaccio = FollowedPlace(Place("Ajaccio", 41.92, 8.74), emptyList())
+    val copies = OfflineCopies(InMemoryShelf())
+    val both = Choices(listOf(lorient, ajaccio), 0)
+    viewModel(both.select(1), repo = repository(copies))
+    advanceUntilIdle()
+    pointRequests.clear()
+
+    val vm = viewModel(both, repo = repository(copies))
+    vm.readCopy(ajaccio)
+    advanceUntilIdle()
+    assertEquals(1, pointRequests.size)
+    assertTrue(vm.app.value.pageOf(ajaccio) is HomeState.Ready)
+    // The menu of the places says nothing of it: its copy may be old.
+    assertEquals(HomeState.Loading, vm.app.value.stateOf(ajaccio))
+
+    // Shown, it is read, its copy on the page meanwhile.
+    pointGate = CompletableDeferred()
+    vm.select(1)
+    assertTrue((vm.app.value.pageOf(ajaccio) as HomeState.Ready).refreshing)
+    pointGate?.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(2, pointRequests.size)
+    assertFalse((vm.app.value.stateOf(ajaccio) as HomeState.Ready).refreshing)
+  }
+
+  @Test
+  fun `a place without a copy has nothing to make ready`() = runTest {
+    val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
+    val ajaccio = FollowedPlace(Place("Ajaccio", 41.92, 8.74), emptyList())
+    val vm = viewModel(Choices(listOf(lorient, ajaccio), 0))
+    vm.readCopy(ajaccio)
+    advanceUntilIdle()
+    assertEquals(1, pointRequests.size)
+    assertEquals(HomeState.Loading, vm.app.value.pageOf(ajaccio))
+  }
+
+  @Test
   fun `a widget touched after a long sleep reads the place again, though the app is still in memory`() = runTest {
     val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
     val ajaccio = FollowedPlace(Place("Ajaccio", 41.92, 8.74), emptyList())

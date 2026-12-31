@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
@@ -36,7 +37,27 @@ import java.util.concurrent.ConcurrentHashMap
 internal class SvgNode(val tag: String, val attrs: Map<String, String>, val kids: List<SvgNode>) {
   /** The outline of a shape, in the units of its box; null for a group or a mask. */
   val path: Path? by lazy { shapeOf(this) }
+
+  private val strokes = ConcurrentHashMap<SvgInk, List<SvgStroke>>()
+
+  /** What draws it in [ink], worked out once: a band of hours draws the same few icons again and again. */
+  fun strokes(ink: SvgInk): List<SvgStroke> {
+    strokes[ink]?.let { return it }
+    // A colour that fades makes a new one at each step: they do not pile up.
+    if (strokes.size >= MOST_INKS) strokes.clear()
+    return strokesOf(this, ink).also { strokes[ink] = it }
+  }
+
+  private companion object {
+    const val MOST_INKS = 12
+  }
 }
+
+/** The colours a drawing is asked in: those of its layers by their role, and the style of its root. */
+internal data class SvgInk(val roles: Map<String, Color>, val base: SvgStyle0)
+
+/** One step of a drawing: a [path] in a [colour], filled or by its [stroke], which clears what is under it where [erases]; or the start and the end of a layer of its own. */
+internal class SvgStroke(val path: Path?, val colour: Color = Color.Black, val stroke: Stroke? = null, val erases: Boolean = false, val opens: Boolean = false)
 
 internal object SvgReader {
   private val TAG = Regex("""<(/?)([a-zA-Z]+)((?:\s+[a-zA-Z0-9:-]+="[^"]*")*)\s*(/?)>""")
@@ -113,54 +134,63 @@ private fun SvgStyle.paint(v: String): Color? = when (v) { "none" -> null; "curr
 
 private fun idOf(url: String): String = url.removePrefix("url(#").removeSuffix(")")
 
-/** Draws an SVG [root] whose box is [box] wide from [from] both ways, centred on ([cx], [cy]), [size] wide. */
-internal fun DrawScope.drawSvg(root: SvgNode, box: Float, cx: Float, cy: Float, size: Float, roles: Map<String, Color>, base: SvgStyle0, from: Float = 0f) {
+private fun strokesOf(root: SvgNode, ink: SvgInk): List<SvgStroke> = buildList {
   val masks = HashMap<String, SvgNode>()
   fun collect(n: SvgNode) {
     if (n.tag == "mask") n.attrs["id"]?.let { masks[it] = n }
     n.kids.forEach(::collect)
   }
   collect(root)
+  fun line(s: SvgStyle) = Stroke(s.width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+  fun erase(n: SvgNode, st: SvgStyle) {
+    val s = st.under(n, ink.roles)
+    val p = n.path
+    if (p != null) {
+      if (s.paint(s.fill) == Color.Black) add(SvgStroke(p, erases = true))
+      if (s.paint(s.stroke) == Color.Black) add(SvgStroke(p, stroke = line(s), erases = true))
+    }
+    n.kids.forEach { erase(it, s) }
+  }
+  fun draw(n: SvgNode, st: SvgStyle) {
+    if (n.tag == "mask") return
+    val s = st.under(n, ink.roles)
+    val mask = n.attrs["mask"]?.let { masks[idOf(it)] }
+    if (mask != null) {
+      add(SvgStroke(null, opens = true))
+      n.kids.forEach { draw(it, s) }
+      // SVG paints black by default: a shape of the mask without a fill erases.
+      mask.kids.forEach { erase(it, SvgStyle("#000", "none", 1f, 1f, Color.Black)) }
+      add(SvgStroke(null))
+      return
+    }
+    val p = n.path
+    if (p != null) {
+      s.paint(s.fill)?.let { add(SvgStroke(p, it.copy(alpha = it.alpha * s.fillOpacity))) }
+      s.paint(s.stroke)?.let { add(SvgStroke(p, it, line(s))) }
+    }
+    n.kids.forEach { draw(it, s) }
+  }
+  draw(root, SvgStyle(ink.base.fill, ink.base.stroke, ink.base.width, 1f, ink.base.color))
+}
+
+/** Draws an SVG [root] whose box is [box] wide from [from] both ways, centred on ([cx], [cy]), [size] wide. */
+internal fun DrawScope.drawSvg(root: SvgNode, box: Float, cx: Float, cy: Float, size: Float, roles: Map<String, Color>, base: SvgStyle0, from: Float = 0f) {
   val k = size / box
   withTransform({
     translate(cx - size / 2, cy - size / 2)
     scale(k, k, pivot = Offset.Zero)
     if (from != 0f) translate(-from, -from)
   }) {
-    fun erase(n: SvgNode, st: SvgStyle) {
-      val s = st.under(n, roles)
-      val p = n.path
-      if (p != null) {
-        if (s.paint(s.fill) == Color.Black) drawPath(p, Color.Black, blendMode = BlendMode.Clear)
-        if (s.paint(s.stroke) == Color.Black) drawPath(p, Color.Black, style = Stroke(s.width, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.Clear)
-      }
-      n.kids.forEach { erase(it, s) }
+    for (s in root.strokes(SvgInk(roles, base))) {
+      if (s.path != null) drawPath(s.path, s.colour, style = s.stroke ?: Fill, blendMode = if (s.erases) BlendMode.Clear else BlendMode.SrcOver)
+      else if (s.opens) drawContext.canvas.saveLayer(Rect(-box / 2, -box / 2, box * 1.5f, box * 1.5f), Paint())
+      else drawContext.canvas.restore()
     }
-    fun draw(n: SvgNode, st: SvgStyle) {
-      if (n.tag == "mask") return
-      val s = st.under(n, roles)
-      val mask = n.attrs["mask"]?.let { masks[idOf(it)] }
-      if (mask != null) {
-        drawContext.canvas.saveLayer(Rect(-box / 2, -box / 2, box * 1.5f, box * 1.5f), Paint())
-        n.kids.forEach { draw(it, s) }
-        // SVG paints black by default: a shape of the mask without a fill erases.
-        mask.kids.forEach { erase(it, SvgStyle("#000", "none", 1f, 1f, Color.Black)) }
-        drawContext.canvas.restore()
-        return
-      }
-      val p = n.path
-      if (p != null) {
-        s.paint(s.fill)?.let { drawPath(p, it.copy(alpha = it.alpha * s.fillOpacity)) }
-        s.paint(s.stroke)?.let { drawPath(p, it, style = Stroke(s.width, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
-      }
-      n.kids.forEach { draw(it, s) }
-    }
-    draw(root, SvgStyle(base.fill, base.stroke, base.width, 1f, base.color))
   }
 }
 
 /** The style of the root of a drawing (the `<svg>` the card writes around it). */
-internal class SvgStyle0(val fill: String, val stroke: String, val width: Float, val color: Color)
+internal data class SvgStyle0(val fill: String, val stroke: String, val width: Float, val color: Color)
 
 internal object FamilyIcons {
   private val icons = IconStyle.entries.associateWith { ConcurrentHashMap<String, SvgNode>() }

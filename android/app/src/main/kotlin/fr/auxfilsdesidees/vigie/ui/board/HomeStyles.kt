@@ -35,7 +35,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -774,7 +773,7 @@ internal fun HoursBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette,
   }
   val strip = remember(p, now, w) { HomeBoard.homeHours(p, now, w) } ?: return
   val cw = w / strip.shown
-  val measurer = rememberTextMeasurer()
+  val measurer = rememberBoardMeasurer()
   val title = HomeBoard.hoursTitle(strip.slots.size)
   // The title opens today on now, an hour its day on it.
   val open = onDay?.let { { it(HomeBoard.localDay(now, p.utcOffsetS), null) } }
@@ -818,7 +817,7 @@ internal fun DaysBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, 
   // The drawn sky starts tomorrow: a day more for as many cases.
   val read = look.daysShown + if (style == StripStyle.Sky) 1 else 0
   val p = remember(whole, now, read) { HomeBoard.firstDays(whole, now, read) }
-  val measurer = rememberTextMeasurer()
+  val measurer = rememberBoardMeasurer()
   val density = LocalDensity.current
   val chevron = if (onDay != null) TITLE_CHEVRON else 0f
   // The title opens tomorrow at noon: today has the hours for it.

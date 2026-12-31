@@ -1,0 +1,11 @@
+HSPLfr/auxfilsdesidees/vigie/ui/scene/**;->**(**)**
+HSPLfr/auxfilsdesidees/vigie/ui/Cover*;->**(**)**
+HSPLfr/auxfilsdesidees/vigie/ui/HomeCoverPage*;->**(**)**
+HSPLfr/auxfilsdesidees/vigie/ui/HomeExtraBlocks*;->**(**)**
+HSPLfr/auxfilsdesidees/vigie/ui/NearbyTab*;->**(**)**
+HSPLfr/auxfilsdesidees/vigie/ui/NearbyViewModel*;->**(**)**
+HSPLfr/auxfilsdesidees/vigie/ui/NearbyBoard*;->**(**)**
+HSPLfr/auxfilsdesidees/vigie/ui/PagesAhead*;->**(**)**
+HSPLfr/auxfilsdesidees/vigie/ui/ReadsAhead*;->**(**)**
+HSPLfr/auxfilsdesidees/vigie/ui/board/**;->**(**)**
+HSPLfr/auxfilsdesidees/vigie/data/Nearby*;->**(**)**

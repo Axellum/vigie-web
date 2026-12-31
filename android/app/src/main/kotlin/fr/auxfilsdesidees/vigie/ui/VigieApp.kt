@@ -52,7 +52,9 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -61,6 +63,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -71,6 +74,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -134,8 +138,10 @@ import fr.auxfilsdesidees.vigie.ui.board.SeaCoverPage
 import fr.auxfilsdesidees.vigie.ui.board.StaysNow
 import fr.auxfilsdesidees.vigie.ui.scene.BeachKinds
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.LocalPageAhead
 import fr.auxfilsdesidees.vigie.ui.scene.rememberDrawn
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 
@@ -412,8 +418,24 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
     val pager = remember { PagerState(currentPage = app.choices.current) { count } }
     LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.drop(1).collect { viewModel.select(it) } }
     LaunchedEffect(app.choices.current) { if (pager.currentPage != app.choices.current) pager.scrollToPage(app.choices.current) }
-    HorizontalPager(pager, Modifier.fillMaxSize(), key = { places.getOrNull(it)?.key ?: it }) { page ->
-      places.getOrNull(page)?.let { PlacePages(app, it, Dots(page, places.size), viewModel, sea, nearby, pull, tab, onTab, onSettings, onWarnings) }
+    val ahead = rememberPagesAhead(pager, places.map { it.key }, tab)
+    // Where the reader was on a page stays when the page goes, as the pager does for its own.
+    val held = rememberSaveableStateHolder()
+    HorizontalPager(pager, Modifier.fillMaxSize().nestedScroll(ahead), beyondViewportPageCount = 1, key = { places.getOrNull(it)?.key ?: it }) { page ->
+      val f = places.getOrNull(page)
+      val near = remember(page, pager) { derivedStateOf { abs(page - pager.currentPage - pager.currentPageOffsetFraction) < 1 } }
+      val inView by near
+      val shown = page == app.choices.current
+      if (f != null && !shown && (inView || ahead.has(page))) LaunchedEffect(f) { viewModel.readCopy(f) }
+      // One the phone has no copy of has nothing to make ready.
+      if (f != null && (inView || ahead.has(page) && app.pageOf(f) != HomeState.Loading)) {
+        val comes by remember(page, pager) { derivedStateOf { pager.targetPage == page } }
+        val reads = remember(nearby, sea) { ReadsAhead(nearby, sea) }
+        SideEffect { reads.show(shown || comes) }
+        CompositionLocalProvider(LocalPageShown provides shown, LocalPageAhead provides !shown, LocalPageInView provides near::value) {
+          held.SaveableStateProvider(f.key) { PlacePages(app, f, Dots(page, places.size), viewModel, reads.seaReads, reads.nearbyReads, pull, tab, onTab, onSettings, onWarnings) }
+        }
+      }
     }
   }
 }
@@ -425,8 +447,8 @@ private fun PlacePages(
   f: FollowedPlace,
   dots: Dots,
   viewModel: HomeViewModel,
-  sea: SeaViewModel,
-  nearby: NearbyViewModel,
+  sea: SeaReads,
+  nearby: NearbyReads,
   pull: PagePull,
   tab: Tab,
   onTab: (Tab) -> Unit,
@@ -436,7 +458,7 @@ private fun PlacePages(
   // The fourth tab follows the place: « Plages » by the sea, « Pistes » near a ski area, « Mer » where spots are followed.
   AskCatalogues(f.place, f.spots.isNotEmpty(), nearby)
   val fourth = fourthOf(f.place, f.spots.isNotEmpty(), nearby)
-  val state = app.stateOf(f)
+  val state = app.pageOf(f)
   val seen = if (hasPage(tab.page, (state as? HomeState.Ready)?.snapshot?.point, fourth, rememberWallNowUtc())) tab else Tab.Home
   val select = { viewModel.select(dots.page) }
   val go = { t: Tab ->
@@ -452,7 +474,7 @@ private fun PlacePages(
       unstarred = null
     }
   }
-  CompositionLocalProvider(LocalFourth provides fourth, LocalPageShown provides (dots.page == app.choices.current)) {
+  CompositionLocalProvider(LocalFourth provides fourth) {
     PlaceContent(state, seen, pull) {
       val top =
         PageTop(it, seen, go, dots, onSettings, onBeachWarning = if (seen == Tab.Hours) null else ({ go(Tab.Hours) })) {
@@ -498,7 +520,7 @@ private fun PlacePages(
  * read. The Accueil asks for nothing: a touch it cannot be sure of is not offered.
  */
 @Composable
-private fun analysisShown(snap: Snapshot, nearby: NearbyViewModel): Boolean {
+private fun analysisShown(snap: Snapshot, nearby: NearbyReads): Boolean {
   val p = snap.point
   if (!PlaceBoard.available(p)) return false
   val reads by nearby.reads.collectAsStateWithLifecycle()
@@ -561,15 +583,17 @@ private fun headRoom(): Dp =
 private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit, content: @Composable () -> Unit) {
   val scroll = rememberSaveable(tab, saver = ScrollState.Saver) { ScrollState(0) }
   val pull = rememberPullToRefreshState()
+  // On a page made ready beside the one on show, its wheel would turn unseen, 120 frames a second.
+  val refreshing = state.refreshing && LocalPageShown.current
   PullToRefreshBox(
-    isRefreshing = state.refreshing,
+    isRefreshing = refreshing,
     onRefresh = onRefresh,
     modifier = Modifier.fillMaxSize(),
     state = pull,
     indicator = {
       PullToRefreshDefaults.Indicator(
         state = pull,
-        isRefreshing = state.refreshing,
+        isRefreshing = refreshing,
         modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars),
       )
     },
@@ -922,7 +946,7 @@ internal fun Credits(text: String) {
  * the other pages and its weather in large.
  */
 @Composable
-private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: SeaViewModel, nearby: NearbyViewModel, journey: (@Composable () -> Unit)?, onTemperature: (() -> Unit)?, onSelect: () -> Unit) {
+private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: SeaReads, nearby: NearbyReads, journey: (@Composable () -> Unit)?, onTemperature: (() -> Unit)?, onSelect: () -> Unit) {
   val state = top.state
   val tab = top.tab
   val onTab = top.onTab
@@ -1086,7 +1110,7 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
  * of the beach shown carries its star, full: a touch stops following the spot ([onUnstar], with the words of its note).
  */
 @Composable
-private fun SeaTab(top: PageTop, place: FollowedPlace, followed: Set<String>, sea: SeaViewModel, nearby: NearbyViewModel, onUnstar: (String, String) -> Unit) {
+private fun SeaTab(top: PageTop, place: FollowedPlace, followed: Set<String>, sea: SeaReads, nearby: NearbyReads, onUnstar: (String, String) -> Unit) {
   val state = top.state
   val snap = state.snapshot
   val ids = place.spots
