@@ -120,7 +120,7 @@ internal fun SkiCoverPage(
       BoxWithConstraints(Modifier.fillMaxWidth()) {
         val w = maxWidth.value
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          // What the drawing is not, right under it: a made-up mountain, a snow it cannot show.
+          // What the drawing is not, right under it: that mountain, a snow it cannot show.
           listOfNotNull(
               DrawnScenes.reliefCredit(place).takeIf { place is MountainOfKind },
               DrawnScenes.snowLine(place, snow, reads.snowBelow, DrawnScenes.askedBelow(area.id, footM, snow) != null, null).takeIf { fromM == null && !reads.snowWaiting },

@@ -88,4 +88,3 @@ export const parasolsAt = (places: readonly (readonly [number, number, string])[
 		}
 	}
 });
-/** Les Sables-d'Olonne. */

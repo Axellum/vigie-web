@@ -115,7 +115,7 @@ internal fun SeaCoverPage(
         val ribbon = remember(beach, now, offsetS, w, windUnit, Lang.en) { SeaBoard.ribbon(beach, now, offsetS, w, false, windUnit) }
         val choose = { i: Int -> chosen = if (i <= 0) null else ribbon?.hours?.getOrNull(i) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          // What the picture is not, right under it: a made-up beach, a sea drawn calm for want of its waves.
+          // What the picture is not, right under it: that beach, a sea drawn calm for want of its waves.
           listOfNotNull(DrawnScenes.reliefCredit(place).takeIf { place is BeachOfKind }, DrawnScenes.spotLine(ask)).forEach {
             Text(it, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium)
           }

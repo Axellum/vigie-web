@@ -1468,7 +1468,7 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
     tide = turns?.let { PlaceMarks.nextWaters(it, now, coefficients, marks.markCredits[TownKind.Beach]) },
     quality = bathAsk?.let { reads[it.first].of<String>() },
     now = now,
-    // The beaches of the map are those of France: the others have a made-up one.
+    // The beaches of the map are those of France: the others have that of another place.
     drawn = drawn ?: BeachKinds.of(place.name, place.lat, place.lon),
     sea = sea,
     waves = drawn?.takeIf { sea }?.let { wavesOf(it, nearby, 0L, now) } ?: BeachKinds.waves(sea),
