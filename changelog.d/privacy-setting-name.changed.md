@@ -1,0 +1,1 @@
+- Privacy page and records of processing: the choice on crash reports is in the settings of the app under « Compte et confidentialité » from version 54 on.
