@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,11 +22,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -39,10 +46,12 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -51,6 +60,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.PageSentence
@@ -101,10 +111,12 @@ fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
  * from. On a wide page (a phone in landscape, [DetailsBoard.wide]) the card's two columns: the hour and the quarter hours on
  * the left, the 48 hours, the sunshine and the chances on the right, under the rain until noon. The logic is `DetailsBoard`'s;
  * the sizes are the card's px in dp, the texts keep their size whatever the phone's font scale (as `HomeBoardView`).
+ * Where the place is not calm (sketch of 31/12/2026, chosen by the author): one card, one drawing of the rain close by, the 48 hours and the
+ * chances; the periods of the rain and the sunshine of the days open at a touch.
  * [rainAlert]: the app's button of a rain alert (D2, « Me prévenir avant la pluie »), under the rain until noon and the hour by
- * 5 minutes ([rainPill] is the same, small, for the card of a calm place); [gustBells]: the app's bells of the gusts and of the hail (G2), in the
- * block by quarter hour, and on the card of a calm place those of the alerts already set; none in the card. [full]: everything, even at a calm
- * place, a setting.
+ * 5 minutes ([rainPill] is the same, small, for the two cards); [gustBells]: the app's bells of the gusts and of the hail (G2), in the
+ * block by quarter hour, and on the card of a calm place those of the alerts already set; none in the card. [full]: everything, always,
+ * a setting.
  */
 @Composable
 fun DetailsBoardView(
@@ -123,7 +135,9 @@ fun DetailsBoardView(
     Column {
       Column(verticalArrangement = Arrangement.spacedBy(gapDp(14))) {
         val calm = if (full) null else DetailsBoard.calm(p, now)
+        val coming = if (full || calm != null) null else DetailsBoard.coming(p, now)
         if (calm != null) CalmCard(calm, pal, rainPill, gustBells)
+        else if (coming != null) ComingCard(coming, pal, rainPill)
         else {
           PageSentence(PageWords.nextHours(p, now))
           DetailsBoard.chips(p, now)?.let { ChipsBlock(it, pal) }
@@ -134,6 +148,21 @@ fun DetailsBoardView(
             Column(Modifier.width(half.dp)) { DetailsBoard.hours48(p, now, half)?.let { Hours48Block(it, half, pal) } }
             Column(Modifier.width(half.dp), verticalArrangement = Arrangement.spacedBy(gapDp(14))) { DaysAndRisk(p, now, half, true, pal) }
           }
+        } else if (coming != null && wide) {
+          val half = DetailsBoard.half(w)
+          Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.width(half.dp), verticalArrangement = Arrangement.spacedBy(gapDp(14))) { NearBlocks(p, now, half, pal, gustBells) }
+            Column(Modifier.width(half.dp), verticalArrangement = Arrangement.spacedBy(gapDp(14))) {
+              DetailsBoard.hours48(p, now, half)?.let { Hours48Block(it, half, pal) }
+              DetailsBoard.chances(p, now, half, true)?.let { ChancesBlock(it, pal) }
+            }
+          }
+          MoreRows(p, now, w, pal)
+        } else if (coming != null) {
+          NearBlocks(p, now, w, pal, gustBells)
+          DetailsBoard.hours48(p, now, w)?.let { Hours48Block(it, w, pal) }
+          DetailsBoard.chances(p, now, w, false)?.let { ChancesBlock(it, pal) }
+          MoreRows(p, now, w, pal)
         } else if (wide) {
           val half = DetailsBoard.half(w)
           Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
@@ -181,6 +210,125 @@ private fun CalmCard(c: DetailsBoard.Calm, pal: BoardPalette, pill: (@Composable
         }
       }
   }
+}
+
+/** The card of a place that is not calm ([DetailsBoard.Coming]), the button of the rain alert beside its lines. */
+@Composable
+private fun ComingCard(c: DetailsBoard.Coming, pal: BoardPalette, pill: (@Composable () -> Unit)?) {
+  val shape = RoundedCornerShape(12.dp)
+  Column(
+    Modifier.fillMaxWidth().background(pal.rain.copy(alpha = 0.1f), shape).border(1.dp, pal.rain.copy(alpha = 0.45f), shape).padding(horizontal = 12.dp, vertical = 10.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Text(Units.unbroken(c.title), color = pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold, lineHeight = 1.2.em)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        c.lines.forEach { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.3.em) }
+        c.warn.forEach { Text(it, color = pal.orange, fontSize = fs(13f), fontWeight = FontWeight.Bold, lineHeight = 1.3.em) }
+      }
+      pill?.invoke()
+    }
+  }
+}
+
+/** The rain close by in one drawing, or the hour and the quarter hours apart where one of them is not given. */
+@Composable
+private fun NearBlocks(p: PointNow, now: Long, w: Float, pal: BoardPalette, bells: GustBells?) {
+  val near = DetailsBoard.near(p, now, w)
+  if (near != null) NearBlock(near, w, pal, bells) else HourBlocks(p, now, w, pal, null, bells)
+}
+
+/** Where the bars of the rain close by stand, and how far the gusts go down to make room for their figure (card px). */
+private const val NEAR_FOOT = 122f
+private const val NEAR_GUSTS = 16f
+
+/**
+ * [DetailsBoard.near]: the bars of the radar on a light ground, those of the forecast after them, a strong and a moderate rain by the same
+ * height all along; the gusts over them. Under it, the bells of the gusts and of the hail, what is said of the hail and of the visibility.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NearBlock(n: DetailsBoard.Near, w: Float, pal: BoardPalette, bells: GustBells?) {
+  val measurer = rememberTextMeasurer()
+  val q = n.quarter
+  Bloc(n.title, n.source, pal) {
+    Canvas(Modifier.width(w.dp).height(146.dp)) {
+      val k = density
+      val cw = w / q.n
+      n.radarTo?.let { drawRoundRect(pal.text.copy(alpha = 0.05f), Offset(0f, 66 * k), Size(it * k, 58 * k), CornerRadius(4 * k)) }
+      DetailsBoard.rainMarks().forEach { (y, word) ->
+        val at = y - DetailsBoard.MINUTES_FOOT + NEAR_FOOT
+        drawLine(pal.hollow, Offset(0f, at * k), Offset((w - 46) * k, at * k), strokeWidth = k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * k, 3 * k)))
+        textTop(measurer, word, w, at - 7, 10f, pal.t4, align = 1)
+      }
+      q.gusts?.let { g ->
+        val hot = pal.stripTone(Step.Gust, g.peak.v) ?: pal.text
+        val pts = g.points.map { Offset(it.x * k, (it.y + NEAR_GUSTS) * k) }
+        val curve = smoothPath(pts)
+        val foot = (g.base + NEAR_GUSTS) * k
+        val area = Path().apply {
+          addPath(curve)
+          lineTo(pts.last().x, foot)
+          lineTo(pts.first().x, foot)
+          close()
+        }
+        drawPath(area, pal.wind.copy(alpha = 0.14f))
+        drawPath(curve, pal.wind, style = Stroke(2.5f * k, cap = StrokeCap.Round))
+        drawCircle(hot, 4.5f * k, Offset(g.peak.x * k, (g.peak.y + NEAR_GUSTS) * k))
+        textTop(measurer, DetailsBoard.gustPeak(g), g.peak.x.coerceIn(60f, maxOf(60f, w - 60)), g.peak.y + NEAR_GUSTS - 21, 12f, hot, FontWeight.Bold)
+      }
+      n.bars.forEach { b -> bar(if (b.wet) pal.rainOf(b.rate) else pal.hollow, b.left, NEAR_FOOT, b.width, if (b.wet) maxOf(5f, DetailsBoard.minuteBar(b.rate)) else DetailsBoard.minuteBar(0.0), 3f, 1f) }
+      n.amounts.forEach { a -> textTop(measurer, a.text, a.x, NEAR_FOOT - DetailsBoard.minuteBar(a.rate) - 15, 11f, pal.rainInk(a.rate), FontWeight.Bold, align = -1) }
+      q.marks.forEach { (i, text) -> textTop(measurer, text, (cw * (i + 0.5f)).coerceIn(20f, maxOf(20f, w - 20)), 128f, 11f, pal.t3, FontWeight.Bold) }
+    }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+      if (bells != null && q.gusts != null)
+        Row(Modifier.height(BELL_LINE.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text(DetailsBoard.gustsWord(), color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1)
+          BoardBell(bells.gusts, DetailsBoard.gustsBellLabel(bells.gusts), pal, BellTouch, bells.onGusts)
+        }
+      if (bells != null || q.hail != null)
+        Row(Modifier.height(BELL_LINE.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text(DetailsBoard.hailPrefix(q.hail != null), color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1)
+          if (q.hail != null) Text(q.hail, color = if (q.hailSeen) pal.orange else pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1)
+          if (bells != null) BoardBell(bells.hail, DetailsBoard.hailBellLabel(bells.hail), pal, BellTouch, bells.onHail)
+        }
+      if (q.visibility != null)
+        Row(Modifier.height(BELL_LINE.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text(DetailsBoard.visibilitySuffix(q.visibility).removePrefix("· "), color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1)
+        }
+    }
+  }
+}
+
+/** The rain by periods and the sunshine of the days, which open at a touch, one at a time: read now and then, they no longer stand between what comes and the 48 hours. */
+@Composable
+private fun MoreRows(p: PointNow, now: Long, w: Float, pal: BoardPalette) {
+  val chips = DetailsBoard.chips(p, now)
+  val sun = DetailsBoard.sunDays(p, now, w)
+  val rows = listOfNotNull(chips?.let { DetailsBoard.moreRain() }, sun?.let { DetailsBoard.moreSun() })
+  if (rows.isEmpty()) return
+  var open by rememberSaveable { mutableStateOf<String?>(null) }
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    rows.forEach { word ->
+      val on = open == word
+      Row(
+        Modifier.weight(1f)
+          .heightIn(min = 48.dp)
+          .clip(RoundedCornerShape(12.dp))
+          .background(pal.text.copy(alpha = 0.07f))
+          .clickable(role = Role.Button) { open = if (on) null else word }
+          .semantics { stateDescription = DetailsBoard.moreState(on) }
+          .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(word, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = pal.accent, modifier = Modifier.size(16.dp).rotate(if (on) -90f else 90f))
+      }
+    }
+  }
+  if (open == DetailsBoard.moreRain()) chips?.let { ChipsBlock(it, pal) }
+  if (open == DetailsBoard.moreSun()) sun?.let { SunDaysBlock(it, pal) }
 }
 
 /** The hour to come and the quarter hours, [w] dp wide (the left column of a wide page), with the app's alert button and bells. */

@@ -765,8 +765,8 @@
     <string name="order_up">Monter</string>
     <string name="order_down">Descendre</string>
     <string name="look_details_title">Page Détails</string>
-    <string name="look_details_full">Tout garder par temps calme</string>
-    <string name="look_details_full_hint">Sans pluie, grêle, orage ni rafale forte dans les 6 heures, une seule carte remplace le détail des prochaines heures dans la page Détails. Allumé, tout reste\u00A0: la pluie jusqu\'à midi, l\'heure par 5 minutes et les quarts d\'heure.</string>
+    <string name="look_details_full">Tout garder dans les détails</string>
+    <string name="look_details_full_hint">Éteint, une seule carte dit ce qui vient dans les prochaines heures, et un seul dessin montre la pluie proche. Allumé, tout reste\u00A0: la pluie jusqu\'à midi, l\'heure par 5 minutes, les quarts d\'heure et le soleil par jour.</string>
     <string name="look_sea_title">Page Mer</string>
     <string name="look_sea_table">Tableau heure par heure</string>
     <string name="look_sea_table_hint">Dans les onglets Plage et Vent, chaque heure en chiffres : le vent, les rafales, les vagues et la marée, avec l\'air et la pluie dans Plage, la direction du vent dans Vent. Il suit l\'heure choisie sur la frise.</string>

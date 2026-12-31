@@ -1,0 +1,180 @@
+package fr.auxfilsdesidees.vigie.ui.board
+
+import fr.auxfilsdesidees.vigie.LangRes
+import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RainNowcast
+import fr.auxfilsdesidees.vigie.data.ShortStep
+import fr.auxfilsdesidees.vigie.data.ShortTerm
+import fr.auxfilsdesidees.vigie.data.StormHour
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** The Détails of a place that is not calm: its one card and its one drawing. Friday 27/11/2026, 12 h 20 at the place (UTC+1). */
+class DetailsComingTest {
+  private val nb = '\u00A0'
+  private val hour = 1_795_737_600L + 11 * 3600
+  private val now = hour + 20 * 60
+  private val w = 384f
+
+  @Before fun french() = LangRes.french()
+
+  @After fun back() = LangRes.french()
+
+  private fun hours(gust: (Int) -> Double? = { 30.0 }, rain: (Int) -> Double = { 0.0 }) =
+    (0 until 30).map { i -> HourWeather(hour + i * 3600L, 12.0, rain(i), 20.0, gust(i), 270.0, 3, i in 0..5, rainProbabilityPct = 10.0) }
+
+  /** Twenty quarter hours from 12 h 15 at the place: [mm] of each, 40 km/h of gusts. */
+  private fun quarters(hail: String? = "none", kind: (Int) -> String = { "rain" }, mm: (Int) -> Double) =
+    ShortTerm(15, (0 until 20).map { i -> ShortStep(hour + 900 + i * 900L, 40.0, if (mm(i) > 0) kind(i) else "none", mm(i)) }, hailLevel = hail, visibilityLevel = "none")
+
+  private fun radar(rates: (Int) -> Double) =
+    RainNowcast(5, List(12) { rates(it) / 12 }, rate5mMmH = List(12, rates), startUtc = now, attribution = "Météo-France PIAF")
+
+  private fun point(rain: RainNowcast? = radar { 0.0 }, short: ShortTerm? = quarters { 0.0 }, hours: List<HourWeather> = hours(), gust: Double? = 20.0, storms: List<StormHour> = emptyList(), read: Long = now) =
+    PointNow(read, 3600, "Météo-France (AROME)", null, 12.0, 10.0, 20.0, gust, 270.0, 0.0, 3, emptyList(), hours, rain, lat = 44.84, lon = -0.58, shortTerm = short, storms = storms)
+
+  /** It rains now and until 14 h, 1,2 mm of it by the quarter hours. */
+  private val wet = point(radar { 3.0 }, quarters { if (it < 7) 0.6 else 0.0 })
+
+  @Test
+  fun `one card says the rain, how strong and until when, then the strongest gust and its hour`() {
+    val c = DetailsBoard.coming(wet.copy(hours = hours(gust = { if (it == 6) 78.0 else 30.0 })), now)!!
+    assertEquals("Il pleut", c.title)
+    assertEquals(2, c.lines.size)
+    assertTrue(c.lines[0], c.lines[0].startsWith("Modérée") && c.lines[0].endsWith("jusqu’à 14${nb}h"))
+    assertEquals("Rafales de 78$nb" + "km/\u2060h vers 18${nb}h", c.lines[1])
+    assertTrue(c.warn.isEmpty())
+  }
+
+  @Test
+  fun `the end is said once, with the amount or alone, and not at all where it is not known`() {
+    for (p in listOf(wet, wet.copy(shortTerm = null, hours = hours(rain = { if (it < 3) 1.0 else 0.0 })))) {
+      val line = DetailsBoard.coming(p, now)!!.lines[0]
+      assertEquals(line, 1, Regex("jusqu’à").findAll(line).count())
+    }
+    // It rains to the end of what is known.
+    val on = wet.copy(shortTerm = null, hours = hours(rain = { 1.0 }).take(4))
+    assertTrue(DetailsBoard.coming(on, now)!!.lines.none { "jusqu’à" in it })
+    // A few drops possible have no end.
+    val drops = wet.copy(rainSoon = radar { if (it == 6) 0.3 else 0.0 }, shortTerm = quarters { 0.0 })
+    val c = DetailsBoard.coming(drops, now)!!
+    assertTrue(c.title, c.title.startsWith("Quelques gouttes"))
+    assertTrue(c.lines.none { "jusqu’à" in it })
+  }
+
+  @Test
+  fun `a storm is never hidden by the rain before it`() {
+    // Over the place now: the storm first, the rain on a line.
+    val now1 = DetailsBoard.coming(wet.copy(storms = listOf(StormHour(hour + 3600, 4.0, "likely"))), now)!!
+    assertTrue(now1.title, now1.title.startsWith("Orage probable jusqu’à"))
+    assertTrue(now1.lines.any { it.startsWith("Il pleut · ") })
+    // In four hours, while it rains: the rain first, the storm on a line.
+    val later = DetailsBoard.coming(wet.copy(storms = listOf(StormHour(hour + 5 * 3600, 4.0, "possible"))), now)!!
+    assertEquals("Il pleut", later.title)
+    assertTrue(later.lines.toString(), "Orage possible de 16${nb}h${nb}00 à 17${nb}h${nb}00" in later.lines || later.lines.any { it.startsWith("Orage possible de 16${nb}h") })
+  }
+
+  @Test
+  fun `the hail and the freezing rain are said apart, whichever source has them`() {
+    assertEquals(listOf("Petite grêle possible"), DetailsBoard.coming(wet.copy(shortTerm = quarters("small_hail") { 0.6 }), now)!!.warn)
+    assertEquals(listOf("Grêle possible"), DetailsBoard.coming(wet.copy(shortTerm = quarters("hail") { 0.6 }), now)!!.warn)
+    assertEquals(listOf("Grêle possible"), DetailsBoard.coming(wet.copy(shortTerm = quarters(null, { if (it == 9) "hail" else "rain" }) { 0.6 }), now)!!.warn)
+    val ice = DetailsBoard.coming(wet.copy(shortTerm = quarters(kind = { if (it >= 12) "freezing" else "rain" }) { 0.6 }), now)!!
+    assertEquals(listOf("Pluie verglaçante possible vers 15${nb}h${nb}15"), ice.warn)
+    val far = DetailsBoard.coming(wet.copy(hours = hours(rain = { if (it == 9) 1.0 else 0.0 }).map { if (it.timeUtc == hour + 9 * 3600) it.copy(weatherCode = 66) else it }), now)!!
+    assertEquals(listOf("Pluie verglaçante possible vers 21${nb}h"), far.warn)
+    // Quarter hours all over: their hail is that of before.
+    assertTrue(DetailsBoard.coming(wet.copy(shortTerm = quarters("hail") { 0.6 }.let { s -> s.copy(steps = s.steps.map { it.copy(timeUtc = it.timeUtc - 86_400) }) }), now)!!.warn.isEmpty())
+  }
+
+  @Test
+  fun `a strong gust alone has its card too, now or later, and none is said where none is known`() {
+    val blown = DetailsBoard.coming(point(gust = 71.0), now)!!
+    assertTrue(blown.lines.toString(), blown.lines.any { it.startsWith("Rafales de 71") && it.endsWith("maintenant") })
+    val still = point(gust = null, hours = hours(gust = { null }), short = quarters { 0.6 }.let { s -> s.copy(steps = s.steps.map { it.copy(gustKmh = null) }) })
+    assertTrue(DetailsBoard.coming(still, now)!!.lines.none { "afales" in it })
+  }
+
+  @Test
+  fun `without a radar the sentence of the hours is the title, and an old copy says when it was read`() {
+    val none = DetailsBoard.coming(point(rain = null, short = null, hours = hours(rain = { if (it < 2) 1.0 else 0.0 })), now)!!
+    assertTrue(none.title, none.title.startsWith("Pluie") && !none.title.endsWith("."))
+    val old = wet.copy(serverUtc = now - 3 * 3600)
+    val c = DetailsBoard.coming(old, now)!!
+    assertTrue(c.toString(), (listOf(c.title) + c.lines).any { "relevé" in it })
+    assertNull(DetailsBoard.near(old, now, w)!!.radarTo)
+    assertEquals("relevé de 9${nb}h${nb}20", DetailsBoard.near(old, now, w)!!.source)
+    assertNull(DetailsBoard.coming(point(rain = null, short = null, hours = emptyList(), gust = null), now))
+  }
+
+  @Test
+  fun `one drawing has the radar, then the quarter hours, side by side and never over each other`() {
+    val n = DetailsBoard.near(wet, now, w)!!
+    assertEquals("radar jusqu’à 13${nb}h${nb}20, puis prévision", n.source)
+    // An hour of radar from 12 h 20, in quarter hours from 12 h 15: it ends a third into the fifth.
+    val cw = w / 20
+    assertEquals(4.333f * cw, n.radarTo!!, 0.01f)
+    assertEquals(12 + 16, n.bars.size)
+    n.bars.zipWithNext().forEach { (a, b) -> assertTrue("$a $b", a.left + a.width <= b.left) }
+    assertTrue(n.bars.all { it.left >= 0f && it.left + it.width <= w && it.width >= 1f })
+    assertEquals(3.0, n.bars[0].rate, 1e-9)
+    // 0,6 mm in a quarter hour: 2,4 mm/h, by the same height as the radar's; until 14 h.
+    assertEquals(2.4, n.bars[12].rate, 1e-9)
+    assertTrue(n.bars[14].wet)
+    assertTrue(!n.bars[15].wet)
+    // The amount of the rain under way is in the card, that of the next one is over its bars.
+    assertTrue(n.amounts.isEmpty())
+    val two = DetailsBoard.near(wet.copy(shortTerm = quarters { if (it < 7 || it in 12..14) 0.6 else 0.0 }), now, w)!!
+    assertEquals(listOf("1,8 mm"), two.amounts.map { it.text })
+  }
+
+  @Test
+  fun `a quarter hour missing in the answer shifts nothing in the drawing`() {
+    val holed = wet.shortTerm!!.let { s -> s.copy(steps = s.steps.filterIndexed { i, _ -> i != 8 }) }
+    val n = DetailsBoard.near(wet.copy(shortTerm = holed), now, w)!!
+    val g = n.quarter.gusts!!
+    val cw = w / 19
+    assertEquals(g.points.last().x, n.bars.last().left + n.bars.last().width / 2, 0.01f)
+    assertEquals(18 * cw + 1.5f, n.bars.last().left, 0.01f)
+    n.bars.zipWithNext().forEach { (a, b) -> assertTrue("$a $b", a.left + a.width <= b.left) }
+  }
+
+  @Test
+  fun `no radar is told where there is none, and no drawing where the amounts are not given`() {
+    val none = DetailsBoard.near(wet.copy(rainSoon = null), now, w)!!
+    assertNull(none.radarTo)
+    assertEquals("", none.source)
+    assertEquals(20, none.bars.size)
+    val model = DetailsBoard.near(wet.copy(rainSoon = radar { 3.0 }.copy(attribution = "Open-Meteo")), now, w)!!
+    assertNull(model.radarTo)
+    assertEquals("", model.source)
+    assertNull(DetailsBoard.near(wet.copy(shortTerm = quarters { 0.6 }.let { s -> s.copy(steps = s.steps.map { it.copy(rainMm = null) }) }), now, w))
+    assertNull(DetailsBoard.near(wet.copy(shortTerm = null), now, w))
+  }
+
+  @Test
+  fun `a place that is not calm always has its card`() {
+    val places = listOf(wet, point(gust = 71.0), wet.copy(rainSoon = null), wet.copy(shortTerm = null), wet.copy(serverUtc = now - 7200), point(hours = hours(gust = { if (it == 3) 60.0 else 20.0 })))
+    for (p in places) {
+      assertNull(DetailsBoard.calm(p, now))
+      assertNotNull(DetailsBoard.coming(p, now))
+    }
+  }
+
+  @Test
+  fun `the same in English`() {
+    LangRes.english()
+    val c = DetailsBoard.coming(wet.copy(shortTerm = quarters("hail") { if (it < 7) 0.6 else 0.0 }, hours = hours(gust = { if (it == 6) 78.0 else 30.0 })), now)!!
+    assertEquals("Raining", c.title)
+    assertTrue(c.lines[0], c.lines[0].startsWith("Moderate") && c.lines[0].endsWith("until 14:00"))
+    assertEquals("Gusts of 78${nb}km/\u2060h around 18:00", c.lines[1])
+    assertEquals(listOf("Hail possible"), c.warn)
+    assertEquals("radar until 13:20, then forecast", DetailsBoard.near(wet, now, w)!!.source)
+  }
+}

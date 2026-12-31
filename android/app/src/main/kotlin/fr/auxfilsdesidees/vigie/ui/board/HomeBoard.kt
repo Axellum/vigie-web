@@ -1318,20 +1318,21 @@ object HomeBoard {
     return best
   }
 
-  /** The storm tile: its two lines and its level (2 « probable », 3 strong: orange). */
-  data class StormTile(val head: String, val sub: String, val rank: Int)
+  /** The storm tile: its two lines, its level (2 « probable », 3 strong: orange) and when its first hour starts. */
+  data class StormTile(val head: String, val sub: String, val rank: Int, val from: Long = 0L)
 
   /**
    * The card's `stormTile`: in place of the rain tile when a storm is forecast now, or within 24 hours when no rain comes within
    * the hour; null otherwise. A model forecast, never a warning: « possible », « probable ».
    */
-  fun stormTile(p: PointNow, now: Long): StormTile? {
-    val list = stormHours(p, now).filter { it.toUtc - 3600 < now + 24 * 3600 }
-    val on = list.filter { stormRank(it) > 0 }
+  fun stormTile(p: PointNow, now: Long): StormTile? =
+    stormSaid(p, now)?.takeIf { s -> s.from <= now || (nowcastFirst(p, now) ?: -1) < 0 }
+
+  /** The storm forecast within 24 hours, as its tile says it, whatever rains before it; null without one. */
+  fun stormSaid(p: PointNow, now: Long): StormTile? {
+    val on = stormHours(p, now).filter { it.toUtc - 3600 < now + 24 * 3600 && stormRank(it) > 0 }
     if (on.isEmpty()) return null
     val from = on[0].toUtc - 3600
-    val first = nowcastFirst(p, now)
-    if (!(from <= now || !(first != null && first >= 0))) return null
     val to = on.last().toUtc
     var peak = on[0]
     for (h in on) if (h.lightningPer100km2 > peak.lightningPer100km2) peak = h
@@ -1350,7 +1351,7 @@ object HomeBoard {
     val sub =
       if (Lang.en) (if (pk <= now) "Strongest now · $vt $bolts / 100${NBSP}km²" else "Strongest about ${hm(pk, off)} · $vt $bolts / 100${NBSP}km²")
       else if (pk <= now) "Le plus fort maintenant · $vt $bolts / 100${NBSP}km²" else "Le plus fort vers ${hm(pk, off)} · $vt $bolts / 100${NBSP}km²"
-    return StormTile(head, sub, rank)
+    return StormTile(head, sub, rank, from)
   }
 
   /** The rain said under a storm: the two lines of the rain tile whose place it takes, in one. Null without a nowcast. */
