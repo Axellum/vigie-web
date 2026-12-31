@@ -67,8 +67,8 @@ class SeaRibbonTest {
   @Test
   fun `the ribbon has the days, the nights, the tide with its baïnes and coefficients, the swell and the wind`() {
     val r = assertNotNullAndGet(SeaBoard.ribbon(beach, now, offset, w))
-    assertEquals(listOf(15f, 87f, 133f, 169f), listOf(r.tideTop, r.swellTop, r.windTop, r.bottom))
-    assertEquals(183f, r.h)
+    assertEquals(listOf(15f, 107f, 153f, 189f), listOf(r.tideTop, r.swellTop, r.windTop, r.bottom))
+    assertEquals(203f, r.h)
     // Sunday 20th in the green of the hour, then Monday, Tuesday and Wednesday, each at its midnight.
     val days = r.words.filter { it.y == 11f }
     assertEquals(listOf("Dim", "Lun", "Mar", "Mer"), days.map { it.text })
@@ -87,7 +87,7 @@ class SeaRibbonTest {
     assertEquals(inAxis.count { !it.high }, r.boxes.count { it.tone == "orange" })
     assertTrue(r.words.any { it.text == "baïnes en orange" && it.tone == "orange" })
     assertTrue(r.words.any { it.text == "c.58" && it.tone == "rain" })
-    assertTrue(r.words.any { it.text.startsWith("BM$nb") } && r.words.any { it.text.startsWith("PM$nb") })
+    assertTrue(r.words.any { it.text == "BM" } && r.words.any { it.text == "PM" })
     // The swell an hour a bar, in the colour of the note of Vigie, pale at night.
     val bars = r.boxes.filter { it.round }
     assertEquals(72, bars.size)
@@ -101,6 +101,24 @@ class SeaRibbonTest {
     assertEquals(listOf("0${nb}h", "12${nb}h", "0${nb}h", "12${nb}h", "0${nb}h", "12${nb}h"), r.words.filter { it.tone == "t3" }.map { it.text })
     // Now, dotted, in the hour under way.
     assertEquals(r.xOf(now), r.nowX!!, 0.001f)
+  }
+
+  @Test
+  fun `a high or low water says its minutes, on a phone as on a wide card`() {
+    // « PM 22 h » was 22 h 58: an hour out, for who leaves for the beach by it.
+    val written = beach.extremes.map { HomeBoard.hm(it.timeUtc, offset) }.toSet()
+    for (width in listOf(296f, 328f, 380f)) {
+      val r = SeaBoard.ribbon(beach, now, offset, width)!!
+      val marks = r.words.filter { it.text == "PM" || it.text == "BM" }
+      // None left out but under the key of the baïnes: at 296 dp the next one still has its room.
+      assertTrue("$width: ${marks.size} of ${r.extremes.size}", marks.size >= r.extremes.size - 3)
+      for (m in marks) {
+        val time = r.words.first { it.tone == "text" && it.y == m.y + 11f && kotlin.math.abs(it.x - m.x) < 30f }
+        assertTrue("$width: ${time.text}", time.text in written && time.text.matches(Regex("\\d{1,2}${nb}h${nb}\\d{2}")))
+      }
+    }
+    val wide = SeaBoard.ribbon(beach, now, offset, 560f, wide = true)!!.words.filter { it.tone == "text" }
+    assertTrue(wide.isNotEmpty() && wide.all { it.text.substring(3) in written })
   }
 
   @Test

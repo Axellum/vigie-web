@@ -243,7 +243,7 @@ class HomeBoardTest {
   @Test
   fun `the amount beside a rain announced is that of a shower in its window, not of another rain`() {
     fun sub(quarter: Int) = HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.0, 0.8), shortTerm = ShortTerm(15, List(24) { ShortStep(hour + it * 900L, null, if (it == quarter) "rain" else "none", if (it == quarter) 6.0 else 0.0) })), now)!!.sub
-    assertEquals("probable d’ici 12${nb}h${nb}49 · faible · 6${nb}mm", sub(2))
+    assertEquals("probable d’ici 12${nb}h${nb}49 · faible · 6${nb}mm jusqu’à 12${nb}h${nb}45", sub(2))
     assertEquals("probable d’ici 12${nb}h${nb}49 · faible", sub(18))
   }
 

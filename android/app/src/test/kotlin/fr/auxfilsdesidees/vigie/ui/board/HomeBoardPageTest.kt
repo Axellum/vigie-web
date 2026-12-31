@@ -210,11 +210,29 @@ class HomeBoardPageTest {
   }
 
   @Test
-  fun `rain under way says its amount where AROME-PI gives it`() {
+  fun `rain under way says its amount where AROME-PI gives it, and until when`() {
     val p = point(rain = piaf(0.0, 2.0, 2.0), shortTerm = arome(0.4, 0.2, 0.0))
     val t = HomeBoard.rainTile(p, now)!!
     assertEquals("Il pleut", t.head)
-    assertEquals("modérée · 0,6${nb}mm", t.sub)
+    assertEquals("modérée · 0,6${nb}mm jusqu’à 12${nb}h${nb}45", t.sub)
+    // A widget has no room for the end: it has the amount of a shower that ends with its bars.
+    assertEquals("modérée · 0,6${nb}mm", HomeBoard.rainTile(p, now, clock = true)!!.sub)
+  }
+
+  @Test
+  fun `the amount of a long rain is never read as that of the hour beside it`() {
+    // 14 mm over the hours to come, beside the bars of the next one: « modérée · 14 mm » read as the hour's.
+    val p = point(rain = piaf(*DoubleArray(12) { 3.0 }), shortTerm = ShortTerm(15, List(24) { ShortStep(hour + it * 900L, null, if (it < 20) "rain" else "none", if (it < 20) 0.75 else 0.0) }))
+    assertEquals("modérée · 14${nb}mm jusqu’à 17${nb}h", HomeBoard.rainTile(p, now)!!.sub)
+    assertEquals("modérée", HomeBoard.rainTile(p, now, clock = true)!!.sub)
+  }
+
+  @Test
+  fun `rain under way never has the amount of another rain, hours later`() {
+    // The radar sees rain now, AROME-PI none for three hours: the amount and the end of that one are not of the rain under way.
+    val p = point(rain = piaf(0.3, 0.3), shortTerm = ShortTerm(15, List(24) { ShortStep(hour + it * 900L, null, if (it in 12..19) "rain" else "none", if (it in 12..19) 0.75 else 0.0) }))
+    assertEquals(hour + 12 * 900L, HomeBoard.nextShower(p, now, now)!!.from)
+    assertEquals("faible", HomeBoard.rainTile(p, now)!!.sub)
   }
 
   @Test

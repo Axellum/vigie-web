@@ -620,7 +620,11 @@ internal object SeaBoard {
     val hasSwell = swells.any { it != null }
     val hasWind = winds.any { it != null } || gustsV.any { it != null }
     val dayH = 15f
-    val tideH = if (hasTide) (if (wide) 80f else 72f) else 0f
+    val fs = if (wide) 12f else 11f
+    // On a phone, « PM » and its time have a line each: on one, « PM 22 h 58 » is as wide as the next high water is far, and the
+    // hour alone (« PM 22 h ») read as the time.
+    val tag = if (wide) 0f else 10f
+    val tideH = if (hasTide) (if (wide) 80f else 72f + 2 * tag) else 0f
     val swellH = if (hasSwell) (if (wide) 48f else 46f) else 0f
     val windH = if (hasWind) (if (wide) 38f else 36f) else 0f
     val axisH = 14f
@@ -629,7 +633,6 @@ internal object SeaBoard {
     val wTop = sTop + swellH
     val bottom = wTop + windH
     val h = bottom + axisH
-    val fs = if (wide) 12f else 11f
     val night = Layer("t3", 0.13f)
     val baine = Layer("orange", 0.28f)
     val water = Layer("rain", 0.14f)
@@ -672,8 +675,8 @@ internal object SeaBoard {
       val vs = tides.filterNotNull() + ex.map { it.heightM }
       val lo = vs.min()
       val hi = vs.max()
-      val top = tTop + 17
-      val bot = sTop - 19
+      val top = tTop + 17 + tag
+      val bot = sTop - 19 - tag
       fun y(v: Double) = (bot - ((v - lo) / max(hi - lo, 0.5)) * (bot - top)).toFloat()
       val coast = onBaineCoast(b)
       if (coast) {
@@ -700,10 +703,9 @@ internal object SeaBoard {
       tideY = tides.map { v -> v?.let(::y) }
       // The words of the tide lie on the nights, the baïnes and the water of the tide, as the case may be.
       val under = listOfNotNull(night, if (coast) baine else null, water)
-      // the high and low waters (the hour under the word), each word left out where it would touch the one before it or the key
-      val gap = if (wide) 78f else 50f
-      fun name(high: Boolean, t: Long) =
-        "${if (high) Lang.pick("PM", "HW") else Lang.pick("BM", "LW")}$NBSP${if (wide || Lang.en) HomeBoard.hm(t, offsetS) else HomeBoard.hourOnly(t, offsetS)}"
+      // the high and low waters, each left out where it would touch the one before it or the key
+      val gap = if (wide) 78f else 44f
+      fun mark(high: Boolean) = if (high) Lang.pick("PM", "HW") else Lang.pick("BM", "LW")
       val key = if (coast) ribbonBainesKey() else ""
       val keyL = if (key.isNotEmpty()) w - 3 - key.length * (fs - 1) * 0.62f - 4 else w + 1
       val keyY = tTop + 11
@@ -715,12 +717,15 @@ internal object SeaBoard {
         val ex0 = x(e.timeUtc)
         val ey = y(e.heightM)
         dots += ex0 to ey
-        val ly = if (e.high) ey - 7 else ey + 15
-        val txt = name(e.high, e.timeUtc)
-        val half = txt.length * fs * 0.31f + 2
+        // the foot of the time: over the dot of a high water, under that of a low one, its mark over it
+        val ly = if (e.high) ey - 7 else ey + 15 + tag
+        val time = HomeBoard.hm(e.timeUtc, offsetS)
+        val txt = if (wide) "${mark(e.high)}$NBSP$time" else time
+        // The time alone is digits and narrow spaces: about half its size a letter.
+        val half = if (wide) txt.length * fs * 0.31f + 2 else txt.length * fs * 0.26f + 1
         val left = if (ex0 - half < 1) 1f else if (ex0 + half > w - 1) w - 1 - 2 * half else ex0 - half
         if (ex0 - (if (e.high) lastHigh else lastLow) < gap || left < (if (e.high) highEnd else lowEnd) + 3) return@forEach
-        if (left + 2 * half > keyL && ly > keyY - fs && ly - fs < keyY) return@forEach
+        if (left + 2 * half > keyL && ly > keyY - fs && ly - tag - fs < keyY) return@forEach
         if (e.high) {
           lastHigh = ex0
           highEnd = left + 2 * half
@@ -728,6 +733,7 @@ internal object SeaBoard {
           lastLow = ex0
           lowEnd = left + 2 * half
         }
+        if (!wide) word(mark(e.high), left + half, ly - tag - 1, fs - 1, "text", under)
         word(txt, ex0, ly, fs, "text", under)
       }
       ex.filter { it.high }.forEach { e ->

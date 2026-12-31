@@ -681,7 +681,7 @@ private fun StormTileView(t: HomeBoard.StormTile, rain: String?, pal: BoardPalet
       Text(t.head, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
       Text(t.sub, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
       // The storm takes the place of the rain tile, not of what it says.
-      rain?.let { Text(it, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em) }
+      rain?.let { Text(it, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em) }
       alert?.invoke()
     }
   }
@@ -712,7 +712,7 @@ private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onC
     Column(Modifier.widthIn(max = (w * 0.6f).roundToInt().dp).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(t.head, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
       if (t.sub.isNotEmpty()) {
-        Text(t.sub, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+        Text(t.sub, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
       }
       alert?.invoke()
     }
