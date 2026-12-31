@@ -214,6 +214,18 @@ groups:
           summary: 'Forecast on backup: {{ $labels.forecast }}'
           description: '{{ $value | humanizePercentage }} of the {{ $labels.forecast }} of the last hour told without all of its models. Nothing is wrong on the page; see means in /v1/health and the Open-Meteo sync.'
 
+      # The scenarios behind an icon (vigie-api, ADR 0151, on trial): a run is read at about 7:25 UTC, so the one held is at most
+      # 31 h 30 old. Past 36 h the API says nothing of them any more. Quiet without the setting (0) and before the metric exists.
+      - alert: VigieScenariosLate
+        expr: (time() - (vigie_api_icon_certainty_run_timestamp_seconds > 0)) > 34 * 3600
+        for: 15m
+        labels:
+          severity: warning
+          service: vigie-api
+        annotations:
+          summary: 'The scenarios of the day were not read'
+          description: 'The run held is {{ $value | humanizeDuration }} old. Nothing is wrong on the page: past 36 h the icons just say nothing of it. See vigie-scenarios.service, and whether the file is still in the archive.'
+
       # Remaining non-French providers (French providers have one rule per family, VigieFrenchSourcesDown below):
       # not closed more than half of the last 6 h, for 30 min. A source down for days alerts once, then
       # ntfy-relay repeats it every 6 h.

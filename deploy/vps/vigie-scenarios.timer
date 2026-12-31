@@ -1,0 +1,12 @@
+# Every hour of the morning (~/.config/systemd/user/vigie-scenarios.timer): the run of 00:00 UTC is published at about
+# 7:15 UTC. Once it is read, the later turns end at once and ask nothing.
+[Unit]
+Description=Daily read of the scenarios for the Vigie API
+
+[Timer]
+OnCalendar=*-*-* 07..13:25:00 UTC
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
