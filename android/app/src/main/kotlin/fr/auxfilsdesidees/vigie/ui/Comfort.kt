@@ -59,10 +59,10 @@ internal fun Comfort(size: TextSize, room: Room, content: @Composable () -> Unit
   CompositionLocalProvider(LocalSizes provides (phone to page), LocalDensity provides page, LocalRoom provides room, content = content)
 }
 
-/** Inside a sheet, a dialog or a menu, whose window starts again from the phone's density: that of the pages. */
+/** Inside a sheet, a dialog or a menu, whose window starts again from the phone's density: that of the pages, without their margins to go over. */
 @Composable
 internal fun PageSize(content: @Composable () -> Unit) {
-  CompositionLocalProvider(LocalDensity provides (LocalSizes.current?.second ?: LocalDensity.current), content = content)
+  CompositionLocalProvider(LocalDensity provides (LocalSizes.current?.second ?: LocalDensity.current), LocalBleed provides 0.dp, content = content)
 }
 
 /** The phone's own density, for the map: its gestures and its pictures are measured in it. */

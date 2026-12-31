@@ -539,11 +539,8 @@ private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit,
       )
     },
   ) {
-    Column(
-      Modifier.fillMaxSize().pageScroll(scroll).padding(horizontal = evenSide() + gapSide(), vertical = 6.dp),
-      verticalArrangement = Arrangement.spacedBy(gapDp(8)),
-    ) {
-      CompositionLocalProvider(LocalPageScroll provides scroll, LocalBleed provides gapSide()) { content() }
+    PageColumn(scroll, Modifier.fillMaxSize(), side = evenSide() + gapSide(), ends = 6.dp, gap = gapDp(8)) {
+      content()
       Spacer(Modifier.height(8.dp))
     }
     BarPlates(scroll)

@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.data.Room
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PageFrameTest {
@@ -37,7 +38,29 @@ class PageFrameTest {
 
   @Test
   fun a_block_shorter_than_its_head_never_moves_it() {
-    assertEquals(0, held(5000, top = 900, bar = 145, whole = 150, head = 200).down)
+    assertEquals(Held(0, 0), held(5000, top = 900, bar = 145, whole = 150, head = 200))
+  }
+
+  /** A page 2 000 px tall, 145 px of it under the clock and 84 px under the buttons. */
+  private fun reach(offset: Int, size: Int = 100) = reach(offset.toFloat(), size.toFloat(), 2000f, 145, 84)
+
+  @Test
+  fun what_is_brought_into_view_stops_clear_of_the_clock_and_of_the_buttons() {
+    assertEquals(0f, reach(145), 0f)
+    assertEquals(0f, reach(1816), 0f)
+    assertEquals(-45f, reach(100), 0f)
+    assertEquals(-195f, reach(-50), 0f)
+    assertEquals(84f, reach(1900), 0f)
+    // Taller than what is seen: already on both sides, it does not move; else the shorter way.
+    assertEquals(0f, reach(100, 1900), 0f)
+    assertEquals(55f, reach(200, 1900), 0f)
+  }
+
+  @Test
+  fun the_plates_stand_behind_any_clock_and_nowhere_without_one() {
+    assertEquals(0f, plateTop(24f)!!, 0f)
+    assertEquals(8.5f, plateTop(41f)!!, 0f)
+    assertNull(plateTop(0f))
   }
 
   @Test

@@ -32,7 +32,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -661,11 +660,8 @@ internal fun SkyPage(foot: (@Composable () -> Unit)? = null, content: @Composabl
     val side = evenSide() + gapSide()
     // With a foot, the page ends over it: the foot alone stands clear of the buttons and of the keyboard.
     Column(Modifier.fillMaxSize().then(if (foot != null) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier)) {
-      Column(
-        Modifier.fillMaxWidth().weight(1f).pageScroll(scroll).padding(horizontal = side, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(gapDp(12)),
-      ) {
-        CompositionLocalProvider(LocalPageScroll provides scroll, LocalBleed provides gapSide()) { content() }
+      PageColumn(scroll, Modifier.fillMaxWidth().weight(1f), side = side, ends = 8.dp, gap = gapDp(12), overFoot = foot != null) {
+        content()
         Spacer(Modifier.height(12.dp))
       }
       if (foot != null) Box(Modifier.fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) { foot() }
