@@ -191,10 +191,11 @@
 		<p>
 			L'appli vous demande cet accord avant tout envoi (base légale&nbsp;: votre consentement). Si vous
 			refusez, ou sans réponse, rien ne part et l'appli marche pareil. Vous pouvez changer d'avis à tout
-			moment dans ses réglages, à « Confidentialité »&nbsp;: un refus vaut tout de suite, seul un envoi déjà
-			en route peut encore arriver. Il n'efface pas ce que Google a déjà reçu. Les versions de l'appli
-			publiées depuis le 6 décembre 2026 et antérieures à la 51 envoient ces rapports sans le demander, et
-			signalent aussi à Google chaque ouverture de l'appli&nbsp;: mettez l'appli à jour pour choisir.
+			moment dans ses réglages, à « Compte et confidentialité » (« Confidentialité » avant la version
+			54)&nbsp;: un refus vaut tout de suite, seul un envoi déjà en route peut encore arriver. Il n'efface pas
+			ce que Google a déjà reçu. Les versions de l'appli publiées depuis le 6 décembre 2026 et antérieures à
+			la 51 envoient ces rapports sans le demander, et signalent aussi à Google chaque ouverture de
+			l'appli&nbsp;: mettez l'appli à jour pour choisir.
 		</p>
 		<h2 id="appli">L'appli Android sans compte</h2>
 		<p>
@@ -547,10 +548,10 @@
 		<p>
 			The app asks for this agreement before anything is sent (legal basis: your consent). If you refuse, or
 			do not answer, nothing leaves and the app works the same. You can change your mind at any time in its
-			settings, under "Privacy": a no takes effect at once, only a sending already on its way can still
-			arrive. It does not erase what Google already received. Versions of the app published since 6 December
-			2026 and older than 51 send these reports without asking, and also tell Google each time the app is
-			opened: update the app to choose.
+			settings, under "Account and privacy" ("Privacy" before version 54): a no takes effect at once, only a
+			sending already on its way can still arrive. It does not erase what Google already received. Versions of
+			the app published since 6 December 2026 and older than 51 send these reports without asking, and also
+			tell Google each time the app is opened: update the app to choose.
 		</p>
 		<h2 id="app">The Android app without an account</h2>
 		<p>
