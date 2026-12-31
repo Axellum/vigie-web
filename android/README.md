@@ -80,7 +80,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   wide radius, not a warning). Read and worded as the site's widget does (`src/lib/widget/model.ts`, `text.ts`), so the
   family says the same thing: a banner in the head of the card on Accueil and Détails (the highest level, its
   phenomena, until when, « +1 » for the others), touched to open every warning with its period, its area and the
-  issuer's bulletin; a mark in the head on every tab (a green check when none is in force, « Aucune vigilance en
+  issuer's bulletin; a mark in the head on every tab, but over the banner that says the same (a green check when none is in force, « Aucune vigilance en
   cours » for a screen reader; grey when none is read; the colour of the level, touched to open them, when some are); a « Vigil. » row in the frise draws each warning over its hours (a river in flood has none: the
   banner says it). The end shown is `ends_utc`, else `expires_utc` (the end of the bulletin), as on the widget.
 - Accueil, in the card under its head: the home page of Vigie's Home Assistant card (`vigie-card.js` of the API), redrawn
@@ -110,9 +110,11 @@ The user chooses the places and their spots; two home screen widgets show one of
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). While neither rain, hail, lightning nor a gust of 50 km/h comes within 6 hours, one calm card
   (« Pas de pluie prévue avant 18 h », the gusts, the hail and the visibility, « Me prévenir ») stands for the sentence, the periods, the
-  bars by 5 minutes and the quarter hours; they come back by themselves, all of them, as soon as one does by any of the sources, or when it is not known
-  (`DetailsBoard.calm`). « Tout garder par temps calme », in the settings of the Accueil, off at first, keeps them all. The bells of the gusts and of the hail are on
-  the quarter hours: while these are away, the card says which of the two alerts are set, with their bells, and a new one is set in « Mes alertes ». Then, or first: the rain until the first noon 12 hours ahead in a few periods
+  bars by 5 minutes and the quarter hours (`DetailsBoard.calm`). As soon as one comes by any of the sources, or when it is not known, another card takes its place: the
+  rain or the storm, how strong, how much and until when, how long the strong gusts last, the strongest one and its hour, the hail and the freezing rain (`DetailsBoard.coming`); under it one drawing of the rain close by, the
+  radar by 5 minutes then AROME-PI by quarter hour with its gusts (`DetailsBoard.near`), the 48 hours and the chances; the periods of the rain and the sunshine of the days open
+  at a touch. The bells of the gusts and of the hail are under that drawing: while it is away, the card of a calm place says which of the two alerts are set, with their bells, and a new one is set in « Mes alertes ».
+  « Tout garder dans les détails », in the settings of the Accueil, off at first, has all of it at any time: the rain until the first noon 12 hours ahead in a few periods
   (« Sec → 14 h 50 », « Pluie faible », « Accalmie »), the hour to come by 5 minutes, AROME-PI by quarter hour (gusts and
   their peak, periods of precipitation, hail and visibility), 48 hours hour by hour (sky, rain, its chance, wind) and the
   chances of the ensembles PE-AROME within 25 km by window of 3 hours, then, in one line, who the values are from, unfolded with the models, the

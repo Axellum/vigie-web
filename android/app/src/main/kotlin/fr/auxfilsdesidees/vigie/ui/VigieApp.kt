@@ -626,13 +626,14 @@ private fun CardHead(
   // The official warnings of the place (`/v1/vigilances`), never `local_alert_level`, a level Vigie works out over a wide
   // radius: on 22/11/2026 it said green at Ajaccio while Météo-France had the wind in orange there.
   val said = HeadWarnings.of(state, vigilNow)
+  val banners = tab == Tab.Home || tab == Tab.Details
   val read = readNote(state, wallNowUtc)
   Glass(padding = 12.dp) {
     Column(if (board != null) Modifier.padding(bottom = 6.dp) else Modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      HeadRow(state, read, said, dots, clock, then, onSettings, onWarnings, onBeachWarning)
+      HeadRow(state, read, said, dots, clock, then, onSettings, onWarnings, onBeachWarning, bannerUnder = banners && (said.place != null || said.beach != null))
       // The Accueil in France has the clock of the place and its date over the tabs, as the card's home page (clockTop).
       if (clock) HomeClock(p.utcOffsetS, at = then, onNow = onNow)
-      if (tab == Tab.Home || tab == Tab.Details) {
+      if (banners) {
         fun readTime(ref: Long) = if (ref > 0L) Words.readTime(ref, vigilNow, p.utcOffsetS) else null
         said.place?.let { StaysNow(then != null, line = Vigil.oneLine(it.status)) { WarningBanner(it, vigilNow, p.utcOffsetS, readTime(Vigil.toldUtc(it, Vigil.readUtc(snap, vigilNow))), onOpen = onWarnings) } }
         said.beach?.let { StaysNow(then != null) { WarningBanner(it, vigilNow, p.utcOffsetS, readTime(snap.favourite?.generatedUtc ?: 0L), onOpen = onBeachWarning) } }
@@ -663,6 +664,7 @@ private fun HeadRow(
   onWarnings: () -> Unit,
   onBeachWarning: (() -> Unit)?,
   cover: CoverHead? = null,
+  bannerUnder: Boolean = false,
 ) {
   val snap = state.snapshot
   val p = snap.point
@@ -741,8 +743,9 @@ private fun HeadRow(
       }
     }
     Spacer(Modifier.width(6.dp))
-    // On the page Heures, where the beach's is told, the mark goes on opening the warnings of the place when it has some.
-    VigilMark(
+    // On the page Heures, where the beach's is told, the mark goes on opening the warnings of the place when it has some. Over the
+    // banner that says the same in words, no mark.
+    if (!bannerUnder) VigilMark(
       said.beach?.takeIf { said.beachMark } ?: said.official,
       if (said.beachMark) onBeachWarning ?: onWarnings.takeIf { said.official.view.live.isNotEmpty() } else onWarnings,
       cover != null,
@@ -1005,7 +1008,8 @@ private fun HomeTab(
       )
     }
   }
-  if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
+  // The foot of the Détails names them already, with the models.
+  if (p.provider != null && (board || !DetailsBoard.namesWeather(p))) Credits(stringResource(R.string.credits_weather, p.provider))
   DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
   more?.second?.forEach { Credits(it) }
   val shownVigils = listOfNotNull(warnings.official, warnings.beach).flatMap(Vigil::credited)

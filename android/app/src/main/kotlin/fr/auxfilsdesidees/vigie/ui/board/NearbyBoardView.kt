@@ -494,7 +494,8 @@ internal fun SnowAlertButton(b: SnowButton) {
  * slopes of its problems); 24 hours at the top, at the foot with the 0 °C, 7 days at the top with the snow. [snow]: the snow on the
  * ground from the foot to the top, under the section. [topFailed], [footFailed]: the last read of that end failed (its copy, if
  * any, stays shown), said under the section while that end is missing. [snowBelow]: the snow under the foot, read for the drawing of
- * the area alone. [snowWaiting]: [snow], or that one, is still being read for the first time.
+ * the area alone. [snowWaiting]: [snow], or that one, is still being read for the first time. [named] false: neither the name nor the star,
+ * its sheet on the map already has them.
  */
 @Composable
 fun SkiBoardView(
@@ -514,6 +515,7 @@ fun SkiBoardView(
   footFailed: Boolean = false,
   snowWaiting: Boolean = false,
   notes: List<String> = emptyList(),
+  named: Boolean = true,
 ) {
   val pal = BoardPalette.current
   val any = top ?: foot
@@ -523,10 +525,10 @@ fun SkiBoardView(
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(NearbyBoard.shortName(area.name), color = pal.text, fontSize = fs(18f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (named) Text(NearbyBoard.shortName(area.name), color = pal.text, fontSize = fs(18f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(NearbyBoard.areaLine(area), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
           }
-          Star(kept, 26, onStar, pal)
+          if (named) Star(kept, 26, onStar, pal)
         }
         if (any == null) {
           Status(status, pal)

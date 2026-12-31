@@ -675,29 +675,45 @@ object Words {
    * « entre 11 h et 23 h », as the rain that stops and starts in [wholeDay], and « par moments jusqu'à 23 h ». The end said is that of the wind,
    * past the 12 hours if need be, never that of the 12 hours; where the data stop before it, no end is said (« dès 11 h »).
    */
-  fun strongGusts(h: List<fr.auxfilsdesidees.vigie.data.HourWeather>, now: Long, offsetS: Int): String {
+  fun strongGusts(h: List<fr.auxfilsdesidees.vigie.data.HourWeather>, now: Long, offsetS: Int): String = strongWind(h, now)?.let { strongGusts(it, now, offsetS) }.orEmpty()
+
+  /** A wind strong from [from] to [to]: with a [lull] in it; [ends]: what comes after it is known. */
+  data class StrongWind(val from: Long, val to: Long, val lull: Boolean, val ends: Boolean)
+
+  /**
+   * The strong wind of the hours [h]: of the 12 hours from [now], and past them the hours of the same wind. [more]: other times it is strong at, start to
+   * end, as the quarter hours; it goes from the first of all to the last. Null without a strong gust.
+   */
+  fun strongWind(h: List<fr.auxfilsdesidees.vigie.data.HourWeather>, now: Long, more: List<Pair<Long, Long>> = emptyList()): StrongWind? {
     val strong = mutableListOf<Int>()
     for (i in h.indices) {
       if (h[i].timeUtc >= now + 12 * 3600 && (strong.isEmpty() || i - strong.last() > LULL_HOURS)) break
       if ((h[i].gustKmh ?: 0.0) >= STRONG_GUST_KMH) strong += i
     }
-    if (strong.isEmpty()) return ""
-    val lull = strong.zipWithNext().any { (a, b) -> b - a > LULL_HOURS }
-    val ends = h.getOrNull(strong.last() + 1)?.gustKmh != null
-    val start = h[strong.first()].timeUtc
-    val blows = start <= now
-    val from = hour(start, offsetS)
+    val blown = (strong.map { h[it].timeUtc to h[it].timeUtc + 3600 } + more).sortedBy { it.first }
+    if (blown.isEmpty()) return null
+    var end = blown[0].second
+    var lull = false
+    for ((from, to) in blown) {
+      if (from - end >= LULL_HOURS * 3600) lull = true
+      end = maxOf(end, to)
+    }
+    return StrongWind(blown[0].first, end, lull, h.any { it.gustKmh != null && it.timeUtc <= end && it.timeUtc + 3600 > end })
+  }
+
+  fun strongGusts(w: StrongWind, now: Long, offsetS: Int): String {
+    fun at(t: Long) = if (t % 3600 == 0L) hour(t, offsetS) else fr.auxfilsdesidees.vigie.ui.board.HomeBoard.hm(t, offsetS)
+    val from = at(w.from)
     // The hour alone where it can only be that of the same day or of the night that follows, else with its day.
-    val end = h[strong.last()].timeUtc + 3600
-    val near = dayKey(end, offsetS) == dayKey(start, offsetS) || (end - start < 24 * 3600 && localHour(end, offsetS) < MORNING_HOUR)
-    val to = if (near) hour(end, offsetS) else fr.auxfilsdesidees.vigie.ui.board.HomeBoard.dayWord(end, now, offsetS, true)
+    val near = dayKey(w.to, offsetS) == dayKey(w.from, offsetS) || (w.to - w.from < 24 * 3600 && localHour(w.to, offsetS) < MORNING_HOUR)
+    val to = if (near) at(w.to) else fr.auxfilsdesidees.vigie.ui.board.HomeBoard.dayWord(w.to, now, offsetS, true)
     return when {
-      blows && !ends -> Lang.pick(", rafales fortes", ", strong gusts")
-      blows && lull -> Lang.pick(", rafales fortes par moments jusqu'à $to", ", strong gusts on and off until $to")
-      blows -> Lang.pick(", rafales fortes jusqu'à $to", ", strong gusts until $to")
-      strong.size == 1 -> Lang.pick(", rafales fortes vers $from", ", strong gusts around $from")
-      !ends -> Lang.pick(", rafales fortes dès $from", ", strong gusts from $from")
-      lull -> Lang.pick(", rafales fortes entre $from et $to", ", strong gusts between $from and $to")
+      w.from <= now && !w.ends -> Lang.pick(", rafales fortes", ", strong gusts")
+      w.from <= now && w.lull -> Lang.pick(", rafales fortes par moments jusqu'à $to", ", strong gusts on and off until $to")
+      w.from <= now -> Lang.pick(", rafales fortes jusqu'à $to", ", strong gusts until $to")
+      w.to - w.from <= 3600 -> Lang.pick(", rafales fortes vers $from", ", strong gusts around $from")
+      !w.ends -> Lang.pick(", rafales fortes dès $from", ", strong gusts from $from")
+      w.lull -> Lang.pick(", rafales fortes entre $from et $to", ", strong gusts between $from and $to")
       else -> Lang.pick(", rafales fortes de $from à $to", ", strong gusts from $from to $to")
     }
   }

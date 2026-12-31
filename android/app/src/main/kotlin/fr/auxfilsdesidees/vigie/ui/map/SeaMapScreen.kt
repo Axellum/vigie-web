@@ -1360,7 +1360,7 @@ private fun SheetView(
         is SeaMapViewModel.Sheet.Ski ->
           if (nearby != null) {
             SheetWarnings(sheet.place, viewModel)
-            SkiSheetBody(sheet.area, nearby, followed, onStar)
+            SkiSheetBody(sheet.area, nearby)
           } else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.Town -> {
           val beachSpot = sheet.beachSpotId?.let(viewModel::spot)
@@ -1393,11 +1393,10 @@ private fun SheetView(
 }
 
 /**
- * A ski area sheet backed by the existing Slopes view (`SkiBoardView`). The view draws a star of its own: it is the
- * sheet's ([followed], [onStar]), so that the two stars of the sheet say and do the same thing.
+ * A ski area sheet backed by the existing Slopes view (`SkiBoardView`), without its name and its star: the head of the sheet has them.
  */
 @Composable
-private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boolean, onStar: () -> Unit) {
+private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel) {
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val base = nearby.baseUrl
@@ -1421,8 +1420,9 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
   val foot = footAsk?.let { reads[it.first].of<PointNow>() }
   SkiBoardView(
     area = area,
-    kept = followed,
-    onStar = onStar,
+    kept = false,
+    onStar = {},
+    named = false,
     top = top,
     foot = foot,
     status = status,
