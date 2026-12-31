@@ -317,7 +317,8 @@ test('in the afternoon the answer is that of tomorrow, once its bulletin is out'
 	await expect(block).toContainText(/de 14\sh à 17\sh/);
 	await comeBack(at(15));
 	await expect(block).toContainText('demain');
-	await expect(block).toContainText('Bulletin d’avalanche pas lu');
+	// That of today was read: only that of tomorrow is wanting, and the page does not call it unread.
+	await expect(block).toContainText('Bulletin d’avalanche de demain pas encore connu');
 	say.until = at(42);
 	await comeBack(at(16.5));
 	await expect(block).toHaveAttribute('data-answer', 'yes');
