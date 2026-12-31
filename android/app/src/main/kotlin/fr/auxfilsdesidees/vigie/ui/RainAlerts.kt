@@ -9,7 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -20,17 +19,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,10 +53,9 @@ import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.RainAlert
 import fr.auxfilsdesidees.vigie.data.SkiArea
-import fr.auxfilsdesidees.vigie.notify.Bells
+import fr.auxfilsdesidees.vigie.notify.RuleSeen
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
-import java.util.TimeZone
 
 // The rain alerts of the app (lot 3 of the plan of the alerts, sketches chosen by the author on 30/11/2026): the bell of the
 // head of the card opens « Mes alertes » (B1), « + Nouvelle alerte » asks three questions in one sheet (C1), and the rain of
@@ -182,14 +175,14 @@ internal object AlertSheetWords {
 
   fun saveHereAddPlace(of: String): String =
     Lang.pick(
-      "Ajoutez un lieu dans « Mes lieux » pour être prévenu $of.",
-      "Add a place in \"My places\" to get $of.",
+      "Ajoutez un lieu, dans les réglages, pour être prévenu $of.",
+      "Add a place, in the settings, to get $of.",
     )
 
   fun saveHereNoName(of: String): String =
     Lang.pick(
-      "« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux » pour être prévenu $of.",
-      "\"Here\" does not have a town name yet. Add the place in \"My places\" to get $of.",
+      "« Ici » n'a pas encore de nom de ville. Ajoutez le lieu, dans les réglages, pour être prévenu $of.",
+      "\"Here\" does not have a town name yet. Add the place, in the settings, to get $of.",
     )
 
   fun saveHereNote(name: String): String =
@@ -197,8 +190,6 @@ internal object AlertSheetWords {
       "$name rejoint vos lieux, à son point d'aujourd'hui : il ne suit plus le téléphone.",
       "$name joins your places at today's point: it no longer follows the phone.",
     )
-
-  fun back(): String = Lang.pick("Retour", "Back")
 
   fun myAlertsTitle(): String = Lang.pick("Mes alertes", "My alerts")
 
@@ -214,8 +205,6 @@ internal object AlertSheetWords {
     )
 
   fun addAlertButton(): String = Lang.pick("+ Nouvelle alerte", "+ New alert")
-
-  fun historyHeader(): String = Lang.pick("CE QU'ELLES ONT DIT · 30 JOURS", "WHAT THEY SENT · 30 DAYS")
 
   fun credits(): String =
     Lang.pick(
@@ -555,138 +544,18 @@ private val HERE_NOTE: String
 private val DENIED: String
   get() = AlertSheetWords.deniedNote()
 
-/**
- * « Mes alertes » (B1): every alert (the rain, the gusts, the hail or the aurora of a place, a slot at a spot, the snow of an area) with
- * its state as the server sees it and a switch, « + Nouvelle alerte », and what they told in 30 days. A line touched opens the
- * sheet of its place, spot or area (its settings, « Supprimer l'alerte »). The states are read from the server when the page opens; [nearby]
- * gives the ski areas kept, for a new alert of snow.
- */
+/** The line of « Mes alertes » of the rain of [f]. */
 @Composable
-internal fun AlertsScreen(viewModel: HomeViewModel, nearby: NearbyViewModel? = null, onBack: () -> Unit) {
-  val app by viewModel.app.collectAsStateWithLifecycle()
-  val bells by viewModel.bells.collectAsStateWithLifecycle()
-  LaunchedEffect(Unit) { viewModel.openAlerts() }
-  var sheet by remember { mutableStateOf<RainAsk?>(null) }
-  var spotSheet by remember { mutableStateOf<SpotAsk?>(null) }
-  var gustSheet by remember { mutableStateOf<GustAsk?>(null) }
-  var auroraSheet by remember { mutableStateOf<String?>(null) }
-  val reads = nearby?.reads?.collectAsStateWithLifecycle()?.value.orEmpty()
-  val kept = nearby?.kept?.collectAsStateWithLifecycle()?.value.orEmpty()
-  val alerted = app.choices.alerted
-  val slots = app.choices.slots
-  val snows = app.choices.snows
-  val now = System.currentTimeMillis() / 1000
-  val offset = TimeZone.getDefault().getOffset(now * 1000) / 1000
-
-  SkyPage {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), AlertSheetWords.back(), tint = VigieColors.Text) }
-      Text(AlertSheetWords.myAlertsTitle(), color = VigieColors.Text, style = MaterialTheme.typography.headlineSmall)
-    }
-    bells.rainError?.let { Text(it, color = VigieColors.Warning, style = MaterialTheme.typography.bodyMedium) }
-    Glass {
-      if (!app.choices.anyAlert) {
-        Text(AlertSheetWords.emptyTitle(), color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
-        Text(
-          AlertSheetWords.emptyBody(),
-          color = VigieColors.Text2,
-          style = MaterialTheme.typography.bodyMedium,
-        )
-      }
-      alerted.forEach { f -> AlertLine(f, Bells.ruleOf(bells.alerts, f), now, offset, viewModel) { sheet = RainAsk.Of(f.key) } }
-      app.choices.gusted.forEach { f ->
-        GustAlertLine(f, Bells.ruleOf(bells.alerts, f, Bells.GUSTS_SOON), now, offset, viewModel) { gustSheet = GustAsk(f.key) }
-      }
-      app.choices.hailed.forEach { f ->
-        HailAlertLine(f, Bells.ruleOf(bells.alerts, f, Bells.HAIL_SOON), now, offset, viewModel) { gustSheet = GustAsk(f.key) }
-      }
-      app.choices.auroras.forEach { f ->
-        AuroraAlertLine(f, Bells.ruleOf(bells.alerts, f, Bells.AURORA_VISIBLE), now, offset, viewModel) { auroraSheet = f.key }
-      }
-      slots.forEach { a ->
-        SlotAlertLine(a, Bells.ruleOf(bells.alerts, a), now, offset, viewModel) { spotSheet = SpotAsk.Slot(a.target, a.activity) }
-      }
-      snows.forEach { a -> SnowAlertLine(a, Bells.ruleOf(bells.alerts, a), now, offset, viewModel) { spotSheet = SpotAsk.Snow(a.target, a.topM) } }
-    }
-    AmberButton(AlertSheetWords.addAlertButton()) { sheet = RainAsk.New }
-    val history = bells.alerts?.history.orEmpty().filter { it.kind in TOLD_KINDS }
-    if (history.isNotEmpty()) {
-      Text(AlertSheetWords.historyHeader(), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
-      Glass {
-        history.forEach { e ->
-          Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Text(RainWords.toldWhen(e.toldUtc, now, offset), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall, modifier = Modifier.widthIn(min = 92.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-              "${e.place} · ${
-                when (e.kind) {
-                  Bells.RAIN_SOON -> RainWords.toldWhat(e, offset)
-                  Bells.GUSTS_SOON,
-                  Bells.HAIL_SOON -> GustWords.toldWhat(e, offset)
-                  Bells.AURORA_VISIBLE -> AuroraWords.toldWhat(e, offset)
-                  else -> SpotWords.toldWhat(e, offset)
-                }
-              }",
-              color = VigieColors.Text,
-              style = MaterialTheme.typography.bodySmall,
-              modifier = Modifier.weight(1f),
-            )
-          }
-        }
-      }
-    }
-    Credits(AlertSheetWords.credits())
-  }
-  sheet?.let { RainAlertSheet(viewModel, it, keptAreas(reads, kept)) { sheet = null } }
-  spotSheet?.let { SpotAlertSheet(viewModel, it) { spotSheet = null } }
-  gustSheet?.let { GustHailSheet(viewModel, it) { gustSheet = null } }
-  auroraSheet?.let { AuroraSheet(viewModel, it) { auroraSheet = null } }
-}
-
-/** The kinds « Ce qu'elles ont dit » shows. */
-private val TOLD_KINDS =
-  setOf(Bells.RAIN_SOON, Bells.GUSTS_SOON, Bells.HAIL_SOON, Bells.AURORA_VISIBLE, Bells.ACTIVITY_SLOT, Bells.FRESH_SNOW)
-
-@Composable
-private fun AlertLine(f: FollowedPlace, rule: fr.auxfilsdesidees.vigie.notify.RuleSeen?, now: Long, offset: Int, viewModel: HomeViewModel, onOpen: () -> Unit) {
+internal fun RainAlertLine(f: FollowedPlace, rule: RuleSeen?, now: Long, offset: Int, viewModel: HomeViewModel, onOpen: () -> Unit) {
   val alert = f.rain ?: return
-  val state = RainWords.state(alert, rule, now, offset)
-  val dot =
-    when (state.kind) {
-      RainWords.Kind.On -> VigieColors.Good
-      RainWords.Kind.Paused -> VigieColors.Orange
-      RainWords.Kind.Off,
-      RainWords.Kind.Waiting -> VigieColors.Text3
-    }
-  Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpen).heightIn(min = 56.dp).padding(vertical = 4.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Box(Modifier.size(32.dp).background(VigieColors.Rain.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
-      Icon(painterResource(DROP), contentDescription = null, tint = VigieColors.Rain, modifier = Modifier.size(18.dp))
-    }
-    Spacer(Modifier.width(10.dp))
-    Column(Modifier.weight(1f)) {
-      Text(RainWords.title(f.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-      Text(RainWords.lead(alert.leadMinutes), color = VigieColors.Text2, style = MaterialTheme.typography.bodySmall)
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(7.dp).background(dot, CircleShape))
-        Spacer(Modifier.width(6.dp))
-        Text(state.text, color = VigieColors.Text2, style = MaterialTheme.typography.bodySmall)
-      }
-    }
-    Switch(
-      checked = alert.on,
-      onCheckedChange = { viewModel.setRain(f.key, alert.copy(on = it)) },
-      colors =
-        SwitchDefaults.colors(
-          checkedThumbColor = VigieColors.OnPill,
-          checkedTrackColor = VigieColors.Accent,
-          checkedBorderColor = VigieColors.Accent,
-          uncheckedThumbColor = VigieColors.Text3,
-          uncheckedTrackColor = VigieColors.Track,
-          uncheckedBorderColor = VigieColors.Track,
-        ),
-    )
-  }
+  AlertRow(
+    icon = DROP,
+    tint = VigieColors.Rain,
+    title = RainWords.title(f.place.label),
+    rule = RainWords.lead(alert.leadMinutes),
+    state = RainWords.state(alert, rule, now, offset),
+    on = alert.on,
+    onSwitch = { viewModel.setRain(f.key, alert.copy(on = it)) },
+    onOpen = onOpen,
+  )
 }

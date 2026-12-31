@@ -101,13 +101,13 @@
     <string name="place_remove_title">Retirer %1$s ?</string>
     <string name="place_remove_text">Ses spots et ses alertes sur ce téléphone partent avec lui. S\'il est dans votre compte Vigie, il en sort aussi, et ses alertes réglées sur le site s\'arrêtent. La maison du compte, elle, y reste.</string>
     <string name="place_remove_confirm">Retirer</string>
-    <string name="places_header">Lieux suivis</string>
     <string name="places_hint">Le lieu touché est celui de l\'Accueil, des Heures et de la Mer. Sur l\'Accueil, glissez pour passer d\'un lieu à l\'autre, ou touchez son nom. Le crayon change le nom et l\'icône d\'un lieu ; la maison en fait ma maison, mise en tête de la liste. La poignée change leur ordre.</string>
     <string name="place_shown">affiché</string>
     <string name="place_remove">Retirer %1$s</string>
     <string name="place_add">Ajouter un lieu</string>
-    <string name="place_add_hint">Les spots les plus proches (moins de 60 km, trois au plus) le suivent d\'office ; changez-les ensuite ici.</string>
+    <string name="place_add_hint">Les spots les plus proches (moins de 60 km, trois au plus) le suivent d\'office ; changez-les ensuite dans « Plages et spots ».</string>
     <string name="place_exists">Ce lieu est déjà suivi.</string>
+    <string name="spots_title">Plages et spots</string>
     <string name="spots_header">Spots suivis %1$s</string>
     <string name="spots_star_hint">La courbe marque le spot dessiné dans la frise (onglet Heures).</string>
     <string name="spots_none">Aucun spot suivi : la frise montre la météo seule.</string>
@@ -119,9 +119,12 @@
     <string name="spot_remove">Ne plus suivre %1$s</string>
     <string name="spot_add">Suivre %1$s</string>
     <string name="ski_area_kind">Domaine skiable</string>
-    <string name="ski_areas_header">Domaines skiables %1$s</string>
-    <string name="ski_areas_hint">Les domaines suivis apparaissent en tête dans l\'onglet Pistes (et dans Mes alertes pour la neige fraîche).</string>
-    <string name="ski_areas_none">Aucun domaine skiable gardé : le plus proche s\'affiche dans Pistes.</string>
+    <string name="ski_areas_title">Domaines skiables</string>
+    <string name="ski_areas_followed">Suivis</string>
+    <string name="ski_areas_far">Aucun domaine skiable %1$s.</string>
+    <string name="ski_areas_reading">Lecture des domaines…</string>
+    <string name="ski_areas_hint">Les domaines suivis apparaissent en tête dans l\'onglet Pistes, et dans « Alertes » pour la neige fraîche.</string>
+    <string name="ski_areas_none">Aucun domaine skiable suivi : le plus proche s\'affiche dans Pistes.</string>
     <string name="ski_areas_add_header">Ajouter un domaine skiable %1$s</string>
     <string name="ski_areas_sea_hint">Des spots mer sont suivis sur ce lieu : retirez-les pour afficher l\'onglet Pistes.</string>
     <string name="spots_show_far">Afficher les spots mer (%1$s)</string>
@@ -186,7 +189,7 @@
     <string name="bell_circle">Les alertes qui touchent un cercle de 10 km autour du lieu.</string>
     <string name="bell_close">Fermer</string>
     <string name="notify_header">Notifications</string>
-    <string name="notify_none">Touchez la cloche d\'un lieu pour être prévenu de ses vigilances et alertes.</string>
+    <string name="notify_none">Touchez un lieu pour être prévenu de ses vigilances et alertes officielles.</string>
     <string name="notify_busy">Envoi des cloches à Vigie…</string>
     <plurals name="notify_on">
         <item quantity="one">Vigie prévient ce téléphone pour %1$d lieu.</item>
@@ -408,7 +411,7 @@
     <string name="tab_ski">Pistes</string>
     <string name="travel_later">Plus tard</string>
     <string name="travel_ok">D\'accord</string>
-    <string name="travel_denied">Notifications refusées : pas de cloche. Vous pourrez les autoriser dans « Mes lieux », « Son et vibreur ».</string>
+    <string name="travel_denied">Notifications refusées : pas de cloche. Vous pourrez les autoriser dans « Alertes », « Son et vibreur ».</string>
     <string name="travel_back_title">Vous êtes rentrés ?</string>
     <string name="travel_back_stop">Arrêter</string>
     <string name="travel_back_keep">Garder</string>
@@ -522,13 +525,12 @@
     <string name="route_save_ephemeral">Ce trajet vélo provisoire ne peut pas être enregistré durablement.</string>
     <string name="route_save_outdated">Ce trajet a changé depuis son calcul. Pour l\'enregistrer, recalculez-le, sans laisser d\'étape vide.</string>
     <string name="route_save_outdated_trace">Ce trajet a changé depuis l\'import de la trace. Pour enregistrer cette trace, importez-la à nouveau : recalculer le trajet la remplacerait.</string>
-    <string name="route_save_full">Vous avez déjà le nombre maximal de trajets. Supprimez-en un dans « Mes lieux ».</string>
+    <string name="route_save_full">Vous avez déjà le nombre maximal de trajets. Supprimez-en un dans les réglages, à « Trajets réguliers ».</string>
     <string name="route_save_invalid">Le serveur de Vigie a refusé ce trajet. Vérifiez l\'heure de départ, par exemple 08:00.</string>
-    <string name="route_save_signed_out">Votre session a expiré : reconnectez-vous dans « Mes lieux ».</string>
+    <string name="route_save_signed_out">Votre session a expiré : reconnectez-vous dans les réglages, à « Compte et confidentialité ».</string>
     <string name="route_save_offline">Pas de réponse du serveur de Vigie. Vérifiez la connexion, puis réessayez.</string>
     <string name="route_save_failed">Ce trajet n\'a pas pu être enregistré. Réessayez plus tard.</string>
     <string name="route_save_no_notify">Les notifications doivent être disponibles pour créer une alerte sans compte.</string>
-    <string name="routes_header">Mes trajets réguliers</string>
     <string name="routes_empty">Aucun trajet régulier enregistré. Créez-en un depuis la carte (bouton Trajet).</string>
     <string name="routes_anonymous_warning">Sans compte Vigie, vos trajets et alertes sont supprimés après 60 jours sans ouvrir l\'application.</string>
     <string name="routes_delete">Supprimer %1$s</string>
@@ -539,12 +541,16 @@
     <string name="routes_home_card_open">Voir</string>
     <!-- The page « Affichage de l'Accueil » (the card's settings of 2026-12-13, vigie-api #275). -->
     <string name="look_title">Accueil</string>
-    <string name="look_hours">Dessin des heures</string>
-    <string name="look_days">Dessin des jours</string>
+    <string name="look_drawing">Dessin</string>
+    <string name="look_how_many">Durée</string>
+    <string name="look_strip">%1$s, %2$s</string>
+    <plurals name="look_hours_long"><item quantity="one">%1$d heure</item><item quantity="many">%1$d heures</item><item quantity="other">%1$d heures</item></plurals>
+    <plurals name="look_days_long"><item quantity="one">%1$d jour</item><item quantity="many">%1$d jours</item><item quantity="other">%1$d jours</item></plurals>
     <string name="look_clouds">Nuages</string>
     <string name="look_classic">Classique</string>
     <string name="look_sky">Ciel dessiné</string>
     <string name="look_sky_title">Ciel dessiné</string>
+    <string name="look_sky_both">Le ciel dessiné est le même pour les heures et pour les jours.</string>
     <string name="look_sky_rain">Pluie</string>
     <string name="look_rain_veil">Voile bleu sous l\'arc du soleil</string>
     <string name="look_rain_ribbon">Ruban sous le ciel</string>
@@ -555,8 +561,9 @@
     <string name="look_wind_line">Courbe et rafales</string>
     <string name="look_sky_animation">Pluie et éclair animés</string>
     <string name="look_sky_animation_hint">Les gouttes tombent lentement jusqu\'au sol, l\'éclair illumine le nuage de temps en temps ; rien ne bouge si le téléphone demande moins d\'animations.</string>
-    <string name="look_blocks">Blocs</string>
+    <string name="look_blocks">Ce que l\'Accueil montre</string>
     <string name="look_block_go">J\'y vais ou pas ? (plage, montagne, trajet)</string>
+    <string name="look_block_go_name">J\'y vais ou pas ?</string>
     <string name="look_block_now">Maintenant et ses jauges</string>
     <string name="look_block_sky_band">Soleil et lune</string>
     <string name="look_block_rain_hour">Pluie de l\'heure (ou orage)</string>
@@ -591,6 +598,7 @@
     <string name="line_freezing">Gel dès</string>
     <string name="line_nothing">pas de prévision ce jour-là</string>
     <string name="lines_title">Les lignes de « Jour et heures »</string>
+    <plurals name="lines_count"><item quantity="one">%1$d ligne</item><item quantity="many">%1$d lignes</item><item quantity="other">%1$d lignes</item></plurals>
     <string name="lines_no_beach">Houle et marée : choisir d\'abord une plage pour ce lieu.</string>
     <string name="lines_add">Ajouter une ligne</string>
     <string name="lines_at_now">maintenant</string>
@@ -608,14 +616,10 @@
     <string name="colors_open">Couleurs</string>
     <string name="colors_intro">Le thème de toutes les pages de l\'appli. Le ciel dessiné de l\'Accueil reste un ciel de nuit ou de jour, quel que soit le thème.</string>
     <string name="colors_sky">Ciel Vigie</string>
-    <string name="colors_sky_tag">le ciel bleu, par défaut</string>
     <string name="colors_night">Nuit</string>
-    <string name="colors_night_tag">sombre</string>
     <string name="colors_light">Clair</string>
-    <string name="colors_light_tag">clair, en plein soleil</string>
-    <string name="colors_you">Material You</string>
-    <string name="colors_you_tag">couleurs du fond d\'écran</string>
-    <string name="colors_mode">Clair ou sombre (Material You)</string>
+    <string name="colors_you">Fond d\'écran</string>
+    <string name="colors_mode">Clair ou sombre</string>
     <string name="colors_mode_system">Comme le téléphone</string>
     <string name="colors_mode_light">Clair</string>
     <string name="colors_mode_dark">Sombre</string>
@@ -660,7 +664,7 @@
     <string name="map_kept">« %1$s » est dans vos lieux : son Accueil, sa cloche et les widgets.</string>
     <string name="map_kept_exists">Un lieu suivi est déjà à ce point.</string>
     <string name="map_pick_hint">Appui long : garder ou ouvrir ce point</string>
-    <string name="places_menu">Mes lieux : choisir le lieu affiché</string>
+    <string name="places_menu">Choisir le lieu affiché</string>
     <string name="places_put">Poser un lieu sur la carte</string>
     <string name="places_manage">Gérer mes lieux</string>
     <string name="route_remove_stop">Retirer l\'étape %1$d</string>
@@ -728,19 +732,34 @@
     <string name="map_credits_tides_ports">Heures des ports, écarts et coefficients · calcul Vigie</string>
     <string name="map_credits_short_tides">Marées</string>
     <!-- The settings (sketch 4B, 2026-12-22): the headings of the Home Assistant card, in its order. -->
-    <string name="places_title">Mes lieux</string>
+    <string name="places_title">Lieux</string>
+    <string name="places_alerts">Alertes de ces lieux</string>
+    <plurals name="places_followed"><item quantity="one">%1$d suivi</item><item quantity="many">%1$d suivis</item><item quantity="other">%1$d suivis</item></plurals>
+    <string name="places_followed_none">aucun</string>
     <string name="appearance_title">Apparence</string>
     <string name="pages_title">Pages</string>
-    <plurals name="settings_places"><item quantity="one">%1$d lieu</item><item quantity="many">%1$d lieux</item><item quantity="other">%1$d lieux</item></plurals>
     <plurals name="settings_spots"><item quantity="one">%1$d plage</item><item quantity="many">%1$d plages</item><item quantity="other">%1$d plages</item></plurals>
-    <string name="settings_blocks">Blocs et leur ordre</string>
-    <string name="settings_blocks_count">%1$d sur %2$d</string>
-    <string name="settings_pages">Lesquelles, dans quel ordre</string>
     <string name="settings_alerts">Alertes</string>
-    <string name="settings_alerts_none">aucune</string>
-    <plurals name="settings_alerts_on"><item quantity="one">%1$d active</item><item quantity="many">%1$d actives</item><item quantity="other">%1$d actives</item></plurals>
-    <string name="settings_advanced">Avancé</string>
-    <string name="settings_advanced_what">unités, repos</string>
+    <plurals name="settings_alerts_on"><item quantity="one">%1$d alerte</item><item quantity="many">%1$d alertes</item><item quantity="other">%1$d alertes</item></plurals>
+    <plurals name="settings_belled"><item quantity="one">%1$d lieu prévenu</item><item quantity="many">%1$d lieux prévenus</item><item quantity="other">%1$d lieux prévenus</item></plurals>
+    <string name="settings_alerts_none">Aucune</string>
+    <plurals name="settings_home_blocks"><item quantity="one">%1$d bloc</item><item quantity="many">%1$d blocs</item><item quantity="other">%1$d blocs</item></plurals>
+    <string name="settings_home_style">dessin %1$s</string>
+    <string name="settings_home_styles">dessins %1$s et %2$s</string>
+    <string name="settings_pages_what">Barre, page d\'ouverture, Détails, Mer</string>
+    <string name="settings_appearance_what">Couleurs, icônes, taille du texte</string>
+    <string name="settings_account">Compte et confidentialité</string>
+    <string name="settings_signed_in">Connecté</string>
+    <string name="settings_signed_out">Pas connecté</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="alerts_official">Vigilances officielles</string>
+    <string name="alerts_routes">Trajets réguliers</string>
+    <string name="alerts_routes_none">aucun</string>
+    <string name="alerts_told">Déjà reçues</string>
+    <string name="alerts_told_days">30 jours</string>
+    <string name="alerts_told_hint">Ce que vos alertes ont dit en 30 jours. Les vigilances officielles n\'y sont pas gardées.</string>
+    <string name="alerts_told_reading">Lecture des alertes…</string>
+    <string name="alerts_told_none">Rien en 30 jours.</string>
     <!-- The consent to the crash reports (2026-12-29): asked once, changed in the settings. Nothing leaves without a yes. -->
     <string name="privacy_title">Confidentialité</string>
     <string name="privacy_page">Page de confidentialité du site</string>
@@ -749,14 +768,12 @@
     <string name="crash_why">Avec un oui, quand Vigie s\'arrête d\'un coup, un rapport part chez Google (Firebase Crashlytics) pour corriger l\'erreur.</string>
     <string name="crash_what">Il contient l\'erreur, l\'état du téléphone (modèle, version d\'Android, mémoire, batterie, langue, réseau), la version de l\'appli et un identifiant tiré au hasard. Vigie n\'y met ni vos lieux ni votre compte.</string>
     <string name="crash_settings">Même sans plantage, l\'appli lit parfois les réglages de cet outil chez Google et y enregistre un identifiant tiré au hasard.</string>
-    <string name="crash_change">Sans « oui », rien de tout cela ne part. Vous pourrez changer d\'avis dans les réglages, à « Confidentialité ».</string>
+    <string name="crash_change">Sans « oui », rien de tout cela ne part. Vous pourrez changer d\'avis dans les réglages, à « Compte et confidentialité ».</string>
     <string name="crash_yes">Oui</string>
     <string name="crash_no">Non</string>
     <string name="crash_hint">Éteint, rien de ce qui suit ne part. Allumé, quand Vigie s\'arrête d\'un coup, un rapport part chez Google (Firebase Crashlytics) pour corriger l\'erreur.</string>
-    <string name="settings_terms">Conditions d\'utilisation</string>
-    <string name="settings_terms_site">sur le site</string>
+    <string name="settings_terms">Conditions</string>
     <string name="settings_source">Code source</string>
-    <string name="settings_source_licence">libre, AGPL</string>
     <string name="look_preview">Aperçu · %1$s</string>
     <string name="look_hours_shown">%1$d h</string>
     <string name="look_days_shown">%1$d j</string>
@@ -764,44 +781,40 @@
     <string name="order_move">Déplacer %1$s</string>
     <string name="order_up">Monter</string>
     <string name="order_down">Descendre</string>
-    <string name="look_details_title">Page Détails</string>
-    <string name="look_details_full">Tout garder dans les détails</string>
-    <string name="look_details_full_hint">Éteint, une seule carte dit ce qui vient dans les prochaines heures, et un seul dessin montre la pluie proche. Allumé, tout reste\u00A0: la pluie jusqu\'à midi, l\'heure par 5 minutes, les quarts d\'heure et le soleil par jour.</string>
-    <string name="look_sea_title">Page Mer</string>
-    <string name="look_sea_table">Tableau heure par heure</string>
-    <string name="look_sea_table_hint">Dans les onglets Plage et Vent, chaque heure en chiffres : le vent, les rafales, les vagues et la marée, avec l\'air et la pluie dans Plage, la direction du vent dans Vent. Il suit l\'heure choisie sur la frise.</string>
-    <string name="tap_title">Ce qu\'ouvre un toucher</string>
-    <string name="tap_strip">Sur une heure ou un jour</string>
-    <string name="tap_rain">Sur la pluie</string>
+    <string name="look_details_full">Détails : toujours tout montrer</string>
+    <string name="look_details_full_hint">Sinon, une carte dit ce qui vient dans les prochaines heures et un seul dessin montre la pluie proche.</string>
+    <string name="look_sea_table">Mer : tableau heure par heure</string>
+    <string name="look_sea_table_hint">Onglets Plage et Vent : le vent, les vagues et la marée de chaque heure, en chiffres.</string>
+    <string name="tap_strip">Toucher une heure ou un jour ouvre</string>
+    <string name="tap_rain">Toucher la pluie ouvre</string>
     <string name="tap_day">La journée</string>
     <string name="tap_details">Les Détails</string>
     <string name="tap_nothing">Rien</string>
     <string name="icons_title">Icônes</string>
-    <string name="icons_meridien">Méridien</string>
-    <string name="icons_line">Trait</string>
-    <string name="icons_duo">Duo</string>
-    <string name="icons_badge">Pastille</string>
-    <string name="icons_hint">Les widgets et la carte gardent les icônes Méridien.</string>
-    <string name="pages_bar">Pages de la barre</string>
+    <string name="icons_meridien">Pleines</string>
+    <string name="icons_line">Au trait</string>
+    <string name="icons_duo">Deux tons</string>
+    <string name="icons_badge">Pastilles</string>
+    <string name="icons_hint">Les widgets et la carte gardent les icônes pleines.</string>
+    <string name="pages_bar">Dans la barre</string>
     <string name="pages_sea">Mer, Plages ou Pistes</string>
     <string name="pages_hint">L\'Accueil reste toujours. Une page qui n\'existe pas pour un lieu ne s\'y affiche pas ; une page retirée revient si une alerte l\'ouvre.</string>
     <string name="pages_start">Page d\'ouverture</string>
     <string name="idle_title">Écran au repos</string>
-    <string name="idle_what">Quand personne n\'y touche</string>
-    <string name="idle_stay">Rester sur la page</string>
-    <string name="idle_return">Revenir à la page d\'ouverture</string>
-    <string name="idle_cycle">Faire défiler les pages, 20 secondes chacune</string>
+    <string name="idle_stay">Rester</string>
+    <string name="idle_return">Revenir à l\'ouverture</string>
+    <string name="idle_cycle">Faire défiler</string>
     <string name="idle_after">Au bout de</string>
     <string name="idle_minutes">%1$d min</string>
-    <string name="idle_hint">Seulement tant que l\'écran est allumé, sur les pages de la barre.</string>
+    <string name="idle_hint">Quand personne n\'y touche, tant que l\'écran est allumé, sur les pages de la barre. En défilant, chaque page reste 20 secondes.</string>
     <string name="text_title">Taille du texte</string>
     <string name="size_normal">Normale</string>
     <string name="text_large">Grande</string>
     <string name="text_larger">Très grande</string>
-    <string name="comfort_title">Taille et place</string>
-    <string name="room_title">Densité</string>
-    <string name="room_compact">Compacte</string>
-    <string name="room_airy">Aérée</string>
+    <string name="room_title">Espacement</string>
+    <string name="room_normal">Normal</string>
+    <string name="room_compact">Serré</string>
+    <string name="room_airy">Aéré</string>
     <string name="motion_title">Animations</string>
     <string name="motion_auto">Selon les autres réglages</string>
     <string name="motion_none">Aucune</string>
@@ -810,6 +823,8 @@
     <string name="units_wind">Vent</string>
     <string name="units_temp">Température</string>
     <string name="units_height">Vagues et marée</string>
+    <string name="units_metres">mètres</string>
+    <string name="units_feet">pieds</string>
     <string name="units_hint">La pluie reste en millimètres et les altitudes en mètres. Les couleurs et les alertes ne changent pas ; les notifications restent en km/h.</string>
     <string name="widget_keep_title">Tenir ce widget à jour</string>
     <string name="widget_keep_saver">En économie de batterie, Android arrête les mises à jour des widgets. Pour les garder, ouvrez les réglages de l\'appli, puis « Batterie », et choisissez l\'utilisation sans restriction.</string>

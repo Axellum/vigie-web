@@ -12,8 +12,17 @@ import kotlinx.serialization.Serializable
 /** « Réglages », opened by the gear. */
 @Serializable data object Settings : NavKey
 
-/** « Mes lieux », in the settings, and from the menu of the places and « Choisir des spots ». */
+/** « Lieux », in the settings, and from the menu of the places. */
 @Serializable data object PlacesPage : NavKey
+
+/** « Ajouter un lieu », from « Lieux » and from the menu of the places. */
+@Serializable data object AddPlacePage : NavKey
+
+/** « Plages et spots », from « Lieux » and from « Choisir des spots ». */
+@Serializable data object SpotsPage : NavKey
+
+/** « Domaines skiables », from « Lieux ». */
+@Serializable data object SkiAreasPage : NavKey
 
 /** « Pages », in the settings. */
 @Serializable data object PagesPage : NavKey
@@ -21,8 +30,20 @@ import kotlinx.serialization.Serializable
 /** « Accueil », in the settings. */
 @Serializable data object HomeLookPage : NavKey
 
+/** « Heures » or « Jours » ([days]), from « Accueil »: how that strip is drawn. */
+@Serializable data class StripPage(val days: Boolean) : NavKey
+
+/** The lines of « Jour et heures », from « Accueil ». */
+@Serializable data object LinesPage : NavKey
+
 /** « Apparence », in the settings. */
 @Serializable data object AppColorsPage : NavKey
+
+/** « Unités », in the settings. */
+@Serializable data object UnitsPage : NavKey
+
+/** « Compte et confidentialité », in the settings. */
+@Serializable data object AccountPage : NavKey
 
 /** The official warnings of the place shown, in full (opened from the banner of the Accueil, or by a notification). */
 @Serializable data object WarningsPage : NavKey
@@ -36,8 +57,14 @@ import kotlinx.serialization.Serializable
 /** The sea map (the site's `/sea`), opened by the map button of the head of the card. */
 @Serializable data object MapPage : NavKey
 
-/** « Mes alertes », opened by the bell of the head of the card. */
+/** « Alertes », in the settings, opened by the bell of the head of the card too. */
 @Serializable data object AlertsPage : NavKey
+
+/** « Déjà reçues », from « Alertes »: what the alerts told in 30 days. */
+@Serializable data object ToldPage : NavKey
+
+/** « Trajets réguliers », from « Alertes ». */
+@Serializable data object RoutesPage : NavKey
 
 /**
  * A followed place to show at once ([fr.auxfilsdesidees.vigie.data.FollowedPlace.key]): a widget touched opens the tabs on

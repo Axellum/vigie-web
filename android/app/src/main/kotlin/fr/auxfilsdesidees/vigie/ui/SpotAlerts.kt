@@ -24,8 +24,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -461,19 +459,7 @@ internal fun AlertRow(icon: Int, tint: Color, title: String, rule: String, state
         Text(state.text, color = VigieColors.Text2, style = MaterialTheme.typography.bodySmall)
       }
     }
-    Switch(
-      checked = on,
-      onCheckedChange = onSwitch,
-      colors =
-        SwitchDefaults.colors(
-          checkedThumbColor = VigieColors.OnPill,
-          checkedTrackColor = VigieColors.Accent,
-          checkedBorderColor = VigieColors.Accent,
-          uncheckedThumbColor = VigieColors.Text3,
-          uncheckedTrackColor = VigieColors.Track,
-          uncheckedBorderColor = VigieColors.Track,
-        ),
-    )
+    GreenSwitch(on, onChange = onSwitch)
   }
 }
 

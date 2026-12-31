@@ -84,7 +84,7 @@ internal fun skiAreaOf(place: FollowedPlace, nearby: NearbyViewModel): SkiArea? 
 private val STAY_NOW = setOf(HomeBlock.Water, HomeBlock.Avalanches, HomeBlock.FreshSnow)
 
 /** What a page of the Accueil opens from its blocks; null: nothing (the small Accueil of the settings). */
-internal class HomeOpens(val hours: () -> Unit, val fourth: () -> Unit, val places: () -> Unit, val trip: (SavedRoute, leavesUtc: Long?) -> Unit, val beach: (FollowedBeach) -> Unit, val area: (FollowedArea) -> Unit)
+internal class HomeOpens(val hours: () -> Unit, val fourth: () -> Unit, val spots: () -> Unit, val trip: (SavedRoute, leavesUtc: Long?) -> Unit, val beach: (FollowedBeach) -> Unit, val area: (FollowedArea) -> Unit)
 
 /** The answers of « J'y vais ou pas ? » to draw, and the trip it tells of ([GoBlock.told]). */
 private class GoShown(val cards: List<GoBlock.Card>, val trip: SavedRoute? = null)
@@ -399,9 +399,9 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
             // A place without a beach followed has no line of the sea; one line stays whatever was picked.
             val lines = look.lines.filter { spot != null || (it.family != BlockFamily.Sea && it.family != BlockFamily.Surf) }.ifEmpty { HourLine.START }
             DayHoursBlock(state, chosen, lines, beach, short = opens == null, top = top, foot = foot)
-            if (choose && seaBlocks.isEmpty()) AccentAction(R.drawable.ic_add, stringResource(R.string.home_choose_beach), opens?.places ?: {})
+            if (choose && seaBlocks.isEmpty()) AccentAction(R.drawable.ic_add, stringResource(R.string.home_choose_beach), opens?.spots ?: {})
           }
-        choose && block == seaBlocks.firstOrNull() -> Box(modifier) { AccentAction(R.drawable.ic_add, stringResource(R.string.home_choose_beach), opens?.places ?: {}) }
+        choose && block == seaBlocks.firstOrNull() -> Box(modifier) { AccentAction(R.drawable.ic_add, stringResource(R.string.home_choose_beach), opens?.spots ?: {}) }
         block == HomeBlock.Swell && beach != null && (then == null || SeaBoard.seaTiles(beach, then).isNotEmpty()) ->
           SwellBlock(beach, SeaBoard.shortName(beach.spot.name), then ?: now, if (openSea != null) modifier.clickable(role = Role.Button, onClick = openSea) else modifier)
         else -> {

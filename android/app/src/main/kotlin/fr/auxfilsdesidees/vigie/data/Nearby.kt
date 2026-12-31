@@ -142,6 +142,16 @@ data class BeachTide(
 
 /** Reads the answers of the fourth tab, as tolerant as [VigieParser]: a missing field becomes null, never a guess. */
 object NearbyParser {
+  /** The ids of the ski areas begin so (« ski-avoriaz-b83a »); the beaches kept with them have none of it. */
+  private const val AREA = "ski-"
+
+  /** Whether the id kept [id] is that of a ski area, not of a beach. */
+  fun isArea(id: String): Boolean = id.startsWith(AREA)
+
+  /** The name an [id] of a ski area gives away, for one that was not read: « ski-la-clusaz-74f9 », « La clusaz ». */
+  fun areaName(id: String): String =
+    id.removePrefix(AREA).replace(Regex("-[0-9a-f]{4}$"), "").replace('-', ' ').replaceFirstChar { it.uppercase() }
+
   fun beaches(text: String): Catalogue<NearBeach> {
     val root = Json.parseToJsonElement(text).obj()
     val items =

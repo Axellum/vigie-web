@@ -8,7 +8,7 @@ import fr.auxfilsdesidees.vigie.data.WindUnit
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 
 /**
- * The units the figures are written in (« Avancé », in the settings). Every value stays in km/h, °C and metres in the app, where the
+ * The units the figures are written in (« Unités », in the settings). Every value stays in km/h, °C and metres in the app, where the
  * colours, the thresholds and the words are decided: only what is written goes through here, as in the Home Assistant card.
  */
 object Units {
