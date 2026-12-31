@@ -173,7 +173,7 @@
 		{"name": "Yport", "kind": "cliff", "lat": 49.74, "lon": 0.309, "itself": true},
 		{"name": "Fécamp", "kind": "cliff", "lat": 49.761, "lon": 0.36, "itself": false},
 		{"name": "Ambleteuse", "kind": "opale", "lat": 50.806, "lon": 1.6, "itself": true},
-		{"name": "Foncillon, in Royan", "kind": "town", "lat": 45.619, "lon": -1.0334, "itself": false}
+		{"name": "Foncillon, in Royan", "kind": "town", "lat": 45.619, "lon": -1.033, "itself": false}
 	],
 	"mountainsThemselves": [
 		{"name": "La Féclaz", "kind": "gentle", "lat": 45.641, "lon": 5.985, "itself": true},
