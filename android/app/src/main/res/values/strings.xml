@@ -120,9 +120,10 @@
     <string name="spot_add">Suivre %1$s</string>
     <string name="ski_area_kind">Domaine skiable</string>
     <string name="ski_areas_title">Domaines skiables</string>
-    <string name="ski_areas_followed">Suivis</string>
+    <string name="ski_areas_followed">Domaines suivis</string>
     <string name="ski_areas_far">Aucun domaine skiable %1$s.</string>
     <string name="ski_areas_reading">Lecture des domaines…</string>
+    <string name="ski_areas_failed">Les domaines skiables n\'ont pas pu être lus.</string>
     <string name="ski_areas_hint">Les domaines suivis apparaissent en tête dans l\'onglet Pistes, et dans « Alertes » pour la neige fraîche.</string>
     <string name="ski_areas_none">Aucun domaine skiable suivi : le plus proche s\'affiche dans Pistes.</string>
     <string name="ski_areas_add_header">Ajouter un domaine skiable %1$s</string>
@@ -525,7 +526,7 @@
     <string name="route_save_ephemeral">Ce trajet vélo provisoire ne peut pas être enregistré durablement.</string>
     <string name="route_save_outdated">Ce trajet a changé depuis son calcul. Pour l\'enregistrer, recalculez-le, sans laisser d\'étape vide.</string>
     <string name="route_save_outdated_trace">Ce trajet a changé depuis l\'import de la trace. Pour enregistrer cette trace, importez-la à nouveau : recalculer le trajet la remplacerait.</string>
-    <string name="route_save_full">Vous avez déjà le nombre maximal de trajets. Supprimez-en un dans les réglages, à « Trajets réguliers ».</string>
+    <string name="route_save_full">Vous avez déjà le nombre maximal de trajets. Supprimez-en un dans les réglages : « Alertes », puis « Trajets réguliers ».</string>
     <string name="route_save_invalid">Le serveur de Vigie a refusé ce trajet. Vérifiez l\'heure de départ, par exemple 08:00.</string>
     <string name="route_save_signed_out">Votre session a expiré : reconnectez-vous dans les réglages, à « Compte et confidentialité ».</string>
     <string name="route_save_offline">Pas de réponse du serveur de Vigie. Vérifiez la connexion, puis réessayez.</string>
@@ -544,6 +545,7 @@
     <string name="look_drawing">Dessin</string>
     <string name="look_how_many">Durée</string>
     <string name="look_strip">%1$s, %2$s</string>
+    <string name="look_strips_away">Pas sur cet Accueil, mais ce dessin sert aussi aux autres lieux et à la fiche d\'une ville sur la carte.</string>
     <plurals name="look_hours_long"><item quantity="one">%1$d heure</item><item quantity="many">%1$d heures</item><item quantity="other">%1$d heures</item></plurals>
     <plurals name="look_days_long"><item quantity="one">%1$d jour</item><item quantity="many">%1$d jours</item><item quantity="other">%1$d jours</item></plurals>
     <string name="look_clouds">Nuages</string>

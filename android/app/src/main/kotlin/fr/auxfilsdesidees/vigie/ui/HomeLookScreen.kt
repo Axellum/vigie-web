@@ -114,8 +114,8 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, open: H
         said = stringResource(R.string.home_remove, name),
         sub =
           when (b) {
-            HomeBlock.Hours -> stringResource(R.string.look_strip, stringResource(styleLabel(look.hours)), pluralStringResource(R.plurals.look_hours_long, look.hoursShown, look.hoursShown))
-            HomeBlock.Days -> stringResource(R.string.look_strip, stringResource(styleLabel(look.days)), pluralStringResource(R.plurals.look_days_long, look.daysShown, look.daysShown))
+            HomeBlock.Hours -> stripSaid(look, days = false)
+            HomeBlock.Days -> stripSaid(look, days = true)
             HomeBlock.DayHours -> pluralStringResource(R.plurals.lines_count, look.lines.size, look.lines.size)
             else -> null
           },
@@ -134,6 +134,19 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, open: H
 
   AccentAction(R.drawable.ic_add, stringResource(R.string.home_add)) { adding = true }
   if (adding) BlocksSheet(place, look, nearby, open.spots, set) { adding = false }
+
+  // The strips this Accueil does not have: their drawing is that of every place, and of the sheet of a town on the map.
+  val away = stripsAway(look)
+  if (away.isNotEmpty()) {
+    LineList {
+      away.forEachIndexed { i, b ->
+        if (i > 0) RowRule()
+        val days = b == HomeBlock.Days
+        LinkRow(stringResource(blockLabel(b)), stripSaid(look, days)) { open.strip(days) }
+      }
+    }
+    SettingHint(R.string.look_strips_away)
+  }
 
   if (place != null) {
     LineList {
@@ -204,6 +217,16 @@ private fun BlocksSheet(place: FollowedPlace?, look: HomeLook, nearby: NearbyVie
         onSpots()
       }
   }
+}
+
+/** The hours and the days this [look] does not show: their drawing, which other places and the map have, stays within reach. */
+internal fun stripsAway(look: HomeLook): List<HomeBlock> = listOf(HomeBlock.Hours, HomeBlock.Days).filterNot(look::shows)
+
+/** « Nuages, 72 heures »: how the hours or the [days] are drawn, and how much of them. */
+@Composable
+private fun stripSaid(look: HomeLook, days: Boolean): String {
+  val long = if (days) pluralStringResource(R.plurals.look_days_long, look.daysShown, look.daysShown) else pluralStringResource(R.plurals.look_hours_long, look.hoursShown, look.hoursShown)
+  return stringResource(R.string.look_strip, stringResource(styleLabel(if (days) look.days else look.hours)), long)
 }
 
 /**

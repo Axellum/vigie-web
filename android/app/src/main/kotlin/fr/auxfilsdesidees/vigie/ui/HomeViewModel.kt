@@ -132,6 +132,8 @@ data class BellsUi(
   val busy: Boolean = false,
   val testing: Boolean = false,
   val test: TestNote? = null,
+  /** Whether the alerts are being asked ([HomeViewModel.openAlerts]); the server may keep none of this phone: [alerts] then stays null. */
+  val reading: Boolean = false,
   val alerts: AlertList? = null,
   val rainError: String? = null,
 )
@@ -992,6 +994,7 @@ class HomeViewModel(
   fun openAlerts() {
     val choices = _app.value.choices
     if (!choices.anyAlert) return
+    _bells.update { it.copy(reading = true) }
     viewModelScope.launch {
       val result =
         try {
@@ -1014,6 +1017,7 @@ class HomeViewModel(
           _bells.update { it.copy(rainError = text) }
         },
       )
+      _bells.update { it.copy(reading = false) }
     }
   }
 

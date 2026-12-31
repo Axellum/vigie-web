@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,6 +100,7 @@ internal fun SettingsPage(@StringRes title: Int, onBack: () -> Unit, content: @C
  * A line that opens a page: its [icon], its name, what is chosen there now, under the name ([sub], a line taller) or at its end ([value]), and
  * the chevron.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LinkRow(label: String, value: String = "", @DrawableRes icon: Int? = null, sub: String? = null, onClick: () -> Unit) {
   Row(
@@ -109,10 +112,13 @@ internal fun LinkRow(label: String, value: String = "", @DrawableRes icon: Int? 
       Spacer(Modifier.width(14.dp))
     }
     Column(Modifier.weight(1f)) {
-      Text(label, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge)
+      // Under the name where both do not hold on a line: large text, a narrow phone.
+      FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 8.dp))
+        if (value.isNotEmpty()) Text(value, color = VigieColors.Text3, style = MaterialTheme.typography.bodyMedium)
+      }
       if (!sub.isNullOrEmpty()) Text(sub, color = VigieColors.Text3, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    if (value.isNotEmpty()) Text(value, color = VigieColors.Text3, style = MaterialTheme.typography.bodyMedium, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.padding(start = 8.dp))
     Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.padding(start = 4.dp).size(16.dp))
   }
 }
@@ -139,7 +145,7 @@ internal fun LineList(content: @Composable ColumnScope.() -> Unit) {
 internal fun OrderTitle(@StringRes title: Int) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     BlockTitle(stringResource(title))
-    Text(stringResource(R.string.order_hint), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+    Text(stringResource(R.string.order_hint), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(top = 6.dp))
   }
 }
 
@@ -351,7 +357,7 @@ internal fun SwitchRow(label: String, on: Boolean, enabled: Boolean = true, hint
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(Modifier.weight(1f)) {
-      Text(label, color = if (on || hint != null) VigieColors.Text else VigieColors.Text3, style = MaterialTheme.typography.bodyLarge)
+      Text(label, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge)
       if (hint != null) Text(hint, color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
     }
     Spacer(Modifier.width(8.dp))
@@ -387,7 +393,8 @@ internal fun LookPreview(viewModel: HomeViewModel, sea: SeaViewModel, nearby: Ne
     verticalArrangement = Arrangement.spacedBy(6.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    Box(Modifier.fillMaxWidth()) { BlockTitle(title) }
+    // In the middle: the way back of the page, once its head is gone, stands over the corner.
+    Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp), contentAlignment = Alignment.Center) { BlockTitle(title) }
     // Drawn afresh when a unit changes: the blocks keep the words they have written.
     val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
     val look = lookAt(place)

@@ -114,9 +114,10 @@
     <string name="spot_add">Follow %1$s</string>
     <string name="ski_area_kind">Ski area</string>
     <string name="ski_areas_title">Ski areas</string>
-    <string name="ski_areas_followed">Followed</string>
+    <string name="ski_areas_followed">Followed ski areas</string>
     <string name="ski_areas_far">No ski area %1$s.</string>
     <string name="ski_areas_reading">Reading the ski areas…</string>
+    <string name="ski_areas_failed">The ski areas could not be read.</string>
     <string name="ski_areas_hint">Followed ski areas appear first in the Slopes tab, and in “Alerts” for fresh snow.</string>
     <string name="ski_areas_none">No ski area followed: the nearest one is shown in Slopes.</string>
     <string name="ski_areas_add_header">Add a ski area %1$s</string>
@@ -507,7 +508,7 @@
     <string name="route_save_ephemeral">This temporary bike route cannot be saved permanently.</string>
     <string name="route_save_outdated">This route has changed since it was calculated. To save it, calculate it again, with no empty stop.</string>
     <string name="route_save_outdated_trace">This route has changed since the trace was imported. To save this trace, import it again: calculating the route would replace it.</string>
-    <string name="route_save_full">You already have the maximum number of routes. Delete one in the settings, under “Regular routes”.</string>
+    <string name="route_save_full">You already have the maximum number of routes. Delete one in the settings: “Alerts”, then “Regular routes”.</string>
     <string name="route_save_invalid">The Vigie server refused this route. Check the departure time, for example 08:00.</string>
     <string name="route_save_signed_out">Your session has expired: sign in again in the settings, under “Account and privacy”.</string>
     <string name="route_save_offline">No answer from the Vigie server. Check the connection, then try again.</string>
@@ -526,6 +527,7 @@
     <string name="look_drawing">Drawing</string>
     <string name="look_how_many">Length</string>
     <string name="look_strip">%1$s, %2$s</string>
+    <string name="look_strips_away">Not on this home page, but this drawing is also that of the other places and of the sheet of a town on the map.</string>
     <plurals name="look_hours_long"><item quantity="one">%1$d hour</item><item quantity="other">%1$d hours</item></plurals>
     <plurals name="look_days_long"><item quantity="one">%1$d day</item><item quantity="other">%1$d days</item></plurals>
     <string name="look_clouds">Clouds</string>

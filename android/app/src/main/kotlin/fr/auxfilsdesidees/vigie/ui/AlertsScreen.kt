@@ -156,7 +156,6 @@ private val TOLD_KINDS =
 /** « Déjà reçues », from « Alertes »: what « Mes alertes » told in 30 days, as the server keeps it. */
 @Composable
 internal fun ToldScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
-  val app by viewModel.app.collectAsStateWithLifecycle()
   val bells by viewModel.bells.collectAsStateWithLifecycle()
   LaunchedEffect(Unit) { if (viewModel.bells.value.alerts == null) viewModel.openAlerts() }
   val now = System.currentTimeMillis() / 1000
@@ -183,7 +182,7 @@ internal fun ToldScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
           }
         }
       bells.rainError != null -> Line(bells.rainError.orEmpty(), VigieColors.Warning)
-      app.choices.anyAlert && bells.alerts == null -> Line(stringResource(R.string.alerts_told_reading), VigieColors.Text2)
+      bells.alerts == null && (bells.reading || bells.busy) -> Line(stringResource(R.string.alerts_told_reading), VigieColors.Text2)
       else -> Line(stringResource(R.string.alerts_told_none), VigieColors.Text)
     }
   }

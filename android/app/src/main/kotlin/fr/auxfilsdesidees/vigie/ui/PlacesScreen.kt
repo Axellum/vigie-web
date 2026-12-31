@@ -131,6 +131,7 @@ internal fun PlacesScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, rou
       }
     }
     AccentAction(R.drawable.ic_add, stringResource(R.string.place_add), open.add)
+    AccountFull(account)
 
     LineList {
       val spots = choices.places.flatMap { it.spots }.distinct().size
@@ -166,6 +167,13 @@ internal fun PlacesScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, rou
   editing?.let { key ->
     choices.places.firstOrNull { it.key == key }?.let { f -> PlaceNameDialog(f, { name, icon -> viewModel.markPlace(f.key, name, icon) }) { editing = null } } ?: run { editing = null }
   }
+}
+
+/** Said where places are added too, not only with the account: it holds no more of them, the last ones stay on this phone. */
+@Composable
+private fun AccountFull(account: AccountViewModel) {
+  val ui by account.ui.collectAsStateWithLifecycle()
+  if (ui.note == AccountNote.PLACES_LIMIT_REACHED) Line(stringResource(R.string.account_note_places_limit), VigieColors.Warning)
 }
 
 /** « 3 suivis », « aucun ». */
@@ -234,6 +242,7 @@ internal fun AddPlaceScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, r
         onAdded()
       }
     }
+    AccountFull(account)
     if (exists) Text(stringResource(R.string.place_exists), color = VigieColors.Warning, style = MaterialTheme.typography.bodyMedium)
     SettingHint(R.string.place_add_hint)
   }
@@ -336,7 +345,7 @@ internal fun SkiAreasScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, o
     val f = app.choices.currentPlace ?: return@SettingsPage
     val known = keptAreas(reads, kept).associateBy { it.id }
     val followed = kept.filter(NearbyParser::isArea)
-    BlockTitle(stringResource(R.string.ski_areas_followed))
+    Section(stringResource(R.string.ski_areas_followed))
     LineList {
       if (followed.isEmpty()) Text(stringResource(R.string.ski_areas_none), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 8.dp))
       followed.forEachIndexed { i, id ->
@@ -352,12 +361,19 @@ internal fun SkiAreasScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, o
     SettingHint(R.string.ski_areas_hint)
 
     PlaceChips(app.choices, viewModel::select)
-    val read = reads[around(f.place).first]
+    val ask = around(f.place)
+    val read = reads[ask.first]
     val areas = read.of<Catalogue<SkiArea>>()?.items
     val others = areas.orEmpty().filter { it.id !in kept }
     if (areas.isNullOrEmpty()) {
-      if (read?.known == true) Line(stringResource(R.string.ski_areas_far, Words.near(f.place.nearName)), VigieColors.Text2)
-      else Line(stringResource(R.string.ski_areas_reading), VigieColors.Text2)
+      when {
+        read?.known == true -> Line(stringResource(R.string.ski_areas_far, Words.near(f.place.nearName)), VigieColors.Text2)
+        read?.failed == true -> {
+          Line(stringResource(R.string.ski_areas_failed), VigieColors.Warning)
+          TextButton(onClick = { nearby.ask(ask, 0L, NearbyParser::areas, pulled = true) }) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+        }
+        else -> Line(stringResource(R.string.ski_areas_reading), VigieColors.Text2)
+      }
       return@SettingsPage
     }
     if (f.spots.isNotEmpty()) Line(stringResource(R.string.ski_areas_sea_hint), VigieColors.Warning)

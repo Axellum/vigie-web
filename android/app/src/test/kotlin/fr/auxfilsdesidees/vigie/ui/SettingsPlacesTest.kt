@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.data.AppColors
 import fr.auxfilsdesidees.vigie.data.AppSettings
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.HomeLook
+import fr.auxfilsdesidees.vigie.data.HomeTemplate
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.StripStyle
 import java.io.File
@@ -108,7 +109,32 @@ class SettingsPlacesTest {
   }
 
   @Test
-  fun `every page of the settings is reached from « Réglages »`() {
+  fun `every page of the settings has its line on the page before it`() {
+    val lines =
+      mapOf(
+        ("ui/SettingsScreen.kt" to "SettingsScreen") to listOf("open.places", "open.alerts", "open.routes", "open.home", "open.pages", "open.appearance", "open.units", "open.account", "AboutLine()"),
+        ("ui/SettingsScreen.kt" to "AboutLine") to listOf("settings_terms", "settings_source"),
+        ("ui/PlacesScreen.kt" to "PlacesScreen") to listOf("open.add", "open.spots", "open.skiAreas", "open.alerts"),
+        ("ui/AlertsScreen.kt" to "AlertsScreen") to listOf("onClick = onRoutes", "onClick = onTold"),
+        ("ui/HomeLookScreen.kt" to "HomeLookScreen") to listOf("BlocksChoice(", "FarBeaches("),
+        ("ui/HomeLookScreen.kt" to "BlocksChoice") to listOf("open.strip(false)", "open.strip(true)", "open.strip(days)", "open.lines", "open.spots"),
+      )
+    lines.forEach { (at, words) -> words.forEach { assertTrue("${at.second}: $it", it in body(at.first, at.second)) } }
+  }
+
+  @Test
+  fun `the drawing of the hours and of the days is in reach whatever the Accueil shows`() {
+    // « Surf », « Plage » and « Montagne » have neither: the other places, and the sheet of a town on the map, are still drawn so.
+    HomeTemplate.entries.forEach { t ->
+      val look = HomeLook().with(t.layout)
+      for (b in listOf(HomeBlock.Hours, HomeBlock.Days)) assertTrue("$t, $b", b in look.drawn != b in stripsAway(look))
+    }
+    assertEquals(listOf(HomeBlock.Hours, HomeBlock.Days), stripsAway(HomeLook().with(HomeTemplate.Surf.layout)))
+    assertEquals(emptyList<HomeBlock>(), stripsAway(HomeLook()))
+  }
+
+  @Test
+  fun `every page of the settings is opened by its line`() {
     val nav = source("Navigation.kt")
     val opened = { page: String -> nav.substringAfter("entry<$page> {").substringBefore("\n          entry<") }
     val from =

@@ -60,8 +60,8 @@ The user chooses the places and their spots; two home screen widgets show one of
 - « Réglages », one page a subject (the author's choice of 31/12/2026): Lieux (and from there Plages et spots, Domaines skiables),
   Alertes (the bell of each place, « Mes alertes », then Déjà reçues), Trajets réguliers; Accueil (its blocks, each opening its own settings: Heures, Jours,
   Jour et heures), Pages (the bar, the opening page, what the Détails and the Mer show, what a touch opens, the screen left alone), Apparence,
-  Unités; Compte et confidentialité; then « À propos » on one line. `SettingsPlacesTest` lists every setting kept on the phone
-  with the page that changes it: a new one fails there until it has its page.
+  Unités; Compte et confidentialité; then the version, the terms and the source code on one line. `SettingsPlacesTest` lists every field of
+  `AppSettings`, `AppColors` and `HomeLook` with the page that changes it: a new one fails there until it has its page.
 - Places and spots: the first launch asks for a place (search, or the phone's approximate position rounded to about
   1 km, asked only when touched), then offers the nearest spots, those within 60 km ticked (three at most). Later, the
   gear in the head of the card opens « Réglages », then « Lieux »: the followed places (touch one to show it, drag it by its
@@ -335,7 +335,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   extended by Vigie in Martinique and Guadeloupe), once per shower, nothing from 22:00 to 07:00, 6 at most a day. The
   rain tile of the Accueil has « Me prévenir » (« Prévenu · 15 min » once set), as has the calm card of the Détails, and the Détails « Me prévenir avant la
   pluie », under the rain: they open the sheet of the place (5, 10, 15, 20 or 30 minutes before, 15 by default). The
-  bell of the head of the card, with the number of alerts on, opens « Mes alertes »: each alert with its state as the
+  bell of the head of the card, with the number of alerts on, opens « Alertes », which has « Mes alertes »: each alert with its state as the
   site sees it (active and when the rain was read, paused when it could not be read, outside the nowcast, waiting for
   its first reading, switched off), a switch, « + Nouvelle alerte » (what, where, how long before; the other kinds of
   alert greyed, « bientôt »); what they told in 30 days is on « Déjà reçues », from there. « Ici » takes none: Vigie never follows the phone for the
