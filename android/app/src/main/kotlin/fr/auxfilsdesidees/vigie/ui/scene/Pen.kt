@@ -138,6 +138,18 @@ internal class Pen(val canvas: Canvas) {
     begun = true
   }
 
+  /** Added to the path, where [ellipse] draws at once. */
+  fun oval(x: Double, y: Double, a: Double, b: Double) {
+    around(x, y, a, b)
+    path.addOval(box, Path.Direction.CW)
+    begun = true
+  }
+
+  fun roundRect(x: Double, y: Double, w: Double, h: Double, r: Double) {
+    path.addRoundRect(x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat(), r.toFloat(), r.toFloat(), Path.Direction.CW)
+    begun = true
+  }
+
   fun closePath() = path.close()
 
   fun clip() {

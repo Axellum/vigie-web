@@ -54,6 +54,8 @@ import fr.auxfilsdesidees.vigie.ui.board.SeaScene
 import fr.auxfilsdesidees.vigie.ui.board.fs
 import fr.auxfilsdesidees.vigie.ui.board.rememberMotionGate
 import fr.auxfilsdesidees.vigie.ui.board.sceneClock
+import fr.auxfilsdesidees.vigie.ui.scene.place.PLACES
+import fr.auxfilsdesidees.vigie.ui.scene.place.PlaceStage
 import java.util.zip.GZIPInputStream
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -102,8 +104,11 @@ internal fun <T : DrawnPlace> rememberDrawn(place: T?): Pair<T?, () -> Unit> {
 }
 
 /** The scene of a place, read from the app's files. Long: never on the thread of the screen. */
-internal fun open(context: Context, place: DrawnPlace, cover: Boolean = false): Stage =
-  place.stage(GZIPInputStream(context.assets.open("scene/${place.file}.bin")).use { it.readBytes() }, cover)
+internal fun open(context: Context, place: DrawnPlace, cover: Boolean = false): Stage {
+  fun read(file: String) = GZIPInputStream(context.assets.open("scene/$file.bin")).use { it.readBytes() }
+  val measured = PLACES[place.file]
+  return if (measured != null) PlaceStage(measured, read("place/${place.file}")) else place.stage(read(place.file), cover)
+}
 
 /**
  * The picture itself. Its layers are painted out of the thread of the screen, an hour at a time, and not while it is off the screen;

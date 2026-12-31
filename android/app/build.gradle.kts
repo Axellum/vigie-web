@@ -172,7 +172,9 @@ val rainWord: File = rootProject.file("../e2e/fixtures/rain-word.json")
 val goOrNot: File = rootProject.file("../e2e/fixtures/go-or-not.json")
 val siteAvalancheRegions: File = rootProject.file("../src/lib/data/avalanche-regions.json")
 /** The figures of the site's drawn scenes, and the files the app has a copy of: SceneReferenceTest reads those very files. */
-val drawnScenes: FileCollection = files(rootProject.file("../e2e/fixtures/drawn-scenes.json")) + fileTree(rootProject.file("../src/lib/scene")) { include("data/*.bin", "coasts/*.bin") }
+val drawnScenes: FileCollection =
+  files(rootProject.file("../e2e/fixtures/drawn-scenes.json"), rootProject.file("../e2e/fixtures/place-scenes.json")) +
+    fileTree(rootProject.file("../src/lib/scene")) { include("data/*.bin", "coasts/*.bin", "place/views/*.bin") }
 
 /**
  * The app's strings in French and in English: the tests of the English words read these very files, as Android would give them

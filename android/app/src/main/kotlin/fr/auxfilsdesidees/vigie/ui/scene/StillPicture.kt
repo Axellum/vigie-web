@@ -23,11 +23,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** A drawn place at an hour, as a picture that does not move. */
 internal data class Still(val place: DrawnPlace, val ask: SceneAsk)
+
+/** A place is drawn no wider than this for its height: past it its land would end inside the picture. */
+private const val WIDEST = 7.0 / 4
 
 /** The last pictures painted: a page that comes back has its own at once. A few only, of about 1 MB each. */
 private val painted = LruCache<Still, ImageBitmap>(4)
@@ -49,8 +54,8 @@ private fun paint(context: Context, still: Still, width: Int, height: Int): Imag
 
 /**
  * [still] in the room its page gives it, painted once out of the thread of the screen: nothing runs after that, and its room is the same
- * before and after. The picture of an hour stays until the next one of the same place is painted. [otherwise]: what is shown when it
- * cannot be drawn.
+ * before and after. In a room wider than [WIDEST] it is painted higher, then cut above and below. The picture of an hour stays until the
+ * next one of the same place is painted. [otherwise]: what is shown when it cannot be drawn.
  */
 @Composable
 internal fun StillPicture(still: Still, modifier: Modifier, otherwise: @Composable () -> Unit) {
@@ -60,10 +65,11 @@ internal fun StillPicture(still: Still, modifier: Modifier, otherwise: @Composab
   var failed by remember(still.place) { mutableStateOf(false) }
   LaunchedEffect(still, size) {
     if (size.width == 0 || size.height == 0) return@LaunchedEffect
+    val high = max(size.height, (size.width / WIDEST).roundToInt())
     try {
       shown =
-        painted[still]?.takeIf { it.width == size.width && it.height == size.height }
-          ?: withContext(Dispatchers.Default) { paint(context, still, size.width, size.height) }.also { painted.put(still, it) }
+        painted[still]?.takeIf { it.width == size.width && it.height == high }
+          ?: withContext(Dispatchers.Default) { paint(context, still, size.width, high) }.also { painted.put(still, it) }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
