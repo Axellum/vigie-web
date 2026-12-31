@@ -179,6 +179,16 @@ class PlaceReferenceTest {
     }
   }
 
+  @Test
+  fun `its land let go, a view still tells where an altitude is seen`() {
+    for (name in PLACES.keys) {
+      val whole = open(name)
+      val closed = open(name).apply { close() }
+      for (m in listOf(whole.lowM, (whole.lowM + whole.highM) / 2, whole.highM)) assertEquals("$name at $m m", whole.seenAt(m), closed.seenAt(m), 0.0)
+      assertTrue(name, closed.planes.all { it.at(Field.Z, 0) == 0 })
+    }
+  }
+
   /** The mean red, green, blue and opacity of a picture; what is not drawn has no colour on the site. */
   private fun mean(pixels: IntArray): DoubleArray {
     val sums = LongArray(4)

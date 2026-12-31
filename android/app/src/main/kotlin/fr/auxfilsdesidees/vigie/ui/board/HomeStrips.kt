@@ -60,13 +60,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Velocity
 import fr.auxfilsdesidees.vigie.data.IconStyle
 import fr.auxfilsdesidees.vigie.ui.LocalBleed
+import fr.auxfilsdesidees.vigie.ui.LocalPageInView
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.bleed
 import java.util.Locale
@@ -505,11 +505,12 @@ internal fun ScrollStripBox(w: Float, height: Float, cells: StripCells? = null, 
   val state = rememberScrollState()
   val edge = remember(state) { StripEdge { state.maxValue > 0 } }
   val out = LocalBleed.current
+  val inView = LocalPageInView.current
   Box(
     Modifier.bleed(out)
       .width(w.dp + out * 2)
       .height(height.dp)
-      .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+      .graphicsLayer { compositingStrategy = if (inView()) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
       .drawWithContent {
         drawContent()
         val fade = 14.dp.toPx()
@@ -539,7 +540,7 @@ internal fun ScrollStripBox(w: Float, height: Float, cells: StripCells? = null, 
 internal fun HourStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) {
   val strip = remember(p, now, w) { HomeBoard.hourStrip(p, now, w) } ?: return
   val plan = remember(strip, p, now) { HourPlan(p, now, strip, w / strip.shown) }
-  val measurer = rememberTextMeasurer()
+  val measurer = rememberBoardMeasurer()
   val hours = plan.n * strip.step
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SectionHeader(HomeBoard.hoursTitle(hours, strip.step, ' '), pal) { GlowLegend(pal) }
@@ -556,7 +557,7 @@ internal fun HourStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette)
 internal fun DayStripBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) {
   val days = remember(p, now) { HomeBoard.days(p, now, 14) }.takeIf { it.size >= 2 } ?: return
   val plan = remember(days, p, now, w) { DayPlan(p, now, days, w / minOf(days.size, 7)) }
-  val measurer = rememberTextMeasurer()
+  val measurer = rememberBoardMeasurer()
   val density = androidx.compose.ui.platform.LocalDensity.current
   val maxMin = plan.curve == null
   val level =

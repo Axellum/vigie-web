@@ -1,19 +1,21 @@
 package fr.auxfilsdesidees.vigie.ui.scene.place
 
 import fr.auxfilsdesidees.vigie.ui.scene.FOG_TOP
+import fr.auxfilsdesidees.vigie.ui.scene.HEIGHT
 import fr.auxfilsdesidees.vigie.ui.scene.Hour
 import fr.auxfilsdesidees.vigie.ui.scene.Layer
 import fr.auxfilsdesidees.vigie.ui.scene.MOUNTAIN
 import fr.auxfilsdesidees.vigie.ui.scene.Moment
 import fr.auxfilsdesidees.vigie.ui.scene.MountainColours
+import fr.auxfilsdesidees.vigie.ui.scene.Room
 import fr.auxfilsdesidees.vigie.ui.scene.Shown
 import fr.auxfilsdesidees.vigie.ui.scene.Stage
 import fr.auxfilsdesidees.vigie.ui.scene.View
 import fr.auxfilsdesidees.vigie.ui.scene.alpha
-import fr.auxfilsdesidees.vigie.ui.scene.clamp
 import fr.auxfilsdesidees.vigie.ui.scene.coloursAt
 import fr.auxfilsdesidees.vigie.ui.scene.lerp
 import fr.auxfilsdesidees.vigie.ui.scene.mix
+import fr.auxfilsdesidees.vigie.ui.scene.pixelsOf
 import kotlin.math.exp
 import kotlin.math.max
 
@@ -43,13 +45,11 @@ internal class PlaceStage(style: PlaceStyle, file: ByteArray, lat: Double? = nul
       up = { if (m.sea) m.eyeY - 1 - (m.eyeY - 12) * (1 - exp(-max(-1.0, it) / 20)) else m.eyeY - it * m.pxPerDeg },
     )
 
-  /** How many waves have come since the scene opened, and when the last frame was: their period may change, they never jump. */
-  private var turn = 0.35
-  private var last = 0.0
-
   override fun colours(moment: Moment) = coloursAt(MOUNTAIN, moment)
 
   override fun paint(hour: Hour): List<Layer> = place.paint(hour)
+
+  override fun ready(width: Int, height: Int, room: Room) = place.ready(width, pixelsOf(HEIGHT, height / room.height))
 
   override fun draw(shown: Shown) {
     val f = shown.frame
@@ -65,13 +65,11 @@ internal class PlaceStage(style: PlaceStyle, file: ByteArray, lat: Double? = nul
     if (!m.sea) return
     val waveM = lerp(shown.from.waveM ?: CALM_M, shown.to.waveM ?: CALM_M, shown.share)
     val periodS = lerp(shown.from.periodS ?: CALM_S, shown.to.periodS ?: CALM_S, shown.share)
-    turn += clamp(f.seconds - last, 0.0, 0.2) / clamp(periodS, 3.0, 20.0)
-    last = f.seconds
     val tones = place.tones(colours, f.moment, f.sky)
     val shine = Shine(m, f.moment)
     g.save()
     g.translate(f.w / 2 - m.width / 2, 0.0)
-    surf.draw(g, SurfHour(waveM, turn, f.seconds, tones[Tone.Foam], mix(tones[Tone.SeaShallow], tones[Tone.Foam], 0.45), tones[Tone.Glint], shine.x, shine.much))
+    surf.draw(g, SurfHour(waveM, shown.waves.at(f.seconds, periodS), f.seconds, tones[Tone.Foam], mix(tones[Tone.SeaShallow], tones[Tone.Foam], 0.45), tones[Tone.Glint], shine.x, shine.much))
     g.restore()
     shown.lay(1, fades = true)
   }

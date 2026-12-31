@@ -1,6 +1,5 @@
 package fr.auxfilsdesidees.vigie.ui
 
-import android.os.SystemClock
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -200,6 +199,20 @@ internal class HomeHour(day: Long? = null, hourUtc: Long? = null) {
   var hourUtc by mutableStateOf(hourUtc)
     private set
 
+  /** When its page was last left for another place or another app (ms), while it is; null on show. */
+  private var leftMs: Long? = null
+
+  fun leave(nowMs: Long) {
+    leftMs = nowMs
+  }
+
+  /** On show again: now, after a while. A clock set back does not keep the hour chosen for ever. */
+  fun comeBack(nowMs: Long) {
+    val left = leftMs ?: return
+    leftMs = null
+    if (nowMs - left !in 0 until KEPT_MS) choose(null, null)
+  }
+
   /** The day (days since 1970 at the place) and its hour; a null hour: now for today, noon for another day. */
   fun choose(day: Long?, hourUtc: Long?) {
     this.day = day
@@ -215,20 +228,22 @@ internal class HomeHour(day: Long? = null, hourUtc: Long? = null) {
     /** The hour and when it was left, for a return from the page of a day or a turn of the phone. */
     fun saver(clockMs: () -> Long = System::currentTimeMillis): Saver<HomeHour, LongArray> =
       Saver(
-        { longArrayOf(it.day ?: NONE, it.hourUtc ?: NONE, clockMs()) },
-        { (d, h, left) -> if (clockMs() - left in 0 until KEPT_MS) HomeHour(d.takeIf { it != NONE }, h.takeIf { it != NONE }) else HomeHour() },
+        { longArrayOf(it.day ?: NONE, it.hourUtc ?: NONE, it.leftMs ?: clockMs()) },
+        // Still left since then: a page made again beside the one on show may wait there for long.
+        { (d, h, left) -> if (clockMs() - left in 0 until KEPT_MS) HomeHour(d.takeIf { it != NONE }, h.takeIf { it != NONE }).apply { leave(left) } else HomeHour() },
       )
   }
 }
 
-/** The hour chosen on the Accueil of the place [key]: now again once the app has been left for a while ([HomeHour.KEPT_MS]). */
+/** The hour chosen on the Accueil of the place [key]: now again once the app, or that place, has been left for a while ([HomeHour.KEPT_MS]). */
 @Composable
 internal fun rememberHomeHour(key: String): HomeHour {
   val chosen = rememberSaveable(key, saver = HomeHour.saver()) { HomeHour() }
-  val left = remember(chosen) { longArrayOf(0L) }
-  LifecycleStartEffect(chosen) {
-    if (left[0] > 0 && SystemClock.elapsedRealtime() - left[0] >= HomeHour.KEPT_MS) chosen.choose(null, null)
-    onStopOrDispose { left[0] = SystemClock.elapsedRealtime() }
+  // Its page may stay made beside the one on show ([PagesAhead]).
+  val shown = LocalPageShown.current
+  LifecycleStartEffect(chosen, shown) {
+    if (shown) chosen.comeBack(System.currentTimeMillis())
+    onStopOrDispose { if (shown) chosen.leave(System.currentTimeMillis()) }
   }
   return chosen
 }

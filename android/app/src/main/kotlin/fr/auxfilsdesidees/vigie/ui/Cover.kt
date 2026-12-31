@@ -244,7 +244,8 @@ internal fun CoverPage(
     val past by remember(scroll, density, size) { derivedStateOf { scroll != null && scroll.value > with(density) { (h - Cover.CORNER - size.bar / 2).dp.toPx() } } }
     SideEffect { slot.past = past }
     // The clock and the icons of the phone are white over the picture, as its words; those of the theme again over the card.
-    StatusBarInk(dark = past && VigieColors.light)
+    // Those of the page on show, not of one made ready beside it.
+    if (LocalPageShown.current) StatusBarInk(dark = past && VigieColors.light)
   }
   Box(Modifier.fillMaxWidth()) {
     Box(Modifier.fillMaxWidth().height(h.dp).clipToBounds()) {

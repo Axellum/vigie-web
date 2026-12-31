@@ -56,7 +56,6 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -261,7 +260,7 @@ private const val NEAR_WORDS = 48f
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NearBlock(n: DetailsBoard.Near, w: Float, pal: BoardPalette, bells: GustBells?) {
-  val measurer = rememberTextMeasurer()
+  val measurer = rememberBoardMeasurer()
   val q = n.quarter
   Bloc(n.title, n.source, pal) {
     Canvas(Modifier.width(w.dp).height(146.dp)) {
@@ -445,7 +444,7 @@ private fun ChipsBlock(c: DetailsBoard.Chips, pal: BoardPalette) {
 
 @Composable
 private fun MinutesBlock(m: DetailsBoard.Minutes, w: Float, pal: BoardPalette) {
-  val measurer = rememberTextMeasurer()
+  val measurer = rememberBoardMeasurer()
   Bloc(m.title, m.source, pal) {
     Canvas(Modifier.width(w.dp).height(72.dp)) {
       val k = density
@@ -495,7 +494,7 @@ private val BellTouch = Modifier.size(40.dp, BELL_LINE.dp).wrapContentSize(unbou
  */
 @Composable
 private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, bells: GustBells? = null) {
-  val measurer = rememberTextMeasurer()
+  val measurer = rememberBoardMeasurer()
   val shift = if (bells != null) BELL_LINE else 0f
   Bloc(q.title, if (bells != null) "" else q.right, pal) {
     if (bells != null && q.gusts != null) {
@@ -566,7 +565,7 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
 
 @Composable
 private fun Hours48Block(h: DetailsBoard.Hours48, w: Float, pal: BoardPalette) {
-  val measurer = rememberTextMeasurer()
+  val measurer = rememberBoardMeasurer()
   Bloc(h.title, h.legend, pal) {
     if (h.sky != null) SkyRows(h, w, pal)
     Canvas(Modifier.width(w.dp).height(122.dp)) {

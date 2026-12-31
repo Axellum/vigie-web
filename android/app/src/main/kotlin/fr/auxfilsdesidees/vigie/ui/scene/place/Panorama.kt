@@ -82,6 +82,8 @@ internal class Plane(val i0: Int, val ridge: FloatArray, val j0: Int, val column
 
   /** 0 where the plane has nothing of [field]. */
   fun at(field: Field, cell: Int): Int = fields[field.ordinal]?.let { it[cell].toInt() and 0xff } ?: 0
+
+  fun close() = fields.fill(null)
 }
 
 internal class Panorama(
@@ -144,6 +146,12 @@ internal class Panorama(
     val k = min(seen.size - 1.001, max(0.0, (metres - lowM) / 50))
     val i = k.toInt()
     return seen[i] + (seen[i + 1] - seen[i]) * (k - i)
+  }
+
+  /** Nothing more will be painted of it: lets go of its land, some 12 MB, but for what the drawing of a frame reads. */
+  fun close() {
+    seen
+    planes.forEach(Plane::close)
   }
 
   /** The altitude its houses stand at (m), as the middle one does; that of its lowest ground where there is none. */

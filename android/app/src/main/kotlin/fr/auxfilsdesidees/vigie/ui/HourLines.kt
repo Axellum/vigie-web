@@ -35,7 +35,6 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -49,6 +48,7 @@ import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard.Iso
+import fr.auxfilsdesidees.vigie.ui.board.rememberBoardMeasurer
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -194,7 +194,7 @@ internal fun HourLines(lines: List<HourLine>, r: LineReading, cursor: Int, now: 
       }
   ) {
     LinesGround(lines, r, offsetS, dayWind, dry, nothing, pal, Modifier.matchParentSize())
-    val measurer = rememberTextMeasurer(cacheSize = 48)
+    val measurer = rememberBoardMeasurer()
     Spacer(
       Modifier.matchParentSize().drawBehind {
         val g = FriseGeometry(r.hours, density, size.width, labels = LABELS)
@@ -235,7 +235,7 @@ internal fun HourLines(lines: List<HourLine>, r: LineReading, cursor: Int, now: 
 /** What the hour chosen does not change, in a layer of its own as in the frise of a page: drawn once while the finger slides. */
 @Composable
 private fun LinesGround(lines: List<HourLine>, r: LineReading, offsetS: Int, dayWind: String?, dry: String, nothing: String, pal: BoardPalette, modifier: Modifier) {
-  val measurer = rememberTextMeasurer()
+  val measurer = rememberBoardMeasurer()
   Spacer(
     modifier.graphicsLayer().drawBehind {
       val k = density

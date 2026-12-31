@@ -37,7 +37,7 @@ internal fun sinceNoonUtc(now: Long): Long = Math.floorMod(now - 43_200L, 86_400
 
 /** The page of the « Lieu » tab under the head of the card. */
 @Composable
-internal fun PlacePage(state: HomeState.Ready, nearby: NearbyViewModel) {
+internal fun PlacePage(state: HomeState.Ready, nearby: NearbyReads) {
   val snap = state.snapshot
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val base = nearby.baseUrl

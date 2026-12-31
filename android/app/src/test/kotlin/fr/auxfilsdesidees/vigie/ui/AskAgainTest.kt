@@ -47,6 +47,9 @@ class AskAgainTest {
   private var key by mutableStateOf("area-1")
   private var placeReadUtc by mutableLongStateOf(1_000L)
 
+  /** Whether its place is the one on show. */
+  private var shown by mutableStateOf(true)
+
   /** What was asked: false at the pace of each read, true for a pull. */
   private val asked = mutableListOf<Boolean>()
 
@@ -91,7 +94,7 @@ class AskAgainTest {
       val recomposer = Recomposer(backgroundScope.coroutineContext + clock)
       backgroundScope.launch(clock) { recomposer.runRecomposeAndApplyChanges() }
       val composition = Composition(NoNodes(), recomposer)
-      composition.setContent { CompositionLocalProvider(LocalLifecycleOwner provides front) { AskAgain(key, placeReadUtc, nearby) { asked += it } } }
+      composition.setContent { CompositionLocalProvider(LocalLifecycleOwner provides front, LocalPageShown provides shown) { AskAgain(key, placeReadUtc, nearby) { asked += it } } }
       settle()
       test()
       composition.dispose()
@@ -112,6 +115,23 @@ class AskAgainTest {
       settle()
       assertEquals("read ${n + 1}", listOf(true, false), asked)
     }
+  }
+
+  @Test
+  fun `the page of another place, made ready beside the one pulled, does not take the pull for itself`() = page {
+    shown = false
+    settle()
+    asked.clear()
+    pull.all()
+    settle()
+    assertEquals(emptyList<Boolean>(), asked)
+    // Nor once it is on show; its own pulls are.
+    shown = true
+    settle()
+    assertEquals(emptyList<Boolean>(), asked)
+    pull.all()
+    settle()
+    assertEquals(listOf(true), asked)
   }
 
   @Test

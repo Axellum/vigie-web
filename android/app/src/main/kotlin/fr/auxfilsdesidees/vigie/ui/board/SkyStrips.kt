@@ -36,13 +36,13 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkyRain
 import fr.auxfilsdesidees.vigie.ui.LocalBleed
+import fr.auxfilsdesidees.vigie.ui.LocalPageInView
 import fr.auxfilsdesidees.vigie.ui.Motion
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.smoothPath
@@ -633,13 +633,14 @@ private fun SkyLayer(scroll: ScrollState, w: Float, wa: Float, height: Float, wi
     return
   }
   val out = LocalBleed.current
+  val inView = LocalPageInView.current
   Box(
     Modifier.layout { m, _ ->
         val b = out.roundToPx()
         val p = m.measure(Constraints.fixed(w.dp.roundToPx() + 2 * b, height.dp.roundToPx()))
         layout(p.width - 2 * b, p.height) { p.place(scroll.value - b, 0) }
       }
-      .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+      .graphicsLayer { compositingStrategy = if (inView()) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
   ) {
     Canvas(
       Modifier.layout { m, c ->
@@ -665,7 +666,7 @@ private fun DrawScope.shownPart(scroll: ScrollState, w: Float, out: Float): Clos
  */
 @Composable
 internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette, onDay: OpenDay? = null) {
-  val tm = rememberTextMeasurer()
+  val tm = rememberBoardMeasurer()
   val moving = h.look.skyAnimation && !lessMotion() && (h.falls.any { it.isNotEmpty() } || h.flashes.isNotEmpty())
   var seen by remember { mutableStateOf(true) }
   val clock = skyClock(moving && seen)
@@ -710,7 +711,7 @@ internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette, onDay: O
  */
 @Composable
 internal fun SkyDaysView(h: SkyDaysPlan, w: Float, pal: BoardPalette, tighter: Boolean, onDay: OpenDay? = null, open: (() -> Unit)? = null) {
-  val tm = rememberTextMeasurer()
+  val tm = rememberBoardMeasurer()
   val moving = h.look.skyAnimation && !lessMotion() && (h.falls.any { it.isNotEmpty() } || h.flashes.isNotEmpty())
   var seen by remember { mutableStateOf(true) }
   val clock = skyClock(moving && seen)

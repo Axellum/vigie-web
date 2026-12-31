@@ -1,1 +1,1 @@
-- Android app: three made-up landscapes, a city, a village and the countryside, for the places of France that are neither by a beach nor in a ski area, under their own sky, hour and season. Not shown on a page yet.
+- Android app: three made-up landscapes, a city, a village and the countryside, for the places of France that are neither by a beach nor in a ski area, under their own sky, hour and season.

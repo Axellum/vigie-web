@@ -33,6 +33,26 @@ inline fun <reified T> NearbyRead?.of(): T? = this?.value as? T
 val NearbyRead?.waiting: Boolean
   get() = this == null || (!known && !failed)
 
+/** What the pages of a place ask for around it, and what was read ([NearbyViewModel]); a page made ready before it is on show asks later ([ReadsAhead]). */
+interface NearbyReads {
+  val baseUrl: String
+  val reads: StateFlow<Map<String, NearbyRead>>
+  val kept: StateFlow<List<String>>
+  val pulls: StateFlow<Int>
+  val askedArea: StateFlow<String?>
+  val askedBeach: StateFlow<String?>
+
+  fun areaShown()
+
+  fun beachShown()
+
+  fun toggle(id: String)
+
+  fun ask(ask: Pair<String, String>, maxAgeS: Long, parse: (String) -> Any?, pulled: Boolean = false)
+
+  fun askEnds(a: SkiArea, maxAgeS: Long, pulled: Boolean = false)
+}
+
 /**
  * The reads of the Plages and Pistes tab, each asked only when the page shows it, as the Mer tab asks its beaches: its copy
  * on the phone first, at once, then the network when that copy is older than asked. A failed read keeps the copy and is tried
@@ -45,15 +65,15 @@ class NearbyViewModel(
   private val clock: () -> Long = System::currentTimeMillis,
   private val work: CoroutineContext = Dispatchers.Default,
   private val retryS: List<Long> = RETRY_S,
-) : ViewModel() {
+) : ViewModel(), NearbyReads {
   private val _reads = MutableStateFlow<Map<String, NearbyRead>>(emptyMap())
-  val reads: StateFlow<Map<String, NearbyRead>> = _reads.asStateFlow()
+  override val reads: StateFlow<Map<String, NearbyRead>> = _reads.asStateFlow()
   private val _kept = MutableStateFlow(keptStore?.load() ?: emptyList())
-  val kept: StateFlow<List<String>> = _kept.asStateFlow()
+  override val kept: StateFlow<List<String>> = _kept.asStateFlow()
   private val jobs = mutableMapOf<String, Job>()
 
   /** The API the reads go to (the public one, or a local one in a debug build): the pages build their asks with it. */
-  val baseUrl: String
+  override val baseUrl: String
     get() = reader.baseUrl
 
   init {
@@ -63,7 +83,7 @@ class NearbyViewModel(
   private val _pulls = MutableStateFlow(0)
 
   /** How many times a page was pulled down to be read again: each one asks again for what the page shows ([AskAgain]). */
-  val pulls: StateFlow<Int> = _pulls.asStateFlow()
+  override val pulls: StateFlow<Int> = _pulls.asStateFlow()
 
   /** Counts what makes a failed read worth trying now rather than after its wait. */
   private val wakes = MutableStateFlow(0)
@@ -106,7 +126,7 @@ class NearbyViewModel(
    * than [maxAgeS] seconds ago, a minute once the page was [pulled] down. [parse] turns the text into what the page draws, off the
    * screen's thread.
    */
-  fun ask(ask: Pair<String, String>, maxAgeS: Long, parse: (String) -> Any?, pulled: Boolean = false) {
+  override fun ask(ask: Pair<String, String>, maxAgeS: Long, parse: (String) -> Any?, pulled: Boolean) {
     val (name, url) = ask
     if (jobs[name]?.isActive == true) return
     jobs[name] = viewModelScope.launch {
@@ -136,7 +156,7 @@ class NearbyViewModel(
    * The weather of an area at its top and at its foot, which the Pistes page and the sheet of an area on the map draw in section:
    * one read of `/v1/points` at the two altitudes ([askHeights]) when the area has both, else the top alone ([ask]).
    */
-  fun askEnds(a: SkiArea, maxAgeS: Long, pulled: Boolean = false) {
+  override fun askEnds(a: SkiArea, maxAgeS: Long, pulled: Boolean) {
     val base = baseUrl
     val top = NearbyReader.height(base, a, a.topM)
     val t = a.topM
@@ -204,43 +224,52 @@ class NearbyViewModel(
     }
   }
 
+  /** Shows the copy of [name] kept on the phone, if there is one, and asks for nothing. */
+  fun copy(name: String, parse: (String) -> Any?) {
+    if (_reads.value[name]?.known != true) viewModelScope.launch { shown(name, parse) }
+  }
+
+  /** The same for the two ends of an area ([askEnds]). */
+  fun copyEnds(a: SkiArea) = setOf(a.topM, a.footM).forEach { copy(NearbyReader.height(baseUrl, a, it).first, VigieParser::point) }
+
   /** Shows the copy of [name] kept on the phone, if not shown yet; when what is shown was read, or null when nothing is. */
   private suspend fun shown(name: String, parse: (String) -> Any?): Long? {
     _reads.value[name]?.takeIf { it.known }?.let { return it.readUtc }
     val copy = reader.saved(name) ?: return null
     val v = parsed(copy, parse) ?: return null
-    set(name) { it.copy(value = v.first, readUtc = copy.readUtc, known = true) }
-    return copy.readUtc
+    // A read may have come meanwhile, for the page on show ([copy] asks beside it).
+    set(name) { if (it.known) it else it.copy(value = v.first, readUtc = copy.readUtc, known = true) }
+    return _reads.value[name]?.readUtc
   }
 
   private val _askedArea = MutableStateFlow<String?>(null)
 
   /** The ski area a notification of fresh snow named: the Pistes tab shows it once, then [areaShown]. */
-  val askedArea: StateFlow<String?> = _askedArea.asStateFlow()
+  override val askedArea: StateFlow<String?> = _askedArea.asStateFlow()
 
   fun askArea(id: String) {
     _askedArea.value = id
   }
 
-  fun areaShown() {
+  override fun areaShown() {
     _askedArea.value = null
   }
 
   private val _askedBeach = MutableStateFlow<String?>(null)
 
   /** The beach « J'y vais ou pas ? » answered for, touched: the Plages tab shows it once, then [beachShown]. */
-  val askedBeach: StateFlow<String?> = _askedBeach.asStateFlow()
+  override val askedBeach: StateFlow<String?> = _askedBeach.asStateFlow()
 
   fun askBeach(id: String) {
     _askedBeach.value = id
   }
 
-  fun beachShown() {
+  override fun beachShown() {
     _askedBeach.value = null
   }
 
   /** Keeps a beach or an area (its star), or lets it go. */
-  fun toggle(id: String) {
+  override fun toggle(id: String) {
     val store = keptStore ?: return
     viewModelScope.launch { _kept.value = withContext(Dispatchers.IO) { store.toggle(id) } }
   }

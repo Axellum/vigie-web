@@ -100,7 +100,7 @@ private object KnownTowns {
  * the beaches and the ski areas around it, once a day, as the fourth tab does. [readUtc]: when the place was read; what failed is asked again with it.
  */
 @Composable
-internal fun rememberHomeDrawing(place: FollowedPlace, readUtc: Long, sea: SeaViewModel, nearby: NearbyViewModel): HomeCover.Drawing {
+internal fun rememberHomeDrawing(place: FollowedPlace, readUtc: Long, sea: SeaReads, nearby: NearbyReads): HomeCover.Drawing {
   val at = place.place
   if (!NearbyParser.hasBathingSites(at.lat, at.lon)) return HomeCover.Drawing.None
   val context = LocalContext.current.applicationContext
@@ -167,7 +167,7 @@ internal class HomePicture(val ask: SceneAsk?, val weather: CoverWeather, val fi
  * a ski area itself; the waves of the spot followed, else of the nearest one. [yesterday]: the line that compares with it is wanted.
  */
 @Composable
-internal fun homePicture(drawing: HomeCover.Drawing, place: FollowedPlace, p: PointNow, now: Long, then: HomeThen?, yesterday: Boolean, sea: SeaViewModel, nearby: NearbyViewModel): HomePicture {
+internal fun homePicture(drawing: HomeCover.Drawing, place: FollowedPlace, p: PointNow, now: Long, then: HomeThen?, yesterday: Boolean, sea: SeaReads, nearby: NearbyReads): HomePicture {
   val ts = then?.at ?: now
   val off = p.utcOffsetS
   val of = drawing as? HomeCover.Drawing.Of
@@ -243,7 +243,7 @@ private class AreaNow(val topRead: NearbyRead?, val footRead: NearbyRead?, val s
 
 /** The reads of a ski area the picture of the Accueil needs, those of the page Pistes and as often; [placeReadUtc]: when the place was read ([AskAgain]). */
 @Composable
-private fun areaNow(a: SkiArea, placeReadUtc: Long, nearby: NearbyViewModel): AreaNow {
+private fun areaNow(a: SkiArea, placeReadUtc: Long, nearby: NearbyReads): AreaNow {
   val base = nearby.baseUrl
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val topRead = reads[NearbyReader.height(base, a, a.topM).first]

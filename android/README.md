@@ -463,6 +463,9 @@ To see its effect on a phone after `adb install`: start the app once, then
 
 Write it again when the start or the map change much; an old profile still works, it only covers less.
 
+`app/src/main/baselineProfiles/pictures.txt` adds to it, by whole files and by hand, the code that paints the landscapes and makes the page of a
+place: the journey above does not run all of it (a mountain, a town), and the picture of the first page took 0.3 to 0.4 s more without.
+
 ### Crash reports
 
 Nothing goes to Google for the crash reports before the person says yes, nor after a no, nor without an answer

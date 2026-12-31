@@ -35,6 +35,13 @@ internal class ScenePlayer<A : Any, P : Any>(private val now: () -> Long, privat
     wanted.value = ask
   }
 
+  /** Starts on an hour painted before, for another page: it is on show at once. */
+  fun start(ask: A, painted: P) {
+    kept[ask] = painted
+    to = painted
+    wanted.value = ask
+  }
+
   /** Works the hours asked out, until it is cancelled. [still]: nothing may move, an hour chosen shows at once. [shown]: one has come. */
   suspend fun work(still: () -> Boolean, shown: () -> Unit) {
     wanted.filterNotNull().collect { ask ->

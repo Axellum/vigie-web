@@ -131,9 +131,20 @@ internal class OpenPlace(private val style: PlaceStyle, val m: Panorama) {
   fun close() {
     closed = true
     ground = null
+    m.close()
   }
 
   fun tones(colours: MountainColours, moment: Moment, sky: SkyColours): Tones = tonesOf(colours, moment, sky, style.tones)
+
+  /** One at a time: an hour chosen while it is made ready waits for that one. */
+  @Synchronized
+  private fun groundOf(width: Int, height: Int): Ground =
+    ground?.takeIf { it.width == width && it.height == height } ?: Ground.of(m, width, height).also { if (!closed) ground = it }
+
+  fun ready(width: Int, height: Int) {
+    groundOf(width, height)
+    trees
+  }
 
   /** The layers of an hour: the ground, then what stands on it. The sea moves between the two; a mountain has only one, with both. */
   fun paint(hour: Hour): List<Layer> {
@@ -143,8 +154,7 @@ internal class OpenPlace(private val style: PlaceStyle, val m: Panorama) {
     val tones = tones(c, moment, hour.sky)
     val snowFromM = hour.ask.snowFromM
     val light = lightingOf(m, moment, tones, shine, snowFromM)
-    val ground = ground?.takeIf { it.width == hour.width && it.height == hour.drawn } ?: Ground.of(m, hour.width, hour.drawn).also { if (!closed) this.ground = it }
-    val pixels = ground.coloured(m, light)
+    val pixels = groundOf(hour.width, hour.drawn).coloured(m, light)
     val standing = { g: Pen ->
       g.save()
       g.translate(hour.w / 2 - m.width / 2, 0.0)

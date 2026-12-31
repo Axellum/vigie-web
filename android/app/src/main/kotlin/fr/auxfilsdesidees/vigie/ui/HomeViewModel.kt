@@ -83,11 +83,16 @@ data class AppState(
   val states: Map<String, HomeState> = emptyMap(),
   val hereReadUtc: Long? = null,
   val locating: Boolean = false,
+  /** The copies the phone keeps of places never shown yet, for their pages made ready ([HomeViewModel.readCopy]); nothing else shows them. */
+  val copies: Map<FollowedPlace, HomeState.Ready> = emptyMap(),
 ) {
   val firstLaunch: Boolean
     get() = choices.places.isEmpty()
 
   fun stateOf(place: FollowedPlace): HomeState = states[place.key] ?: HomeState.Loading
+
+  /** What the page of [place] shows: its copy while nothing was read of it. */
+  fun pageOf(place: FollowedPlace): HomeState = states[place.key] ?: copies[place] ?: HomeState.Loading
 }
 
 sealed interface CatalogueState {
@@ -223,6 +228,15 @@ class HomeViewModel(
     _app.value.choices.currentPlace?.let { if (it.key !in _app.value.states) load(it) else if (clock() - (startedAtMs[it.key] ?: 0L) >= RAIN_REFRESH_MS) load(it) }
   }
 
+  /** The page of [place] is made ready beside the one on show: its copy on the phone is read, and nothing is asked of the server before it is [select]ed. */
+  fun readCopy(place: FollowedPlace) {
+    if (place.key in _app.value.states || place in _app.value.copies) return
+    viewModelScope.launch {
+      val kept = repository.saved(place.place, place.spots) ?: return@launch
+      _app.update { app -> app.copy(copies = app.copies.filterKeys { it in app.choices.places } + (place to HomeState.Ready(kept, refreshing = true))) }
+    }
+  }
+
   /**
    * Show the followed place of this [key] (a widget or notification touched); when it is no longer followed, only
    * read the place shown again if it is old.
@@ -331,7 +345,7 @@ class HomeViewModel(
     jobs[key]?.cancel()
     startedAtMs[key] = clock()
     if (forceRefresh) activeForced += key else activeForced -= key
-    setState(key, shown?.copy(refreshing = true, error = null) ?: alone?.copy(refreshing = true) ?: HomeState.Loading)
+    setState(key, shown?.copy(refreshing = true, error = null) ?: alone?.copy(refreshing = true) ?: _app.value.copies[place] ?: HomeState.Loading)
     jobs[key] =
       viewModelScope.launch {
         // The widgets show the point and the warnings only: once drawn from the first stage, the spots and the
