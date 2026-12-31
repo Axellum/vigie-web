@@ -32,8 +32,8 @@ internal sealed class DrawnPlace(val file: String, private val fr: String, priva
   val subject: String
     get() = Lang.pick(fr, en)
 
-  /** Its file among those of the app. */
-  val asset: String
+  /** Its file among those of the app; null, it needs none. */
+  open val asset: String?
     get() = "scene/place/$file.bin"
 
   /** Its scene, from its file once unzipped. */
@@ -642,6 +642,12 @@ internal object DrawnScenes {
       is MountainOfKind ->
         if (place.itself) relief else Lang.pick("Illustration : une autre montagne, pas celle-ci", "Illustration: another mountain, not this one") + " · " + relief
       is BeachOfKind -> if (place.itself) relief else Lang.pick("Illustration : une autre plage, pas celle-ci", "Illustration: another beach, not this one") + " · " + relief
+      is DrawnTown ->
+        when (place.scene) {
+          TownScene.CITY -> Lang.pick("Illustration : une ville inventée, pas celle-ci.", "Illustration: a made-up city, not this one.")
+          TownScene.VILLAGE -> Lang.pick("Illustration : un village inventé, pas celui-ci.", "Illustration: a made-up village, not this one.")
+          TownScene.COUNTRY -> Lang.pick("Illustration : une campagne inventée, pas celle-ci.", "Illustration: a made-up countryside, not this one.")
+        }
     }
   }
 

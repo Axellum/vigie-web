@@ -216,10 +216,15 @@ The user chooses the places and their spots; two home screen widgets show one of
   the real view of another one, of its coast or of its range or, where none is told apart, of its sort (twenty-five of the views), under its
   own sky; the line of the credit says it is another place, unless the view was taken at that very one. Outside France nothing changes. Which one is given is held to the cases of the site (`e2e/fixtures/scene-kinds.json`, read by
   `src/lib/scene/kindCases.test.ts` and `SceneKindsTest.kt`), so that a rule, a kind or a file changed on one side only fails on the
-  other. Two things are not as on the site: the app has no list of the towns with their people, so the sea front of a town is drawn but
+  other. Two things are not as on the site: the towns the app carries are not read for it, so the sea front of a town is drawn but
   never chosen; and it asks nothing more of the network, so the waves of such a beach are those read now, kept for the other hours and said
   to be. « J'y vais ou pas ? » on the home page has the drawn places only. One more kind is an entry of `BeachKind` or of `MountainKind`,
   its view in `assets/scene/place/`, its style in `Styles.kt`, and the fixture.
+- The towns (`TownScenes.kt`, `TownStage.kt`, `TownCity.kt`, `TownVillage.kt`, `TownCountry.kt`): three landscapes made up for the app, a city, a village and
+  the countryside, for a place of mainland France or of Corsica that has neither a beach nor a mountain; the line of the credit says they are made up. They have no file:
+  all is drawn on the phone's canvas (`TownMarks.kt`), for the season of the date, under the sun, the moon and the weather of the place, with snow on the ground when
+  `SceneAsk.snowFromM` is given. They look south and hold the whole way of the sun. `DrawnTowns.at` chooses by the people who live around, without asking a server anything: the towns are
+  in `assets/scene/towns.bin`, written from the site's `data/places.tsv.gz` by `tools/town_list_asset.py`. The site does not have them.
 - The sea in Plages: the waves and the tide are shown at a beach on the open sea only (`exposure` of `GET /v1/beaches`, France);
   sheltered, not known or by a lake, a beach has its weather alone, and « Autour » follows the nearest beach by the sea. Where the
   answer does not judge a beach by the sea (an older API, another country), its sea is shown as before.
@@ -570,6 +575,7 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `data/GeoGeometry.kt` | point-in-polygon and flat-plane degree distance helpers matching the site's `src/lib/avalancheRegions.ts` (tested on the JVM) |
 | `data/AvalancheRegions.kt` | resolves a kept place's avalanche massif locally via `regionAt` and `cell_regions`; triggers border reads from the `0.01°` node alone (`nodeNearBorder`, tested on the JVM) |
 | `app/src/main/assets/avalanche-regions.json` | bundled avalanche region outlines copied from `src/lib/data/avalanche-regions.json` (EAWS micro-regions, CC0; Météo-France BRA massifs, Licence Ouverte 2.0) |
+| `tools/town_list_asset.py` | writes and checks (`--check`) `assets/scene/towns.bin` from the site's `data/places.tsv.gz` |
 | `tools/avalanche_regions_asset.py` | copies and checks (`--check`) `assets/avalanche-regions.json` against the site's file |
 | `data/AppData.kt` | the places, the copies and the API client, shared by the app and the widget; the beaches' reader |
 | `widget/WidgetModel.kt` | the warnings, the age and the words of the rain of the hour, read from a place's copy as the site's widget reads them (tested on the JVM) |
