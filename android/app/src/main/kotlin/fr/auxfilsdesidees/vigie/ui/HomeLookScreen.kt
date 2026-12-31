@@ -117,6 +117,10 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby:
       Glass(padding = 8.dp) { SwitchRow(stringResource(R.string.look_details_full), app.detailsFull, enabled = true) { appStore.set(app.copy(detailsFull = it)) } }
       Text(stringResource(R.string.look_details_full_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
 
+      BlockTitle(stringResource(R.string.look_certainty_title))
+      Glass(padding = 8.dp) { SwitchRow(stringResource(R.string.look_certainty), app.iconCertainty, enabled = true) { appStore.set(app.copy(iconCertainty = it)) } }
+      Text(stringResource(R.string.look_certainty_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+
       BlockTitle(stringResource(R.string.look_sea_title))
       Glass(padding = 8.dp) { SwitchRow(stringResource(R.string.look_sea_table), app.seaTable, enabled = true) { appStore.set(app.copy(seaTable = it)) } }
       Text(stringResource(R.string.look_sea_table_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)

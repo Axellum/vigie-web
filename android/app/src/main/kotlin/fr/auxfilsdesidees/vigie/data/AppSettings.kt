@@ -121,6 +121,7 @@ enum class HeightUnit(val key: String, val label: String) {
  * [text], the [room] around the blocks, [still] when nothing moves by itself; the units of the [wind], of the temperatures ([temp]) and
  * of the sea ([height]); both off until they are asked for (the author, 30/12/2026): [detailsFull], whether the Détails keep all their blocks at a
  * calm place, and [seaTable], whether the Mer page has the table of its hours.
+ * [iconCertainty], on trial and off: whether an icon of a day that is not sure ([Unsure]) says so.
  */
 data class AppSettings(
   val order: List<AppPage> = AppPage.entries,
@@ -139,6 +140,7 @@ data class AppSettings(
   val height: HeightUnit = HeightUnit.M,
   val detailsFull: Boolean = false,
   val seaTable: Boolean = false,
+  val iconCertainty: Boolean = false,
 ) {
   fun shows(page: AppPage): Boolean = page !in hidden
 
@@ -186,6 +188,7 @@ data class AppSettings(
           if (s.still) put("animations", "none")
           if (s.detailsFull) put("details_full", true)
           if (s.seaTable) put("sea_table", true)
+          if (s.iconCertainty) put("icon_certainty", true)
         }
         .toString()
 
@@ -213,6 +216,7 @@ data class AppSettings(
         still = key("animations") == "none",
         detailsFull = (o["details_full"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.detailsFull,
         seaTable = (o["sea_table"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.seaTable,
+        iconCertainty = (o["icon_certainty"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.iconCertainty,
       )
     }
   }

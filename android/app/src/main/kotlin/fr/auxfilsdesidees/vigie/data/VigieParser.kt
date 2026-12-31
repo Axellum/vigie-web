@@ -46,6 +46,7 @@ object VigieParser {
           heavyNightMm = d["night_rain"].objOrNull()?.takeIf { it["heavy"].bool() == true }?.get("rain_mm").dbl(),
           nightLow = timedTemperature(d["night_low"].objOrNull()),
           dayHigh = timedTemperature(d["day_high"].objOrNull()),
+          iconUnsure = Unsure.of(d["icon_certainty"].str()),
         )
       }
     val zone = root["utc_offset_s"].int()

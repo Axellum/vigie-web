@@ -488,7 +488,7 @@ internal fun DrawScope.drawAiryDays(m: TextMeasurer, h: AiryDayPlan, pal: BoardP
     val cells = h.cells(pal)
     days.forEachIndexed { i, d ->
       val cx = cw * (i + 0.5f)
-      familyIcon(d.kind, cx * k, (3 + 17) * k, 34f * k, pal)
+      dayIcon(d.kind, d.unsure, cx * k, (3 + 17) * k, 34f * k, pal)
       // The card's `.ds`: a line of 14 px under the icon (1 px apart), a dot of 6 px, 3 px, the hours in 12 px semi-bold.
       val sun = cells[i].sun
       if (h.sh > 0 && sun != null) {
@@ -704,7 +704,7 @@ internal fun DrawScope.drawClassicDays(m: TextMeasurer, h: ClassicDayPlan, pal: 
   val cells = h.cells(pal)
   h.days.forEachIndexed { i, d ->
     val cx = cw * (i + 0.5f)
-    familyIcon(d.kind, cx * k, (tops[0] + 19) * k, 38f * k, pal)
+    dayIcon(d.kind, d.unsure, cx * k, (tops[0] + 19) * k, 38f * k, pal)
     // The high and the low on one baseline, 6 px apart.
     val hiT = measured(m, AnnotatedString(Units.deg(d.tmax)), 18f, pal.temperature(d.tmax))
     val loT = measured(m, AnnotatedString(Units.deg(d.tmin)), 15f, pal.temperature(d.tmin), FontWeight.Medium)
@@ -856,11 +856,13 @@ internal fun DaysBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, 
         val level = remember(w, days.size, maxMin) { level(days.size, maxMin) }
         SectionHeader(HomeBoard.daysTitle(days.size, level == 0 && maxMin), pal, open) { RainScale(pal, level >= 2) }
         ScrollStrip(w, plan.wa, plan.height, cells) { drawAiryDays(measurer, plan, pal) }
+        CertaintyLegend(days.map { it.unsure }, pal)
       }
       StripStyle.Classic -> {
         val plan = remember(days, p, now, w) { ClassicDayPlan(days, cw, stormsOfDays(p, now, days), HomeBoard.dayRainPeaks(p, now, days), days.map { d -> p.days.firstOrNull { it.date == d.date }?.uvMax }) }
         SectionHeader(HomeBoard.daysTitle(days.size, w >= 352), pal, open) {}
         ScrollStrip(w, plan.wa, plan.height, cells) { drawClassicDays(measurer, plan, pal) }
+        CertaintyLegend(days.map { it.unsure }, pal)
       }
     }
   }

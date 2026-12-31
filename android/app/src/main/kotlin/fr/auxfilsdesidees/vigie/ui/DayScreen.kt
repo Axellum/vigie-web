@@ -83,7 +83,8 @@ import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.ui.board.BackToNow
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
-import fr.auxfilsdesidees.vigie.ui.board.FamilyIcon
+import fr.auxfilsdesidees.vigie.ui.board.CertaintySentence
+import fr.auxfilsdesidees.vigie.ui.board.DayIcon
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.HomeThen
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
@@ -167,6 +168,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
     if (r.isToday) PageWords.nextHours(p, r.now) ?: r.day?.let(Words::daySentence)
     else Words.wholeDay(r.hours.map { it.weather }, r.off, r.day) ?: r.day?.let(Words::daySentence)
   PageSentence(sentence, Modifier.daySwipe({ goTo(r.shown - 1) }, { goTo(r.shown + 1) }))
+  CertaintySentence(r.day?.iconUnsure)
   r.knownUtc?.let { t -> LastKnownLine(t.takeIf { it > 0 }?.let { Words.readTime(it, r.vigilNow, r.off) }, inset = 0.dp) }
   DayFrise(r, onChoose) { head, body -> Pinned(head, body) }
   if (r.seaRows) SeaReadout(r.hours[r.c], r.spot, r.off)
@@ -528,7 +530,7 @@ private fun DayBand(days: List<Long>, shown: Long, today: Long, daily: Map<Long,
         verticalArrangement = Arrangement.spacedBy(1.dp),
       ) {
         Text(if (d == today) HomeBoard.todayShort() else "${HomeBoard.dayName(d)} ${HomeBoard.dayOfMonth(d)}", color = if (on) pal.chosenInk else pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Bold, maxLines = 1)
-        if (day?.code != null) FamilyIcon(HomeBoard.wmoKind(day.code), 28.dp, pal) else Spacer(Modifier.size(28.dp))
+        if (day?.code != null) DayIcon(HomeBoard.wmoKind(day.code), day.iconUnsure, 28.dp, pal) else Spacer(Modifier.size(28.dp))
         Text(day?.highC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.highC), fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1)
         Text(day?.lowC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.lowC), fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1)
       }

@@ -3,6 +3,8 @@ package fr.auxfilsdesidees.vigie.ui
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PillVerdict
 import fr.auxfilsdesidees.vigie.data.PlaceHit
+import fr.auxfilsdesidees.vigie.data.Unsure
+import fr.auxfilsdesidees.vigie.ui.board.IconCertainty
 import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -656,7 +658,12 @@ object Words {
       dayTitle(day),
       weather(d?.code)?.lowercaseFirst(),
       if (low != null && high != null) Lang.pick("de ${degrees(low)} à ${degrees(high)}", "from ${degrees(low)} to ${degrees(high)}") else null,
+      d?.iconUnsure?.takeIf { IconCertainty.shown }?.let(::iconUnsure),
     ).joinToString(", ")
+
+  /** « icône pas sûre\u00A0: dans ce cas, elle a raison 1 fois sur 3 », the words of the site. */
+  fun iconUnsure(u: Unsure): String =
+    Lang.pick("icône pas sûre\u00A0: dans ce cas, elle a raison ${u.times} fois sur 3", "icon not certain: in such a case, it is right ${u.times} out of 3 times")
 
   private fun String.lowercaseFirst(): String = replaceFirstChar { it.lowercase() }
 
