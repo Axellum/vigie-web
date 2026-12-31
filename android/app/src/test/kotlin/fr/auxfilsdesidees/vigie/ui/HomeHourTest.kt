@@ -38,6 +38,20 @@ class HomeHourTest {
   }
 
   @Test
+  fun `a page made again beside the one on show still knows when its place was left`() {
+    val saver = HomeHour.saver { clock }
+    fun again(h: HomeHour) = saver.restore(with(saver) { SaverScope { true }.save(h) }!!)!!
+    val first = HomeHour(20_000L, 1_798_365_600L).apply { leave(clock) }
+    // The app left and back a minute later: made again, twice, and never shown meanwhile.
+    clock += 60_000
+    val then = again(again(first))
+    assertEquals(20_000L, then.day)
+    clock += 30 * 60_000L
+    then.comeBack(clock)
+    assertEquals(null, then.day)
+  }
+
+  @Test
   fun `back on show it is kept for a while, then now again, and one never left stays`() {
     val h = HomeHour(20_000L, 1_798_365_600L)
     h.comeBack(clock)

@@ -430,7 +430,8 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
       // One the phone has no copy of has nothing to make ready.
       if (f != null && (inView || ahead.has(page) && app.pageOf(f) != HomeState.Loading)) {
         val comes by remember(page, pager) { derivedStateOf { pager.targetPage == page } }
-        val reads = remember(nearby, sea) { ReadsAhead(nearby, sea) }
+        // « Ici » may move while its page waits: what was asked for around where it was is then forgotten.
+        val reads = remember(nearby, sea, f.place.pointKey) { ReadsAhead(nearby, sea) }
         // Read here, and not in the effect alone, which nothing would run again as the page comes.
         val asks = shown || comes
         SideEffect { reads.show(asks) }

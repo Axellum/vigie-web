@@ -136,8 +136,8 @@ internal fun rememberPagesAhead(pager: PagerState, keys: List<String>, tab: Any)
 }
 
 /**
- * The reads of a page made ready beside the one on show: what the phone keeps a copy of comes at once, and nothing is asked of the server until the page is [shown], which
- * then asks for all it did. A phone opened on one place asks for that one alone, as before.
+ * The reads of a page made ready beside the one on show: what the phone keeps a copy of comes at once, and nothing is asked of the server until the page is [shown], or
+ * the finger brings it in: it then asks for all it did. A phone opened on one place asks for that one alone, as before.
  */
 internal class ReadsAhead(private val nearby: NearbyViewModel, private val sea: SeaViewModel) {
   private var shown = false

@@ -229,7 +229,8 @@ internal class HomeHour(day: Long? = null, hourUtc: Long? = null) {
     fun saver(clockMs: () -> Long = System::currentTimeMillis): Saver<HomeHour, LongArray> =
       Saver(
         { longArrayOf(it.day ?: NONE, it.hourUtc ?: NONE, it.leftMs ?: clockMs()) },
-        { (d, h, left) -> if (clockMs() - left in 0 until KEPT_MS) HomeHour(d.takeIf { it != NONE }, h.takeIf { it != NONE }) else HomeHour() },
+        // Still left since then: a page made again beside the one on show may wait there for long.
+        { (d, h, left) -> if (clockMs() - left in 0 until KEPT_MS) HomeHour(d.takeIf { it != NONE }, h.takeIf { it != NONE }).apply { leave(left) } else HomeHour() },
       )
   }
 }

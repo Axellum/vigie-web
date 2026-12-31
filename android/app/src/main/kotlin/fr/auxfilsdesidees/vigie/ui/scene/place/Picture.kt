@@ -136,6 +136,8 @@ internal class OpenPlace(private val style: PlaceStyle, val m: Panorama) {
 
   fun tones(colours: MountainColours, moment: Moment, sky: SkyColours): Tones = tonesOf(colours, moment, sky, style.tones)
 
+  /** One at a time: an hour chosen while it is made ready waits for that one. */
+  @Synchronized
   private fun groundOf(width: Int, height: Int): Ground =
     ground?.takeIf { it.width == width && it.height == height } ?: Ground.of(m, width, height).also { if (!closed) ground = it }
 
