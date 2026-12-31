@@ -1,7 +1,7 @@
 // Shows a scene at the hour the page asks, and goes from an hour to another. Each hour is painted once, in layers (the clouds, then
-// those of its stage: a mountain and its village, the land of a beach and what stands on its sand); then a frame only lays them
-// down, so that the clouds, the rain and the snow move for next to nothing. What a scene has of its own is its stage's
-// (`mountainStage.ts`, `beachStage.ts`). Hidden, off screen or for a reader who asked for no motion, it stops.
+// those of its stage: the ground of a place and what stands on it); then a frame only lays them down, so that the clouds, the rain
+// and the snow move for next to nothing. What a scene has of its own is its stage's: `place/stage.ts` for a real place,
+// `mountainStage.ts` and `beachStage.ts` for what is made up. Hidden, off screen or for a reader who asked for no motion, it stops.
 import { SKY, between, coloursAt, mixColours, momentOf } from './light';
 import type { Moment, SceneWeather, SkyColours } from './light';
 import { HEIGHT, paintLayer, smooth, type Ink, type Layer } from './paint';

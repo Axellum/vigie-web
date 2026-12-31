@@ -367,10 +367,11 @@ const gustHailCache = new TtlCache(Date.now, 15_000, 20, 'gust_hail');
 // Route weather points (+1h..+72h) and selective relief-corrected points.
 const routePointCache = new TtlCache(Date.now, 15_000, 2000, 'route_point');
 const routeElevationCache = new TtlCache(Date.now, 15_000, 1000, 'route_elevation');
-// The top and the foot of the areas whose mountain is drawn: seven of them (`src/lib/scene/scenes.ts`). A failure is kept as long as
+// The top and the foot of the areas whose mountain is drawn (`src/lib/scene/scenes.ts`): room for all of them, or each
+// would push another out and be asked for at every visit. A failure is kept as long as
 // an answer, so that the number of requests has the same bound whatever the API answers.
 const MOUNTAIN_ENDS_TTL_S = 20 * 60;
-const mountainEndsCache = new TtlCache(Date.now, MOUNTAIN_ENDS_TTL_S * 1000, 16, 'mountain_ends');
+const mountainEndsCache = new TtlCache(Date.now, MOUNTAIN_ENDS_TTL_S * 1000, 64, 'mountain_ends');
 // The same for the other areas of France, which "Shall I go or not?" answers for: each reading is of their share (`goShare`).
 const goEndsCache = new TtlCache(Date.now, 60_000, 100, 'go_ends');
 // Pilot downhill ski piste catalogues (static files bundled in the API; capped to 32 entries).
@@ -1497,7 +1498,7 @@ const unavailableSkiSummary = (): SkiSnowSummaryData => ({
 /**
  * The weather at the top and at the foot of a ski area whose mountain is drawn, in one request to `/v1/points`, as the Android app
  * asks it; null for the other areas, and for one without altitudes. It is of no visitor's share: one request in flight for an area,
- * its answer or its failure kept 20 minutes for every visitor, so 39 requests an hour at most for the thirteen areas together. Asked by
+ * its answer or its failure kept 20 minutes for every visitor, so three requests an hour at most for each drawn area. Asked by
  * the browser once the page is there, and not by the page: a robot walking the areas costs nothing.
  */
 export function getMountainEnds(area: EndsArea): Promise<Cached<MountainEnds>> | null {

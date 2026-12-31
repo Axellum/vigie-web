@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { isPlaceId } from '../sea/places';
-import { BEACHES, beachOf, beachSubject } from './beaches';
+import { APP_BEACHES, BEACHES, beachOf, beachSubject } from './beaches';
 import { BEACH_STYLES } from './beachStyles';
 import { readBeach } from './beachPaint';
 import { HORIZON, crestAt, lookAt, towersOf } from './coast';
@@ -19,8 +19,8 @@ const beach = (file: string) => {
 };
 
 describe('the beaches that have a drawing', () => {
-	it('have a file and a style each, and no file is left over', () => {
-		const files = BEACHES.map((b) => b.file).sort();
+	it('have a file and a style each for the app, and no file is left over', () => {
+		const files = APP_BEACHES.map((b) => b.file).sort();
 		expect(readdirSync(DATA).filter((f) => f.endsWith('.bin'))).toEqual(files.map((f) => `${f}.bin`));
 		expect(Object.keys(BEACH_STYLES).sort()).toEqual(files);
 	});
@@ -34,7 +34,7 @@ describe('the beaches that have a drawing', () => {
 		expect(beachOf('bathing-plage-du-rey-0000')).toBeUndefined();
 	});
 
-	it.each(BEACHES.map((b) => b.file))('%s: the sand comes to the eye, the sea to the horizon', (file) => {
+	it.each(APP_BEACHES.map((b) => b.file))('%s: the sand comes to the eye, the sea to the horizon', (file) => {
 		const { coast, style } = beach(file);
 		// The width of the drawing on a phone, then on a screen.
 		for (const W of [640, 700]) {

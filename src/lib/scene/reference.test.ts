@@ -1,11 +1,11 @@
-// The Android app redraws the places these scenes are of (`android/…/ui/scene/`). What it works out before drawing is checked against figures
-// this code gives, kept in `e2e/fixtures/drawn-scenes.json`: a scene changed here is changed there too, and its figures written
+// The Android app draws the first places by the code the site had before the real views of `place/` (`android/…/ui/scene/`). What it works out
+// before drawing is checked against figures that code gives, kept in `e2e/fixtures/drawn-scenes.json`: a scene changed here is changed there too, and its figures written
 // again with `UPDATE_SCENES=1 npx vitest run src/lib/scene/reference.test.ts`.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { readBeach } from './beachPaint';
-import { BEACHES } from './beaches';
+import { APP_BEACHES } from './beaches';
 import { closeness, crestAt, lookAt, tonesOf, towersOf } from './coast';
 import * as landmarks from './landmarks';
 import * as landmarks2 from './landmarks2';
@@ -13,7 +13,7 @@ import { COAST, MOUNTAIN, SKY, coloursAt, momentOf, moonAt, sunAt, weatherOf } f
 import { lightingOf } from './mountainStage';
 import { chance, mix, noise, seeded } from './paint';
 import { colourShape, readMountain, ridgeAt, shapeOf } from './relief';
-import { SCENES } from './scenes';
+import { APP_SCENES } from './scenes';
 import { xOf } from './sky';
 
 const FIXTURE = new URL('../../../e2e/fixtures/drawn-scenes.json', import.meta.url);
@@ -92,7 +92,7 @@ function figures() {
 		return { hour, snowFromM, pixels: some(pixels, 211) };
 	});
 	/** Every beach: how it is composed, what its file gives, and its shore. */
-	const beaches = BEACHES.map(({ file: name, subject }) => {
+	const beaches = APP_BEACHES.map(({ file: name, subject }) => {
 		const { coast: c, style } = readBeach(file(`./coasts/${name}.bin`), name),
 			line = lookAt(c, 640),
 			moment = momentOf(c, HOURS[1].t, 3600, weatherOf(HOURS[1])),
@@ -128,7 +128,7 @@ function figures() {
 		};
 	});
 	/** Every mountain: how it is composed, what its file gives once read, where its landmarks stand, and a few pixels at noon. */
-	const mountains = SCENES.map(({ file: name, areas, subject, seed, village, runs }) => {
+	const mountains = APP_SCENES.map(({ file: name, areas, subject, seed, village, runs }) => {
 		const m = readMountain(file(`./data/${name}.bin`)),
 			moment = momentOf(m, HOURS[1].t, 3600, weatherOf(HOURS[1])),
 			lighting = lightingOf(m, moment, coloursAt(MOUNTAIN, moment), 1500);

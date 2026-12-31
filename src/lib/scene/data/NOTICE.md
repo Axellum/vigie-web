@@ -1,4 +1,6 @@
-# The mountains drawn on the pages of twelve ski areas
+# The mountains the Android app draws on the pages of twelve ski areas
+
+The site no longer shows them: it has the views of `../place/views/`. They stay here because the app copies them and is checked against them (`../reference.test.ts`).
 
 One file per mountain, gzip-compressed: a 32-bit length, a header in JSON, then the mountain itself, one value per column or cell of the drawing. `relief.ts` reads them. Each holds what is seen from one point of view: the lines of its ridges, and for each cell of its faces a slope, an altitude, a distance and whether it is wooded. Nothing in them gives back the maps they come from.
 

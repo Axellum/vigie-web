@@ -7,7 +7,7 @@ import fr from './i18n/fr.js';
 import { mountainFall, type EndHour, type MountainEnds, type RadarNow } from './mountainEnds';
 import { between, momentOf, weatherOf, withFall, type SnowAbove } from './scene/light';
 import { altitudesSeen, readMountain, seenAt } from './scene/relief';
-import { SCENES } from './scene/scenes';
+import { APP_SCENES, SCENES } from './scene/scenes';
 import { mountainEndsFromApi } from './transform';
 import { skyLabel } from './weather';
 
@@ -119,7 +119,7 @@ const VILLAGES: [villageM: number, top: End, foot: End, isoM: number | null, rad
 	[1800, SNOW, [3, 4, 1], 1540, DRY],
 	[1800, [73, -7, 0.2], [63, 4, 0], 1540, WET]
 ];
-/** The areas whose mountain is drawn: their foot and their top in the catalogue of the API (m). */
+/** The areas whose mountain the app draws: their foot and their top in the catalogue of the API (m). */
 const AREAS: Record<string, [footM: number, topM: number]> = {
 	'ski-brevent-flegere-chamonix-b29b': [1047, 2486],
 	'ski-aiguille-du-midi-chamonix-5b6c': [1030, 3771],
@@ -185,7 +185,7 @@ function figures() {
 		hours: TOPS.flatMap((top) => FEET.flatMap((foot) => ISOS.map((isoM) => figure(top, foot, isoM)))),
 		now: NOW.map(([radar, top, foot]) => figure(top, foot, 1540, radar)),
 		villages: VILLAGES.map(([villageM, top, foot, isoM, radar]) => figure(top, foot, isoM, radar, villageM)),
-		areas: SCENES.flatMap(({ areas, village }) =>
+		areas: APP_SCENES.flatMap(({ areas, village }) =>
 			areas.map((id) => {
 				const [footM, topM] = AREAS[id];
 				return {
@@ -198,7 +198,7 @@ function figures() {
 			})
 		),
 		seen: Object.fromEntries(
-			SCENES.map((s) => {
+			APP_SCENES.map((s) => {
 				const raw = gunzipSync(readFileSync(new URL(`./scene/data/${s.file}.bin`, import.meta.url)));
 				const seen = altitudesSeen(
 					readMountain(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer)
@@ -362,12 +362,12 @@ describe('a village drawn high above the foot of its area', () => {
 		expect(shown(SNOW, RAIN, 1540, null, null).weather.snowAbove).toBeDefined();
 	});
 
-	it('leaves the six first mountains as they were, at every hour', () => {
-		const first = ['chamonix', 'la-grave', 'la-clusaz', 'gavarnie', 'gresse-en-vercors', 'mont-dore'];
-		const drawn = SCENES.filter((s) => first.includes(s.file)).flatMap((s) =>
-			s.areas.map((id) => [AREAS[id], s.village.altitudeM] as const)
+	it('changes nothing for a village that stands at the foot of its area, at every hour', () => {
+		const low = ['chamonix', 'la-clusaz', 'gavarnie', 'gresse-en-vercors', 'mont-dore'];
+		const drawn = SCENES.filter((s) => low.includes(s.file)).flatMap((s) =>
+			s.areas.map((id) => [AREAS[id], s.villageM] as const)
 		);
-		expect(drawn).toHaveLength(7);
+		expect(drawn).toHaveLength(6);
 		for (const [[footM, topM], villageM] of drawn) {
 			expect(snowedIn([footM, topM], villageM)).toBeNull();
 			for (const top of TOPS)

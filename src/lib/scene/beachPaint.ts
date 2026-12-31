@@ -2,7 +2,6 @@
 // of the waves runs. In a worker (`coastWorker.ts`), or on the page where there is none.
 import { BEACH_KIND_STYLES } from './beachKindStyles';
 import { BEACH_STYLES, type BeachStyle } from './beachStyles';
-import type { BeachKind } from './beachKinds';
 import {
 	HORIZON,
 	drawLand,
@@ -23,7 +22,7 @@ export interface Beach {
 	style: BeachStyle;
 }
 export function readBeach(file: ArrayBuffer, name: string): Beach {
-	const style = BEACH_STYLES[name] ?? BEACH_KIND_STYLES[name as BeachKind];
+	const style = BEACH_STYLES[name] ?? BEACH_KIND_STYLES[name as keyof typeof BEACH_KIND_STYLES];
 	const coast = JSON.parse(new TextDecoder().decode(file)) as Coast;
 	return { coast: { ...coast, ...style.colours }, style };
 }

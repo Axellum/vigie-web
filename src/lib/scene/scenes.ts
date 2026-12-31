@@ -1,5 +1,6 @@
-// The mountains Vigie draws, by the ski areas whose page shows them: what each is called, where its file is, and the village of
-// its foreground. The side the village stands on is the real one; its houses, its firs and its size are composed, as on a poster.
+// The mountains Vigie draws, by the ski areas whose page shows them: what each is called and where its village stands. The site shows
+// the real place (`place/`). The Android app still draws the first twelve its own way, with a village composed as on a poster: how,
+// it has from here (`reference.test.ts`).
 import { inLang, type Lang } from '../i18n';
 import type { SnowLevel } from '../snowMeasures';
 import type { SkiAreaSummary } from '../types';
@@ -30,10 +31,18 @@ export interface VillageStyle {
 export interface SceneOf {
 	/** The areas whose page shows it (ids of the API's catalogue). */
 	areas: readonly string[];
-	/** Its file in `data/`. */
+	/** Its view in `place/views/`. */
 	file: string;
 	/** What stands in it: « La Meije ». */
 	subject: { fr: string; en: string };
+	/**
+	 * The altitude of the village one sees in it (m). High above the foot of its area it can have the snow of the summits; well under it
+	 * (Saint-Lary, Gavarnie) it still has what falls at that foot, the lowest place whose weather is read (`mountainFall`).
+	 */
+	villageM: number;
+}
+/** A mountain as the Android app draws it, from its file in `data/`. */
+export interface AppScene extends SceneOf {
 	/** What the clouds start from. */
 	seed: number;
 	village: VillageStyle;
@@ -41,11 +50,12 @@ export interface SceneOf {
 	runs: boolean;
 }
 
-export const SCENES: readonly SceneOf[] = [
+export const APP_SCENES: readonly AppScene[] = [
 	{
 		areas: ['ski-brevent-flegere-chamonix-b29b', 'ski-aiguille-du-midi-chamonix-5b6c'],
 		file: 'chamonix',
 		subject: { fr: 'Le mont Blanc', en: 'Mont Blanc' },
+		villageM: 1035,
 		seed: 855,
 		runs: false,
 		village: {
@@ -68,6 +78,7 @@ export const SCENES: readonly SceneOf[] = [
 		areas: ['ski-la-grave-bc6c'],
 		file: 'la-grave',
 		subject: { fr: 'La Meije', en: 'La Meije' },
+		villageM: 1870,
 		seed: 738,
 		runs: false,
 		village: {
@@ -86,6 +97,7 @@ export const SCENES: readonly SceneOf[] = [
 		areas: ['ski-la-clusaz-74f9'],
 		file: 'la-clusaz',
 		subject: { fr: 'La chaîne des Aravis', en: 'The Aravis range' },
+		villageM: 1040,
 		seed: 863,
 		runs: true,
 		village: {
@@ -109,6 +121,7 @@ export const SCENES: readonly SceneOf[] = [
 		areas: ['ski-gavarnie-gedre-ec30'],
 		file: 'gavarnie',
 		subject: { fr: 'Le cirque de Gavarnie', en: 'The cirque of Gavarnie' },
+		villageM: 1365,
 		seed: 845,
 		runs: false,
 		village: {
@@ -129,6 +142,7 @@ export const SCENES: readonly SceneOf[] = [
 		areas: ['ski-gresse-en-vercors-c3db'],
 		file: 'gresse-en-vercors',
 		subject: { fr: 'Le mont Aiguille', en: 'Mont Aiguille' },
+		villageM: 1205,
 		seed: 649,
 		runs: false,
 		village: {
@@ -146,6 +160,7 @@ export const SCENES: readonly SceneOf[] = [
 		areas: ['ski-le-grand-sancy-6945'],
 		file: 'mont-dore',
 		subject: { fr: 'Le puy de Sancy', en: 'Puy de Sancy' },
+		villageM: 1050,
 		seed: 872,
 		runs: false,
 		village: {
@@ -163,6 +178,7 @@ export const SCENES: readonly SceneOf[] = [
 		areas: ['ski-grand-tourmalet-2f2a'],
 		file: 'la-mongie',
 		subject: { fr: 'Le pic du Midi', en: 'Pic du Midi' },
+		villageM: 1800,
 		seed: 611,
 		runs: false,
 		village: {
@@ -179,6 +195,7 @@ export const SCENES: readonly SceneOf[] = [
 		areas: ['ski-avoriaz-b83a'],
 		file: 'avoriaz',
 		subject: { fr: 'Les Hauts-Forts', en: 'Les Hauts-Forts' },
+		villageM: 1800,
 		seed: 733,
 		runs: false,
 		village: {
@@ -201,6 +218,7 @@ export const SCENES: readonly SceneOf[] = [
 		areas: ['ski-tignes-val-d-isere-7747'],
 		file: 'tignes',
 		subject: { fr: 'La Grande Motte', en: 'La Grande Motte' },
+		villageM: 2100,
 		seed: 519,
 		runs: false,
 		village: {
@@ -218,6 +236,7 @@ export const SCENES: readonly SceneOf[] = [
 		areas: ['ski-alpe-d-huez-grand-domaine-fd9f'],
 		file: 'alpe-d-huez',
 		subject: { fr: 'Les Grandes Rousses', en: 'The Grandes Rousses' },
+		villageM: 1860,
 		seed: 297,
 		runs: false,
 		village: {
@@ -234,6 +253,7 @@ export const SCENES: readonly SceneOf[] = [
 		areas: ['ski-le-lioran-69b4'],
 		file: 'le-lioran',
 		subject: { fr: 'Le puy Griou', en: 'Puy Griou' },
+		villageM: 1160,
 		seed: 403,
 		runs: false,
 		village: {
@@ -258,6 +278,7 @@ export const SCENES: readonly SceneOf[] = [
 		areas: ['ski-la-bresse-hohneck-2812'],
 		file: 'la-bresse',
 		subject: { fr: 'Le Hohneck', en: 'The Hohneck' },
+		villageM: 900,
 		seed: 188,
 		runs: false,
 		village: {
@@ -282,6 +303,70 @@ export const SCENES: readonly SceneOf[] = [
 	}
 ];
 
+export const SCENES: readonly SceneOf[] = [
+	...APP_SCENES,
+	{
+		areas: ['ski-la-plagne-6f35'],
+		file: 'la-plagne',
+		subject: { fr: 'Le sommet de Bellecôte', en: 'The Sommet de Bellecôte' },
+		villageM: 1970
+	},
+	{
+		areas: ['ski-les-arcs-peisey-vallandry-5161'],
+		file: 'les-arcs',
+		subject: { fr: 'L’aiguille Rouge', en: 'The Aiguille Rouge' },
+		villageM: 1800
+	},
+	{
+		areas: ['ski-val-thorens-c7bc'],
+		file: 'val-thorens',
+		subject: { fr: 'L’aiguille de Péclet', en: 'The Aiguille de Péclet' },
+		villageM: 2300
+	},
+	{
+		areas: ['ski-les-3-vallees-e0f4'],
+		file: 'courchevel',
+		subject: { fr: 'La Saulire', en: 'La Saulire' },
+		villageM: 1750
+	},
+	{
+		areas: ['ski-les-deux-alpes-ec45'],
+		file: 'les-deux-alpes',
+		subject: { fr: 'La roche de la Muzelle', en: 'The Roche de la Muzelle' },
+		villageM: 1850
+	},
+	{
+		areas: ['ski-serre-chevalier-3bc2'],
+		file: 'serre-chevalier',
+		subject: { fr: 'Le Grand Aréa', en: 'The Grand Aréa' },
+		villageM: 1400
+	},
+	{
+		areas: ['ski-font-romeu-pyrenees-2000-3859'],
+		file: 'font-romeu',
+		subject: { fr: 'Le Cambre d’Aze', en: 'The Cambre d’Aze' },
+		villageM: 1800
+	},
+	{
+		areas: ['ski-domaine-de-saint-lary-6f5e'],
+		file: 'saint-lary',
+		subject: { fr: 'Le pic de l’Arbizon', en: 'The Pic de l’Arbizon' },
+		villageM: 830
+	},
+	{
+		areas: ['ski-metabief-2915'],
+		file: 'metabief',
+		subject: { fr: 'Le mont d’Or', en: 'The Mont d’Or' },
+		villageM: 1000
+	},
+	{
+		areas: ['ski-station-de-ski-de-super-besse-b8b6'],
+		file: 'super-besse',
+		subject: { fr: 'Le puy Ferrand', en: 'Puy Ferrand' },
+		villageM: 1350
+	}
+];
+
 /** The scene of a ski area, if it has one. */
 export const sceneOf = (areaId: string): SceneOf | undefined => SCENES.find((s) => s.areas.includes(areaId));
 export const subjectOf = (lang: Lang, s: SceneOf) => inLang(lang, s.subject);
@@ -301,7 +386,7 @@ export interface SnowLine {
 export function askedBelow(
 	area: Pick<SkiAreaSummary, 'id' | 'snowModelStatus' | 'footM' | 'footDepthCm'>
 ): number | null {
-	const altitudeM = sceneOf(area.id)?.village.altitudeM;
+	const altitudeM = sceneOf(area.id)?.villageM;
 	return altitudeM != null &&
 		area.snowModelStatus === 'available' &&
 		area.footDepthCm &&

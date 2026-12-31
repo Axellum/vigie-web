@@ -7,7 +7,7 @@ import { MOUNTAIN, SKY, between, coloursAt, momentOf, moonAt, sunAt, weatherOf, 
 import { HEIGHT } from './paint';
 import { colourShape, readMountain, shapeOf, type Lighting, type Mountain } from './relief';
 import { runShows } from './runs';
-import { SCENES, askedBelow, sceneOf, snowDrawn, subjectOf } from './scenes';
+import { APP_SCENES, SCENES, askedBelow, sceneOf, snowDrawn, subjectOf } from './scenes';
 
 const DATA = new URL('./data/', import.meta.url);
 const mountain = (file: string): Mountain => {
@@ -96,11 +96,11 @@ describe('the scenes', () => {
 		expect(new Set(ids).size).toBe(ids.length);
 		expect(subjectOf('fr', SCENES[0])).toBe('Le mont Blanc');
 	});
-	it('has one file per scene, and no other', () => {
+	it('has one file per scene of the app, and no other', () => {
 		const files = readdirSync(DATA).filter((f) => f.endsWith('.bin'));
-		expect(files.sort()).toEqual(SCENES.map((s) => `${s.file}.bin`).sort());
+		expect(files.sort()).toEqual(APP_SCENES.map((s) => `${s.file}.bin`).sort());
 	});
-	it.each(SCENES.map((s) => [s.file, s] as const))(
+	it.each(APP_SCENES.map((s) => [s.file, s] as const))(
 		'%s: its file is read, and its credit fits it',
 		(file, s) => {
 			const m = mountain(file);

@@ -99,8 +99,8 @@ le 19/12/2026, lue par l'API deux fois par heure, à 7 et 47 minutes, ADR 0089 d
 fois par minute quel que soit le nombre de visiteurs) : elle ne dépense rien de cette part.
 
 Le dessin d'une vraie montagne, sur la page de son domaine skiable, lit la météo en haut et au pied du domaine en une requête de
-plus à `/v1/points` (`/data/mountain-ends.json`), hors de toute part et sans réglage : treize domaines, chacun gardé 20 minutes pour
-tous les visiteurs, un échec aussi longtemps, donc 39 requêtes par heure au plus pour tout le site.
+plus à `/v1/points` (`/data/mountain-ends.json`), hors de toute part et sans réglage : vingt-trois domaines, chacun gardé 20 minutes pour
+tous les visiteurs, un échec aussi longtemps, donc 69 requêtes par heure au plus pour tout le site.
 
 « J'y vais ou pas ? » lit la même chose du domaine skiable pour lequel il répond (`/data/go-mountain.json`), de décembre à avril : une
 montagne dessinée par cette même lecture, une autre sur une part du jour à elle, cinq fois `VIGIE_POINT_LOOKUPS_PER_DAY`, chaque domaine
