@@ -192,6 +192,13 @@ The user chooses the places and their spots; two home screen widgets show one of
   `src/lib/mountainEnds.test.ts`); the strokes are not (the waves, the clouds, the
   houses, the look of a landmark): changed on the site, they are to be changed here by hand, no test says so. Another place is its file in `assets/scene/`, its lines in `DrawnScenes.kt` and, for a beach, its
   landmarks (`BeachMarks.kt`, `BeachMarks2.kt` for the second series) and what stands on its sand (`BeachSand.kt`, `BeachSand2.kt`).
+- The cover of a drawn place (`ui/Cover.kt`, `SeaCover*.kt`, `SkiCover*.kt`, chosen by the author on 2026-12-31): on a phone held
+  upright, Mer and Pistes open on the drawing itself, up to 560 dp high and under the status bar, with more sky over it (`Room` of
+  `Stage.kt`: the drawing keeps its scale, and without a room it is painted as before) and, for a mountain, some ground under it. On it are the place
+  and its buttons, the beaches or the ski areas, the weather of the hour of the ribbon, the answer of « J'y vais ou pas ? » (for now only, and for a mountain
+  in the season of the snow) and three figures; the pages and the rest are in the card under it, which does not say
+  them again (`SeaBoard.tiles(covered)`, `SkiCover.tiles`), and the section of the mountain is folded. A veil under the words follows the light of the
+  scene (`Cover.veil`). A tablet, a phone laid flat, a low split screen, a place without a drawing or one that cannot be made keep the page they had.
 - The made-up places (`BeachKinds.kt`, `MountainKinds.kt`): every other ski area and beach by the sea of France has on the same pages
   one of the site's eight landscapes of no place in particular, five beaches and three mountains, under its own sky, and the line of
   the credit says it is an illustration. Outside France nothing changes. Which one is given is held to the cases of the site

@@ -28,7 +28,7 @@ internal const val KINDS = "kinds"
 
 /** A made-up beach under the sky of a real one. */
 internal data class BeachOfKind(val kind: BeachKind, val lat: Double, val lon: Double) : DrawnPlace("$KINDS/${kind.wire}", "La plage", "The beach") {
-  override fun stage(file: ByteArray): Stage {
+  override fun stage(file: ByteArray, cover: Boolean): Stage {
     val style = BEACH_KIND_STYLES.getValue(kind)
     return BeachStage(readCoast(file, style), style, seed = kind.wire.sumOf { it.code }, lat, lon, azimuth = BeachKinds.facing(lat, lon))
   }

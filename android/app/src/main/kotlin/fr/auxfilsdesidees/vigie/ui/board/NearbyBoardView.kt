@@ -484,7 +484,7 @@ class SnowButton(val thresholdCm: Int?, val onClick: () -> Unit)
 
 /** F2: amber « Me prévenir de la neige fraîche », or outlined « Prévenu dès 15 cm de neige fraîche » once set. */
 @Composable
-private fun SnowAlertButton(b: SnowButton) {
+internal fun SnowAlertButton(b: SnowButton) {
   AlertButton(NearbyBoard.snowAlertLabel(b.thresholdCm), on = b.thresholdCm != null, onClick = b.onClick)
 }
 
@@ -586,6 +586,29 @@ private fun SkiBody(
             if (foot != null && foot !== top) HeightBlock(NearbyBoard.heightBottomTitle(area.footM), foot, pal, Modifier.weight(1f).fillMaxHeight())
           }
         }
+        SkiRest(area, top, foot, any, bulletin, onBulletin, now, w, pal, snow, sectionHours)
+  }
+}
+
+/** What a ski area has under its section: the bulletin and the snow, the hours and the days at its top and at its foot, then who the values are from. */
+@Composable
+internal fun SkiRest(
+  area: SkiArea,
+  top: PointNow?,
+  foot: PointNow?,
+  any: PointNow,
+  bulletin: AvalancheBulletin?,
+  onBulletin: (String) -> Unit,
+  now: Long,
+  w: Float,
+  pal: BoardPalette,
+  snow: SnowDepth?,
+  sectionHours: List<MountainSection.Hour>,
+) {
+  val off = any.utcOffsetS
+  val footM = area.footM
+  val topM = area.topM
+  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // The avalanche level is said by the sentence and the bulletin, and the isotherm by the section: a tile of it only where the
         // section says none.
         NearbyBoard.freezingNow(top, foot, now)?.takeIf { !MountainSection.saysIso(sectionHours, footM, topM) }?.let { iso ->

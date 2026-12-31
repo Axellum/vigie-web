@@ -702,11 +702,12 @@ object NearbyBoard {
   /**
    * The sentence of an area: « Ce soir −8° en haut, 1° en bas. Avalanches : 2 limité sur ce domaine, 3 au-dessus de 3 000 m.
    * Peu de neige en vue : 2,5 cm jeudi en haut. » Each part only when known.
+   * [covered]: under a cover ([SkiCover]), which says the temperatures and the snow of tomorrow.
    */
-  fun areaSentence(a: SkiArea, top: PointNow?, foot: PointNow?, b: AvalancheBulletin?, now: Long, offsetS: Int): List<Part> {
+  fun areaSentence(a: SkiArea, top: PointNow?, foot: PointNow?, b: AvalancheBulletin?, now: Long, offsetS: Int, covered: Boolean = false): List<Part> {
     val out = ArrayList<Part>()
-    val t = top?.tempC
-    val f = foot?.tempC?.takeIf { foot !== top }
+    val t = top?.tempC?.takeIf { !covered }
+    val f = foot?.tempC?.takeIf { foot !== top && !covered }
     if (t != null || f != null) {
       out += Part(moment(now, offsetS).replaceFirstChar { it.uppercaseChar() } + " ")
       if (t != null) {
@@ -740,7 +741,7 @@ object NearbyBoard {
         else Lang.pick(" sur ce domaine. ", " on this area. ")
       )
     }
-    top?.let { snowAhead(it, now) }?.let { (cm, day) ->
+    top?.let { snowAhead(it, now) }?.takeIf { (_, day) -> !covered || day != HomeBoard.localDay(now, offsetS) + 1 }?.let { (cm, day) ->
       val onDay = "${dayFull(day, HomeBoard.localDay(now, offsetS))}${if (a.topM != null) Lang.pick(" en haut", " at the top") else ""}"
       out +=
         Part(

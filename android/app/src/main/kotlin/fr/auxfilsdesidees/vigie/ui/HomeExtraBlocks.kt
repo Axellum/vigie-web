@@ -18,7 +18,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import fr.auxfilsdesidees.vigie.ui.board.SkiCover
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.BlockFamily
 import fr.auxfilsdesidees.vigie.data.Catalogue
@@ -46,6 +48,7 @@ import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.VigieParser
+import fr.auxfilsdesidees.vigie.ui.board.CoverGo
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeExtras
 import fr.auxfilsdesidees.vigie.ui.board.HomeTileView
@@ -134,6 +137,62 @@ private fun followedCard(place: FollowedPlace, choices: Choices, now: Long, near
     nearby.ask(warnings, 15 * MIN, VigieParser::vigilances)
   }
   return remember(beach, reads[point.first], reads[warnings.first], now) { GoBlock.followed(beach, reads[point.first], reads[warnings.first], now) }
+}
+
+/**
+ * What « J'y vais ou pas ? » answers on the page of a [beach]: as the Accueil when [place] is at one, else from the weather and the warnings of that
+ * very beach, read as often as on the Accueil. Null while they are read, and where its position is not known.
+ */
+@Composable
+internal fun beachGo(state: HomeState.Ready, place: FollowedPlace, beach: Beach, name: String, now: Long, nearby: NearbyViewModel): CoverGo? {
+  val base = nearby.baseUrl
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val around = NearbyReader.beaches(base, place.place.lat, place.place.lon)
+  LaunchedEffect(around) { nearby.ask(around, 24 * 60 * MIN, NearbyParser::beaches) }
+  val list = reads[around.first]
+  val here = remember(state, place.place, list, now) { GoBlock.beach(state.snapshot, place.place, list.of<Catalogue<NearBeach>>()?.items.orEmpty(), state.warningsFailed, now) }
+  val lat = beach.spot.lat
+  val lon = beach.spot.lon
+  if (here == null && (list.waiting || lat == null || lon == null)) return null
+  val card =
+    here
+      ?: Place(name, requireNotNull(lat), requireNotNull(lon)).let { at ->
+        val point = NearbyReader.followed(base, at)
+        val warnings = NearbyReader.followedWarnings(base, at)
+        LaunchedEffect(point.first, now) {
+          nearby.ask(point, 15 * MIN, VigieParser::point)
+          nearby.ask(warnings, 15 * MIN, VigieParser::vigilances)
+        }
+        remember(at, reads[point.first], reads[warnings.first], now) { GoBlock.followed(FollowedBeach(at, place.key), reads[point.first], reads[warnings.first], now) }
+      }
+      ?: return null
+  return coverGo(card, name, card.offsetS ?: state.snapshot.point.utcOffsetS)
+}
+
+/**
+ * What « J'y vais ou pas ? » answers on the page of a ski [area], in the season of the snow: from what that page reads already, and the warnings
+ * of the area, read as often as on the Accueil. Null while they are read.
+ */
+@Composable
+internal fun areaGo(place: FollowedPlace, area: SkiArea, kept: Boolean, snow: SnowDepth?, below: SnowDepth?, now: Long, nearby: NearbyViewModel): CoverGo? {
+  if (!GoMountain.inSnowSeason(now) || area.country != "FR") return null
+  val base = nearby.baseUrl
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val told = remember(area, place.key, kept) { FollowedArea(area, place.key, kept) }
+  val warnings = NearbyReader.followedWarnings(base, told.at)
+  LaunchedEffect(warnings.first, now) { nearby.ask(warnings, 15 * MIN, VigieParser::vigilances) }
+  val top = reads[NearbyReader.height(base, area, area.topM).first]
+  val foot = reads[NearbyReader.height(base, area, area.footM).first]
+  val bulletin = reads[NearbyReader.avalanches(base, area).first]
+  val card = remember(told, top, foot, bulletin, reads[warnings.first], snow, below, now) { GoBlock.mountain(told, top, foot, bulletin, reads[warnings.first], DrawnScenes.snowFromM(snow, below), now) } ?: return null
+  return coverGo(card, NearbyBoard.shortName(area.name), card.offsetS ?: 0).let { CoverGo(it.words, it.spoken, SkiCover.saysDanger(card.answer)) }
+}
+
+/** An answer as a cover says it, with its day when it is not today. */
+private fun coverGo(card: GoBlock.Card, name: String, offsetS: Int): CoverGo {
+  val words = GoWords.of(card.answer, offsetS)
+  val shown = if (card.tomorrow) words.copy(head = "${GoWords.TOMORROW().replaceFirstChar { it.uppercase() }}, ${words.head.replaceFirstChar { it.lowercase() }}") else words
+  return CoverGo(shown, words.spoken(card.subject, name, card.tomorrow))
 }
 
 /** The ski areas followed, as far as they are read: that of the place on show ([own]), and once those around it are read ([known]) the [areas] of the others. */

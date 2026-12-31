@@ -216,8 +216,8 @@ internal class Pen(val canvas: Canvas) {
   }
 
   /** What [draw] draws is laid at once: two layers mixed there as light is do not take the sky behind them into it. */
-  fun apart(w: Double, h: Double, draw: () -> Unit) {
-    val count = canvas.saveLayer(0f, 0f, w.toFloat(), h.toFloat(), null)
+  fun apart(top: Double, w: Double, bottom: Double, draw: () -> Unit) {
+    val count = canvas.saveLayer(0f, top.toFloat(), w.toFloat(), bottom.toFloat(), null)
     draw()
     canvas.restoreToCount(count)
   }
@@ -341,7 +341,7 @@ internal fun Pen.fir(x: Double, y: Double, h: Double, colour: Int, k: Double = 0
 internal class Layer(val picture: Bitmap, val x: Double, val y: Double, val w: Double, val h: Double)
 
 /** The size in pixels of a box in points: a width in points comes back from its pixels a hair over, not a pixel more for it. */
-private fun pixelsOf(points: Double, scale: Double) = ceil(points * scale - 1e-6).toInt()
+internal fun pixelsOf(points: Double, scale: Double) = ceil(points * scale - 1e-6).toInt()
 
 /** [under]: the pixels already worked out that it is painted over, none by default. */
 internal fun paintLayer(scale: Double, x: Double, y: Double, w: Double, h: Double, under: IntArray? = null, draw: (Pen) -> Unit): Layer {

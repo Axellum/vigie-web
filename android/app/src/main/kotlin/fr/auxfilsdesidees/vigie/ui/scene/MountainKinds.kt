@@ -55,7 +55,7 @@ internal enum class MountainKind(
 
 /** A made-up mountain under the sky of a real area. */
 internal data class MountainOfKind(val kind: MountainKind, val lat: Double, val lon: Double) : DrawnPlace("$KINDS/${kind.wire}", "La montagne", "The mountain") {
-  override fun stage(file: ByteArray) = MountainStage(readMountain(file), village = null, seed = kind.seed, made = this)
+  override fun stage(file: ByteArray, cover: Boolean) = MountainStage(readMountain(file), village = null, seed = kind.seed, made = this)
 }
 
 internal object MountainKinds {

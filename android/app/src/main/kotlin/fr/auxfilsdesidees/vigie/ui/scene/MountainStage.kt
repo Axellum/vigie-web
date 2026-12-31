@@ -71,7 +71,7 @@ internal class MountainStage(private val mountain: Mountain, private val village
     val hills = MountainColours(hour.colours)
     val snowFromM = hour.ask.snowFromM
     val fog = moment.weather.fog
-    val shape = shape?.takeIf { it.width == hour.width && it.height == hour.height } ?: shapeOf(m, hour.width, hour.height).also { if (!closed) shape = it }
+    val shape = shape?.takeIf { it.width == hour.width && it.height == hour.drawn } ?: shapeOf(m, hour.width, hour.drawn).also { if (!closed) shape = it }
     val pixels = colourShape(m, shape, lightingOf(m, moment, hills, snowFromM))
     val relief =
       paintLayer(hour.scale, 0.0, 0.0, hour.w, HEIGHT, under = pixels) { g ->
@@ -92,6 +92,13 @@ internal class MountainStage(private val mountain: Mountain, private val village
   }
 
   override fun draw(shown: Shown) {
+    val f = shown.frame
+    val fog = lerp(if (shown.from.weather.fog) 1.0 else 0.0, if (shown.to.weather.fog) 1.0 else 0.0, shown.share)
+    // The fog is painted with the relief: over it, the sky a cover has more of is veiled as much.
+    if (fog > 0 && f.top < 0) {
+      f.g.fillStyle(alpha(MountainColours(shown.colours).mist, FOG_TOP * fog))
+      f.g.fillRect(0.0, f.top, f.w, 0.0 - f.top)
+    }
     shown.lay(0)
     shown.lay(1)
     if (village != null) drawSmoke(shown.frame, village, MountainColours(shown.colours))

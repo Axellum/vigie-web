@@ -110,7 +110,7 @@ internal class BeachStage(
       g.fillStyle(
         fall(60.0, HEIGHT, Stop(0.0, alpha(mist, 0.5 * fog)), Stop(0.42, alpha(mist, 0.92 * fog)), Stop(0.6, alpha(mist, 0.8 * fog)), Stop(1.0, alpha(mist, 0.15 * fog)))
       )
-      g.fillRect(0.0, 0.0, w, HEIGHT)
+      g.fillRect(0.0, frame.top, w, HEIGHT - frame.top)
     }
     val h = hourOf(shown.to, light, weather, tones)
     drawLamps(g, at.towers, h) { clamp(1.6 * frame.wave(2, it) - 0.6) }

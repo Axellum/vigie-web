@@ -152,7 +152,7 @@ private val YouLight =
     surfaceContainerHighest = Color(0xFFDEE4E1),
   )
 
-private tailrec fun Context.findActivity(): ComponentActivity? =
+internal tailrec fun Context.findActivity(): ComponentActivity? =
   when (this) {
     is ComponentActivity -> this
     is ContextWrapper -> baseContext.findActivity()

@@ -103,7 +103,7 @@ internal class Coast(
 )
 
 /** Reads the file of a beach, once unzipped; [style] has colours truer than the mean ones of the file. */
-internal fun readCoast(file: ByteArray, style: BeachStyle): Coast {
+internal fun readCoast(file: ByteArray, style: BeachStyle, turn: Double = 0.0): Coast {
   val o = Json.parseToJsonElement(file.decodeToString()).jsonObject
   fun JsonElement.numbers() = jsonArray.map { it.jsonPrimitive.double }
   fun JsonElement.ints() = jsonArray.let { a -> IntArray(a.size) { a[it].jsonPrimitive.int } }
@@ -116,7 +116,7 @@ internal fun readCoast(file: ByteArray, style: BeachStyle): Coast {
     lon = number("lon"),
     cove = o.getValue("cove").jsonPrimitive.boolean,
     eyeM = number("eyeM"),
-    azimuth = number("azimuth"),
+    azimuth = number("azimuth") + turn,
     stretchNear = stretchNear,
     stretchFar = stretchFar,
     sand = style.sand ?: colour("sand"),

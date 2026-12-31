@@ -164,11 +164,12 @@ internal object SeaBoard {
    * then the baïnes from that moment, the class of the water and
    * the lifeguards, the sun on the tiles left. [level]: the shorter words, when a word of a tile would be cut (1: without the
    * directions in words, the arrows keep them; 2: without the state of the sea either, and the shorter names). [toParts]: the
-   * waves and the swell open what the sea is made of ([parts]), the swell with its « › ».
+   * waves and the swell open what the sea is made of ([parts]), the swell with its « › ». [covered]: under a cover ([SeaCover]), which
+   * says the waves and the wind already: these tiles come in their place, after the swell.
    */
-  fun tiles(b: Beach, now: Long, offsetS: Int, level: Int = 0, toParts: Boolean = false): List<Tile> {
+  fun tiles(b: Beach, now: Long, offsetS: Int, level: Int = 0, toParts: Boolean = false, covered: List<Tile>? = null): List<Tile> {
     val tight = level >= 2
-    val tiles = seaTiles(b, now, level, toParts).toMutableList()
+    val tiles = (if (covered == null) seaTiles(b, now, level, toParts) else listOfNotNull(swellTile(b, now, level, toParts)) + covered).toMutableList()
     if (onBaineCoast(b)) {
       baineWindow(b, now)?.let { w ->
         tiles += Tile(
@@ -216,19 +217,14 @@ internal object SeaBoard {
   fun seaTiles(b: Beach, now: Long, level: Int = 0, toParts: Boolean = false, away: Boolean = false): List<Tile> {
     val h0 = hourAt(b, now)
     val tight = level >= 2
-    fun dir(deg: Double?) = if (level < 1 && deg != null) Lang.pick(FROM, FROM_EN)[sector(deg)] else null
-    fun line(vararg p: String?) = listOf(Part(p.filterNotNull().filter { it.isNotEmpty() }.joinToString(" · ")))
+    fun dir(deg: Double?) = fromWords(deg, level)
     val tiles = mutableListOf<Tile>()
     h0?.waveM?.let { m ->
       val wWord = Lang.pick("Vagues", "Waves")
       val key = if (tight) wWord else "$wWord · ${seaState(m)}"
       tiles += Tile(listOf(Part(key)), Units.sea(m), "text", h0.waveFromDeg, line(h0.wavePeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, dir(h0.waveFromDeg)), toParts)
     }
-    h0?.swellM?.let { m ->
-      val sWord = Lang.pick("Houle", "Swell")
-      val key = if (toParts) listOf(Part("$sWord "), Part("›", "accent", bold = true)) else listOf(Part(sWord))
-      tiles += Tile(key, Units.sea(m), "text", h0.swellFromDeg, line(h0.swellPeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, dir(h0.swellFromDeg)), toParts)
-    }
+    swellTile(b, now, level, toParts)?.let { tiles += it }
     h0?.windKmh?.let { v ->
       // The API says `cross-shore`; the words are keyed `cross_shore`, as in the card.
       val rk = h0.windRelative?.replace('-', '_')
@@ -249,6 +245,19 @@ internal object SeaBoard {
     }
     return tiles
   }
+
+  private fun swellTile(b: Beach, now: Long, level: Int, toParts: Boolean): Tile? {
+    val h0 = hourAt(b, now)
+    val m = h0?.swellM ?: return null
+    val sWord = Lang.pick("Houle", "Swell")
+    val key = if (toParts) listOf(Part("$sWord "), Part("›", "accent", bold = true)) else listOf(Part(sWord))
+    return Tile(key, Units.sea(m), "text", h0.swellFromDeg, line(h0.swellPeriodS?.let { "${HomeBoard.fmt(it)}${NBSP}s" }, fromWords(h0.swellFromDeg, level)), toParts)
+  }
+
+  /** « du nord-ouest », in words while they fit. */
+  private fun fromWords(deg: Double?, level: Int) = if (level < 1 && deg != null) Lang.pick(FROM, FROM_EN)[sector(deg)] else null
+
+  private fun line(vararg p: String?) = listOf(Part(p.filterNotNull().filter { it.isNotEmpty() }.joinToString(" · ")))
 
   /** The tone of a gust: its step on the scale of the wind, else the colour of the words around. */
   fun gustTone(v: Double): String? = WindScale.tone(v)

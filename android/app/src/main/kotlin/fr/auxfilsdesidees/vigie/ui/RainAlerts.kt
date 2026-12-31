@@ -91,16 +91,16 @@ internal fun bellLabel(on: Int): String =
  * sits beside the round button, not inside it: the button's circle clips what it holds, and cut the badge in half.
  */
 @Composable
-internal fun HeadBell(on: Int, onClick: () -> Unit) {
+internal fun HeadBell(on: Int, cover: Boolean = false, onClick: () -> Unit) {
   val label = bellLabel(on)
-  Box(Modifier.size(30.dp)) {
+  Box(Modifier.size(if (cover) CoverInk.BUTTON.dp else 30.dp)) {
     Box(
-      Modifier.matchParentSize().clip(CircleShape).background(VigieColors.Ink.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onClick).semantics {
+      Modifier.matchParentSize().clip(CircleShape).background(if (cover) CoverInk.Button else VigieColors.Ink.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onClick).semantics {
         contentDescription = label
       },
       contentAlignment = Alignment.Center,
     ) {
-      Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = VigieColors.Text, modifier = Modifier.size(18.dp))
+      Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = if (cover) Color.White else VigieColors.Text, modifier = Modifier.size(if (cover) 20.dp else 18.dp))
     }
     if (on > 0) {
       Box(

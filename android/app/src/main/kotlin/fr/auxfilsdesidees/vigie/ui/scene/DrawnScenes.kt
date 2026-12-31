@@ -30,8 +30,8 @@ internal sealed class DrawnPlace(val file: String, private val fr: String, priva
   val subject: String
     get() = Lang.pick(fr, en)
 
-  /** The scene of the place, from its file once unzipped. */
-  abstract fun stage(file: ByteArray): Stage
+  /** The scene of the place, from its file once unzipped. [cover]: for the picture at the top of its page, narrow and high. */
+  abstract fun stage(file: ByteArray, cover: Boolean = false): Stage
 }
 
 /**
@@ -48,7 +48,7 @@ internal class DrawnMountain(
   val runs: Boolean = false,
   val depths: Boolean = true,
 ) : DrawnPlace(file, fr, en) {
-  override fun stage(file: ByteArray) = MountainStage(readMountain(file), village, seed)
+  override fun stage(file: ByteArray, cover: Boolean) = MountainStage(readMountain(file), village, seed)
 }
 
 /** Where something stands, to a hundred metres. */
@@ -68,7 +68,7 @@ internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<
 
   val style: BeachStyle = BEACH_STYLES.getValue(file)
 
-  override fun stage(file: ByteArray) = BeachStage(readCoast(file, style), style, seed = this.file.sumOf { it.code })
+  override fun stage(file: ByteArray, cover: Boolean) = BeachStage(readCoast(file, style, if (cover) style.coverTurn else 0.0), style, seed = this.file.sumOf { it.code })
 }
 
 /**
@@ -726,9 +726,9 @@ internal object DrawnScenes {
   /** Pixels in a dp, at most: a screen of 3 gains nothing in a drawing this soft, and pays for it. */
   private const val MAX_RATIO = 2f
 
-  /** The pixels of the layers of a drawing [w] dp wide ([width]), on a screen of [density] pixels in a dp: its width, its height. */
-  fun pixels(w: Float, density: Float): Pair<Int, Int> {
+  /** The pixels of the layers of a drawing [w] dp wide ([width]) and [h] high, on a screen of [density] pixels in a dp: its width, its height. */
+  fun pixels(w: Float, density: Float, h: Float = w / ASPECT): Pair<Int, Int> {
     val ratio = minOf(MAX_WIDTH / max(1f, w), density, MAX_RATIO)
-    return max(1, Math.round(w * ratio)) to max(1, Math.round(w / ASPECT * ratio))
+    return max(1, Math.round(w * ratio)) to max(1, Math.round(h * ratio))
   }
 }

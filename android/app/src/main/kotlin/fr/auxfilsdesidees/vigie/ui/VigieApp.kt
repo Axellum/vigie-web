@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -11,10 +12,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +41,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +66,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -80,6 +85,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -121,7 +127,11 @@ import fr.auxfilsdesidees.vigie.ui.board.OpenDay
 import fr.auxfilsdesidees.vigie.ui.board.PlaceBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoardView
+import fr.auxfilsdesidees.vigie.ui.board.SeaCoverPage
 import fr.auxfilsdesidees.vigie.ui.board.StaysNow
+import fr.auxfilsdesidees.vigie.ui.scene.BeachKinds
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.rememberDrawn
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -412,10 +422,21 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
               }
             }
             if (fourth == NearbyBoard.Fourth.Sea)
-              SeaTab(it, place, app.choices.places.flatMap { f -> f.spots }.toSet(), sea, tab, onTab, onSettings, onWarnings) { text, spot ->
+              SeaTab(it, place, app.choices.places.flatMap { f -> f.spots }.toSet(), sea, nearby, tab, onTab, onSettings, onWarnings) { text, spot ->
                 viewModel.unstarSpot(spot)?.let { u -> unstarred = UnstarNote(text, u) }
               }
-            else CardHead(it, tab, onTab, null, onSettings, onWarnings) { NearbyPage(fourth, it.snapshot.place, it.snapshot.point, nearby) }
+            else {
+              val cover =
+                CoverFrame(
+                  place,
+                  head = { hour ->
+                    val wall = rememberWallNowUtc()
+                    HeadRow(it, readNote(it, wall), HeadWarnings.of(it, Vigil.nowUtc(it.snapshot, wall)), null, false, null, onSettings, onWarnings, { onTab(Tab.Hours) }, CoverHead(hour))
+                  },
+                  pages = { PagesBar(it, tab, onTab) },
+                )
+              NearbyPage(fourth, it.snapshot.place, it.snapshot.point, nearby, cover) { page -> CardHead(it, tab, onTab, null, onSettings, onWarnings) { page() } }
+            }
           }
         }
         Tab.Place ->
@@ -521,9 +542,25 @@ internal fun evenSide(): Dp {
   return with(density) { maxOf(insets.getLeft(density, direction), insets.getRight(density, direction)).toDp() }
 }
 
+/** The bar of the gestures is no higher than this; that of the three buttons is 48 dp. */
+private val GESTURES = 32.dp
+
+/** The margins of a [page], none for one with a cover. Read as the page is laid out: the content that has one says so just before. */
+private class UnlessCover(private val slot: CoverSlot, private val page: PaddingValues) : PaddingValues {
+  override fun calculateTopPadding() = if (slot.on) 0.dp else page.calculateTopPadding()
+
+  /** The page goes under the thin bar of the gestures alone: not under three buttons, nor a keyboard. */
+  override fun calculateBottomPadding() = page.calculateBottomPadding().takeIf { !slot.on || it > GESTURES } ?: 0.dp
+
+  override fun calculateLeftPadding(layoutDirection: LayoutDirection) = if (slot.on) 0.dp else page.calculateLeftPadding(layoutDirection)
+
+  override fun calculateRightPadding(layoutDirection: LayoutDirection) = if (slot.on) 0.dp else page.calculateRightPadding(layoutDirection)
+}
+
 /**
  * The page that scrolls, between the system bars as [SkyPage]: only the sky goes under them. Inside the scroll, their room moved
  * away with it, and the figures of the card passed under the clock and the buttons of the phone.
+ * A page with a cover goes under them, from the top of its picture to the foot of its card ([CoverSlot]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -543,13 +580,21 @@ private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit,
       )
     },
   ) {
-    Column(
-      Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).verticalScroll(scroll)
-        .padding(horizontal = evenSide() + gapSide(), vertical = 6.dp),
-      verticalArrangement = Arrangement.spacedBy(gapDp(14)),
-    ) {
-      CompositionLocalProvider(LocalPageScroll provides scroll) { content() }
-      Spacer(Modifier.height(8.dp))
+    val slot = remember { CoverSlot() }
+    val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical).asPaddingValues()
+    val outer = remember(slot, insets) { UnlessCover(slot, insets) }
+    val side = evenSide() + gapSide()
+    val inner = remember(slot, side) { UnlessCover(slot, PaddingValues(horizontal = side, vertical = 6.dp)) }
+    val ground = VigieColors.palette.grounds.last()
+    CompositionLocalProvider(LocalPageScroll provides scroll, LocalCoverSlot provides slot) {
+      Column(
+        Modifier.fillMaxSize().drawBehind { if (slot.on) drawRect(ground) }.padding(outer).verticalScroll(scroll).padding(inner),
+        verticalArrangement = Arrangement.spacedBy(gapDp(14)),
+      ) {
+        content()
+        Spacer(Modifier.height(if (slot.on) insets.calculateBottomPadding().takeIf { it <= GESTURES } ?: 0.dp else 8.dp))
+      }
+      CoverPlates(slot)
     }
   }
 }
@@ -609,110 +654,9 @@ private fun CardHead(
   // radius: on 22/11/2026 it said green at Ajaccio while Météo-France had the wind in orange there.
   val said = HeadWarnings.of(state, vigilNow)
   val read = readNote(state, wallNowUtc)
-  val tabs = LocalSettings.current.bar(tab.page) { (it != AppPage.Details || DetailsBoard.available(p, wallNowUtc)) && (it != AppPage.Place || PlaceBoard.available(p)) }.map(Tab::of)
-  val shown = if (tab in tabs) tab else Tab.Home
   Glass(padding = 12.dp) {
     Column(if (board != null) Modifier.padding(bottom = 6.dp) else Modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        // The name, with the picture of the place: touched, the menu of the places opens under it.
-        val menu = LocalPlacesMenu.current
-        val followed = menu?.app?.choices?.places?.firstOrNull { it.place.here == snap.place.here && (it.place.here || it.place.pointKey == snap.place.pointKey) }
-        var open by remember { mutableStateOf(false) }
-        Box(Modifier.weight(1f)) {
-          Row(
-            Modifier.clip(RoundedCornerShape(8.dp))
-              .then(if (menu != null) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.places_menu)) { open = true } else Modifier)
-              .padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Icon(painterResource(placeIcon(followed)), contentDescription = null, tint = if (followed?.home == true) VigieColors.Text else VigieColors.Text3, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            // The name whole, on two lines when it is long; under it, when the values were read and the places of the Accueil.
-            Column(Modifier.weight(1f, fill = false)) {
-              Text(
-                snap.place.label,
-                color = VigieColors.Text,
-                fontSize = 18.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-              )
-              // On two lines with a very large text, rather than without its hour.
-              val note = if (then != null && !clock) Words.readoutTitle(then, p.utcOffsetS) else if (read.ownLine) "" else read.text
-              if (note.isNotEmpty() || (dots != null && dots.count > 1))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                  if (note.isNotEmpty()) Text(note, color = if (then != null && !clock) VigieColors.Accent else read.color, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, modifier = Modifier.padding(end = 8.dp))
-                  if (dots != null && dots.count > 1) {
-                    val label = stringResource(R.string.page_of, dots.page + 1, dots.count)
-                    PageDots(dots.page, dots.count, Modifier.semantics { contentDescription = label })
-                  }
-                }
-            }
-            if (menu != null) Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.padding(start = 2.dp).size(16.dp).rotate(90f))
-          }
-          if (menu != null) {
-            DropdownMenu(
-              expanded = open,
-              onDismissRequest = { open = false },
-              modifier = Modifier.widthIn(min = 300.dp, max = 380.dp),
-              shape = RoundedCornerShape(12.dp),
-              containerColor = VigieColors.Bar.copy(alpha = 1f),
-            ) {
-              PageSize {
-                PlacesMenuItems(
-                  menu.app,
-                  followed?.key,
-                  onPick = {
-                    open = false
-                    menu.select(it)
-                  },
-                  onMap = {
-                    open = false
-                    menu.onMap()
-                  },
-                  onManage = {
-                    open = false
-                    menu.onManage()
-                  },
-                )
-              }
-            }
-          }
-        }
-        Spacer(Modifier.width(6.dp))
-        // On the page Heures, where the beach's is told, the mark goes on opening the warnings of the place when it has some.
-        VigilMark(
-          said.beach?.takeIf { said.beachMark } ?: said.official,
-          if (said.beachMark) onBeachWarning ?: onWarnings.takeIf { said.official.view.live.isNotEmpty() } else onWarnings,
-        )
-        LocalHeadBell.current?.let { b ->
-          Spacer(Modifier.width(6.dp))
-          HeadBell(b.on, b.open)
-        }
-        LocalOpenMap.current?.let { onMap ->
-          Spacer(Modifier.width(6.dp))
-          Box(
-            Modifier.size(30.dp).clip(CircleShape).background(VigieColors.Ink.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onMap),
-            contentAlignment = Alignment.Center,
-          ) {
-            Icon(painterResource(R.drawable.ic_map), stringResource(R.string.map_open), tint = VigieColors.Text, modifier = Modifier.size(18.dp))
-          }
-        }
-        Spacer(Modifier.width(6.dp))
-        Box(
-          Modifier.size(30.dp).clip(CircleShape).background(VigieColors.Ink.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onSettings),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title), tint = VigieColors.Text, modifier = Modifier.size(18.dp))
-        }
-      }
-      // A read kept on the phone says how old it is: « Données d'hier 18 h 05 · Pas de réponse du serveur… », on its own line.
-      if (read.ownLine && read.text.isNotEmpty()) Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium)
-      // « Ici » at an old position of the phone says when it was read: « Position de 14 h 05, il y a 2 h ».
-      LocalPlacesMenu.current?.app?.takeIf { snap.place.here }?.let { app ->
-        HereAge.note(app.hereReadUtc, wallNowUtc, app.locating)?.let { Text(it.text, color = if (it.quiet) VigieColors.Text3 else VigieColors.Warning, style = MaterialTheme.typography.labelMedium) }
-      }
+      HeadRow(state, read, said, dots, clock, then, onSettings, onWarnings, onBeachWarning)
       // The Accueil in France has the clock of the place and its date over the tabs, as the card's home page (clockTop).
       if (clock) HomeClock(p.utcOffsetS, at = then, onNow = onNow)
       if (tab == Tab.Home || tab == Tab.Details) {
@@ -721,11 +665,154 @@ private fun CardHead(
         said.beach?.let { StaysNow(then != null) { WarningBanner(it, vigilNow, p.utcOffsetS, readTime(snap.favourite?.generatedUtc ?: 0L), onOpen = onBeachWarning) } }
         said.hazards?.let { StaysNow(then != null) { HazardNotice(it, onWarnings) } }
       }
-      val fourth = LocalFourth.current
-      BoardPages(tabs.map { stringResource(if (it == Tab.Sea) fourthLabel(fourth) else it.label) }, tabs.indexOf(shown), { onTab(tabs[it]) })
+      PagesBar(state, tab, onTab)
     }
     board?.invoke()
   }
+}
+
+/** The head over a cover: the words of the [hour] chosen in place of those of the read. The beach or the ski area is named by its chip. */
+private class CoverHead(val hour: String?)
+
+/**
+ * The top of the head: the place and its menu, when it was read, the mark of its warnings, the bell, the map and the settings; then what an old
+ * read or an old position says. On a [cover], larger and white over the picture.
+ */
+@Composable
+private fun HeadRow(
+  state: HomeState.Ready,
+  read: ReadNote,
+  said: HeadWarnings,
+  dots: Dots?,
+  clock: Boolean,
+  then: Long?,
+  onSettings: () -> Unit,
+  onWarnings: () -> Unit,
+  onBeachWarning: (() -> Unit)?,
+  cover: CoverHead? = null,
+) {
+  val snap = state.snapshot
+  val p = snap.point
+  val wallNowUtc = rememberWallNowUtc()
+  val ink = if (cover != null) Color.White else VigieColors.Text
+  val quiet = if (cover != null) Color.White else VigieColors.Text3
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    // The name, with the picture of the place: touched, the menu of the places opens under it.
+    val menu = LocalPlacesMenu.current
+    val followed = menu?.app?.choices?.places?.firstOrNull { it.place.here == snap.place.here && (it.place.here || it.place.pointKey == snap.place.pointKey) }
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.weight(1f)) {
+      Row(
+        Modifier.clip(RoundedCornerShape(8.dp))
+          .then(if (menu != null) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.places_menu)) { open = true } else Modifier)
+          .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(painterResource(placeIcon(followed)), contentDescription = null, tint = if (cover != null || followed?.home == true) ink else quiet, modifier = Modifier.size(if (cover != null) 20.dp else 18.dp))
+        Spacer(Modifier.width(6.dp))
+        // The name whole, on two lines when it is long; under it, when the values were read and the places of the Accueil.
+        Column(Modifier.weight(1f, fill = false)) {
+          Text(
+            snap.place.label,
+            color = ink,
+            fontSize = if (cover != null) 22.sp else 18.sp,
+            lineHeight = if (cover != null) 25.sp else 20.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+          )
+          // On two lines with a very large text, rather than without its hour.
+          val said = if (then != null && !clock) Words.readoutTitle(then, p.utcOffsetS) else if (read.ownLine) "" else read.text
+          val note = cover?.hour ?: said
+          if (note.isNotEmpty() || (dots != null && dots.count > 1))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              if (note.isNotEmpty()) Text(note, color = if (cover != null) ink else if (then != null && !clock) VigieColors.Accent else read.color, fontSize = if (cover != null) 13.sp else 11.sp, lineHeight = if (cover != null) 16.sp else 13.sp, fontWeight = if (cover != null) FontWeight.Medium else null, maxLines = 2, modifier = Modifier.padding(end = 8.dp))
+              if (dots != null && dots.count > 1) {
+                val label = stringResource(R.string.page_of, dots.page + 1, dots.count)
+                PageDots(dots.page, dots.count, Modifier.semantics { contentDescription = label })
+              }
+            }
+        }
+        if (menu != null) Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = quiet, modifier = Modifier.padding(start = 2.dp).size(16.dp).rotate(90f))
+      }
+      if (menu != null) {
+        DropdownMenu(
+          expanded = open,
+          onDismissRequest = { open = false },
+          modifier = Modifier.widthIn(min = 300.dp, max = 380.dp),
+          shape = RoundedCornerShape(12.dp),
+          containerColor = VigieColors.Bar.copy(alpha = 1f),
+        ) {
+          // Without the shadow of the words of a cover.
+          CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(color = Color.Unspecified, shadow = null)) {
+            PageSize {
+              PlacesMenuItems(
+                menu.app,
+                followed?.key,
+                onPick = {
+                  open = false
+                  menu.select(it)
+                },
+                onMap = {
+                  open = false
+                  menu.onMap()
+                },
+                onManage = {
+                  open = false
+                  menu.onManage()
+                },
+              )
+            }
+          }
+        }
+      }
+    }
+    Spacer(Modifier.width(6.dp))
+    // On the page Heures, where the beach's is told, the mark goes on opening the warnings of the place when it has some.
+    VigilMark(
+      said.beach?.takeIf { said.beachMark } ?: said.official,
+      if (said.beachMark) onBeachWarning ?: onWarnings.takeIf { said.official.view.live.isNotEmpty() } else onWarnings,
+      cover != null,
+    )
+    LocalHeadBell.current?.let { b ->
+      Spacer(Modifier.width(6.dp))
+      HeadBell(b.on, cover != null, b.open)
+    }
+    LocalOpenMap.current?.let { onMap ->
+      Spacer(Modifier.width(6.dp))
+      HeadButton(R.drawable.ic_map, stringResource(R.string.map_open), cover != null, onMap)
+    }
+    Spacer(Modifier.width(6.dp))
+    HeadButton(R.drawable.ic_settings, stringResource(R.string.settings_title), cover != null, onSettings)
+  }
+  // A read kept on the phone says how old it is: « Données d'hier 18 h 05 · Pas de réponse du serveur… », on its own line.
+  if (read.ownLine && read.text.isNotEmpty()) Text(read.text, color = if (cover != null) ink else read.color, style = MaterialTheme.typography.labelMedium)
+  // « Ici » at an old position of the phone says when it was read: « Position de 14 h 05, il y a 2 h ».
+  LocalPlacesMenu.current?.app?.takeIf { snap.place.here }?.let { app ->
+    HereAge.note(app.hereReadUtc, wallNowUtc, app.locating)?.let { Text(it.text, color = if (cover != null) ink else if (it.quiet) VigieColors.Text3 else VigieColors.Warning, style = MaterialTheme.typography.labelMedium) }
+  }
+}
+
+/** A round button of the head. */
+@Composable
+private fun HeadButton(@DrawableRes icon: Int, label: String, cover: Boolean, onClick: () -> Unit) {
+  Box(
+    Modifier.size(if (cover) CoverInk.BUTTON.dp else 30.dp).clip(CircleShape).background(if (cover) CoverInk.Button else VigieColors.Ink.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onClick),
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(painterResource(icon), label, tint = if (cover) Color.White else VigieColors.Text, modifier = Modifier.size(if (cover) 20.dp else 18.dp))
+  }
+}
+
+/** The pages of the bar for the place shown, [tab] the one open. */
+@Composable
+private fun PagesBar(state: HomeState.Ready, tab: Tab, onTab: (Tab) -> Unit) {
+  val p = state.snapshot.point
+  val now = rememberWallNowUtc()
+  val tabs = LocalSettings.current.bar(tab.page) { (it != AppPage.Details || DetailsBoard.available(p, now)) && (it != AppPage.Place || PlaceBoard.available(p)) }.map(Tab::of)
+  val shown = if (tab in tabs) tab else Tab.Home
+  val fourth = LocalFourth.current
+  BoardPages(tabs.map { stringResource(if (it == Tab.Sea) fourthLabel(fourth) else it.label) }, tabs.indexOf(shown), { onTab(tabs[it]) })
 }
 
 /**
@@ -735,7 +822,7 @@ private fun CardHead(
  * of the beach the page Heures. [onWarnings] null: there is nothing more to see.
  */
 @Composable
-private fun VigilMark(report: Vigil.Report, onWarnings: (() -> Unit)?) {
+private fun VigilMark(report: Vigil.Report, onWarnings: (() -> Unit)?, cover: Boolean = false) {
   val (icon, color, words) =
     when (report.status) {
       Vigil.Status.None -> Triple(R.drawable.ic_check, VigieColors.Good, R.string.vigil_none)
@@ -752,10 +839,10 @@ private fun VigilMark(report: Vigil.Report, onWarnings: (() -> Unit)?) {
       report.status == Vigil.Status.ExpiredUnknown ||
       report.status == Vigil.Status.StatusUnknown
   Box(
-    Modifier.size(26.dp).clip(CircleShape).then(if (open && onWarnings != null) Modifier.clickable(role = Role.Button, onClick = onWarnings) else Modifier),
+    Modifier.size(if (cover) CoverInk.BUTTON.dp else 26.dp).clip(CircleShape).then(if (cover) Modifier.background(CoverInk.Button) else Modifier).then(if (open && onWarnings != null) Modifier.clickable(role = Role.Button, onClick = onWarnings) else Modifier),
     contentAlignment = Alignment.Center,
   ) {
-    Icon(painterResource(icon), if (open && onWarnings == null) Vigil.levelTitle(report.view.level) else stringResource(words), tint = color, modifier = Modifier.size(18.dp))
+    Icon(painterResource(icon), if (open && onWarnings == null) Vigil.levelTitle(report.view.level) else stringResource(words), tint = if (cover) CoverInk.mark(report.status, report.view.level) else color, modifier = Modifier.size(if (cover) 21.dp else 18.dp))
   }
 }
 
@@ -965,6 +1052,7 @@ private fun SeaTab(
   place: FollowedPlace,
   followed: Set<String>,
   sea: SeaViewModel,
+  nearby: NearbyViewModel,
   tab: Tab,
   onTab: (Tab) -> Unit,
   onSettings: () -> Unit,
@@ -1015,9 +1103,39 @@ private fun SeaTab(
   val unstarred = stringResource(R.string.map_unstarred, shownName)
   val star = BeachStar(on = true, label = stringResource(R.string.map_unstar, shownName)) { onUnstar(unstarred, id) }
   val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
+  val chips = names.mapIndexed { j, n -> SeaBoard.shortName(n) ?: SeaBoard.beachN(j) }
+  val onHours = if (settings.shows(AppPage.Hours)) ({ onTab(Tab.Hours) }) else null
+  // A beach the app has a drawing for opens on it; the others, and a screen with no room for it, keep their page.
+  val size = rememberCoverSize(mountain = false)
+  val (drawn, undraw) = rememberDrawn(b.beach?.spot?.let { DrawnScenes.beachOf(it) ?: BeachKinds.of(it) })
+  if (size != null && drawn != null && b.beach != null) {
+    val said = HeadWarnings.of(state, Vigil.nowUtc(snap, now))
+    SeaCoverPage(
+      size,
+      drawn,
+      undraw,
+      beach = b.beach,
+      tabs = chips,
+      selected = i,
+      onSelect = { shown = it },
+      star = star,
+      go = beachGo(state, place, b.beach, shownName, now, nearby),
+      note = note,
+      now = now,
+      offsetS = snap.point.utcOffsetS,
+      bells = bells,
+      table = settings.seaTable,
+      onHours = onHours,
+      head = { hour -> HeadRow(state, readNote(state, now), said, null, false, null, onSettings, onWarnings, { onTab(Tab.Hours) }, CoverHead(hour)) },
+      pages = { PagesBar(state, tab, onTab) },
+    ) {
+      AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), LocalOpenPlaces.current)
+    }
+    return
+  }
   CardHead(state, tab, onTab, null, onSettings, onWarnings) {
     SeaBoardView(
-      tabs = names.mapIndexed { j, n -> SeaBoard.shortName(n) ?: SeaBoard.beachN(j) },
+      tabs = chips,
       selected = i,
       onSelect = { shown = it },
       name = shownName,
@@ -1029,7 +1147,7 @@ private fun SeaTab(
       bells = bells,
       star = star,
       table = settings.seaTable,
-      onHours = if (settings.shows(AppPage.Hours)) ({ onTab(Tab.Hours) }) else null,
+      onHours = onHours,
     )
   }
   AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), LocalOpenPlaces.current)
@@ -1044,8 +1162,10 @@ private const val UNSTAR_NOTE_MS = 6_000L
 /** The note of a star taken away in the Mer tab, with « Annuler » (the sea map's note). */
 @Composable
 private fun UnstarBar(text: String, onUndo: () -> Unit) {
+  // Over a page with a cover, which has no margin of its own.
+  val margin = if (LocalCoverSlot.current?.on == true) Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 6.dp) else Modifier
   Row(
-    Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(12.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(12.dp)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+    margin.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(12.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(12.dp)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(text, color = VigieColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(vertical = 8.dp))

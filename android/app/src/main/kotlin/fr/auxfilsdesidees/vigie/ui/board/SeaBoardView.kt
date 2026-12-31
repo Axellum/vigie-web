@@ -176,45 +176,76 @@ fun SeaBoardView(
               // The hours around the hour chosen, the card's table, for who asked for it; a touch on one chooses it.
               if (table && ribbon != null) SeaScene.table(beach, ribbon.hours, index, w, offsetS, now, wide)?.let { HoursTableView(it, pal, choose) }
             }
-            when (tab) {
-              "surf" -> {
-                // The profile of the floor chosen (null: the card's choice), for this beach.
-                var profile by rememberSaveable(beach.spot.id) { mutableStateOf<Int?>(null) }
-                val page = remember(beach, at, now, offsetS, profile, Lang.en) { SeaSurf.page(beach, at, now, offsetS, profile) }
-                var detail by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
-                // In words: the round is the one of the head of the tab, unless the way the beach faces, and so that round, is not known.
-                val made = SeaBoard.parts(beach, at, offsetS)
-                SurfView(page, null, w, wide, pal, detail, { detail = it }, { made?.let { PartsView(it, pal, round = page.partsRound) } }) { profile = it }
-              }
-              "wind" -> {
-                val page = remember(beach, at, knots, Lang.en) { SeaWind.page(beach, at, knots) }
-                val figures = if (table && ribbon != null) remember(beach, ribbon.hours, index, w, offsetS, now, knots, Lang.en) { SeaWind.table(beach, ribbon.hours, index, w, offsetS, now, knots) } else null
-                WindView(page, figures, knots, w, pal, null, { speeds = "${Units.wind.key}:${if (it) "kn" else "other"}" }, choose)
-              }
-              else -> {
-                // What the sea is made of stands in for the activities, at the height of their rows at least, when a tile asks for it.
-                val parts = SeaBoard.parts(beach, at, offsetS)
-                var open by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
-                TilesView(w, pal, open && parts != null, { open = !open }) { level -> SeaBoard.tiles(beach, at, offsetS, level, parts != null) }
-                if (open && parts != null) PartsView(parts, pal, SeaBoard.partsHeight(beach)) { open = false }
-                else SeaBoard.activities(beach, now, offsetS).takeIf { it.isNotEmpty() }?.let { ActivitiesView(it, SeaBoard.ticks(now, offsetS), w, pal, bells) }
-              }
-            }
+            SeaTabBody(tab, beach, at, now, offsetS, ribbon, index, table, knots, w, wide, pal, bells, { speeds = "${Units.wind.key}:${if (it) "kn" else "other"}" }, choose)
           }
         }
-        // On the Plage tab, who the values are from is one line that unfolds.
-        val folded = beach?.takeIf { tab == "plage" }
-        listOfNotNull(beach?.takeIf { folded == null }?.let { SeaBoard.credits(it, floor = tab == "surf") }, DetailsBoard.cloudCredit(beach?.weather?.credit)).forEach {
-          Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
-        }
-        AlertSources(pal, folded?.let(SeaBoard::providers), folded?.let { SeaBoard.credits(it) })
+        SeaCredits(beach, tab, pal)
       }
     }
   }
 }
 
+/**
+ * What a tab of the beach has under its ribbon, at the hour chosen ([at], the [index] of the [ribbon]): the page of the surf, that of the wind, or
+ * the tiles and the activities; [covered]: the tiles in the place of what a cover says ([SeaBoard.tiles]).
+ */
+@Composable
+internal fun SeaTabBody(
+  tab: String,
+  beach: Beach,
+  at: Long,
+  now: Long,
+  offsetS: Int,
+  ribbon: SeaBoard.Ribbon?,
+  index: Int,
+  table: Boolean,
+  knots: Boolean,
+  w: Float,
+  wide: Boolean,
+  pal: BoardPalette,
+  bells: SlotBells?,
+  onKnots: (Boolean) -> Unit,
+  choose: (Int) -> Unit,
+  covered: List<SeaBoard.Tile>? = null,
+) {
+  when (tab) {
+    "surf" -> {
+      // The profile of the floor chosen (null: the card's choice), for this beach.
+      var profile by rememberSaveable(beach.spot.id) { mutableStateOf<Int?>(null) }
+      val page = remember(beach, at, now, offsetS, profile, Lang.en) { SeaSurf.page(beach, at, now, offsetS, profile) }
+      var detail by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
+      // In words: the round is the one of the head of the tab, unless the way the beach faces, and so that round, is not known.
+      val made = SeaBoard.parts(beach, at, offsetS)
+      SurfView(page, null, w, wide, pal, detail, { detail = it }, { made?.let { PartsView(it, pal, round = page.partsRound) } }) { profile = it }
+    }
+    "wind" -> {
+      val page = remember(beach, at, knots, Lang.en) { SeaWind.page(beach, at, knots) }
+      val figures = if (table && ribbon != null) remember(beach, ribbon.hours, index, w, offsetS, now, knots, Lang.en) { SeaWind.table(beach, ribbon.hours, index, w, offsetS, now, knots) } else null
+      WindView(page, figures, knots, w, pal, null, onKnots, choose)
+    }
+    else -> {
+      // What the sea is made of stands in for the activities, at the height of their rows at least, when a tile asks for it.
+      val parts = SeaBoard.parts(beach, at, offsetS)
+      var open by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
+      TilesView(w, pal, open && parts != null, { open = !open }) { level -> SeaBoard.tiles(beach, at, offsetS, level, parts != null, covered) }
+      if (open && parts != null) PartsView(parts, pal, SeaBoard.partsHeight(beach)) { open = false }
+      else SeaBoard.activities(beach, now, offsetS).takeIf { it.isNotEmpty() }?.let { ActivitiesView(it, SeaBoard.ticks(now, offsetS), w, pal, bells) }
+    }
+  }
+}
+
+@Composable
+internal fun SeaCredits(beach: Beach?, tab: String, pal: BoardPalette) {
+  // On the Plage tab, who the values are from is one line that unfolds.
+  val folded = beach?.takeIf { tab == "plage" }
+  listOfNotNull(beach?.takeIf { folded == null }?.let { SeaBoard.credits(it, floor = tab == "surf") }, DetailsBoard.cloudCredit(beach?.weather?.credit)).forEach {
+    Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
+  }
+  AlertSources(pal, folded?.let(SeaBoard::providers), folded?.let { SeaBoard.credits(it) })
+}
+
 /** The colour of a tone of [SeaBoard]. */
-private fun BoardPalette.of(tone: String?): Color =
+internal fun BoardPalette.toneOf(tone: String?): Color =
   when (tone) {
     "t2" -> t2
     "t3" -> t3
@@ -242,7 +273,7 @@ private fun parts(list: List<SeaBoard.Part>, pal: BoardPalette): AnnotatedString
  * The colour of a tone in a tile: the card's, made to read at 4.5 to 1 on each ground of the theme where it does not (the gold
  * of the sun and the green of « Clair » on white, the red of « Ciel Vigie »).
  */
-internal fun tileInk(pal: BoardPalette, tone: String?): Color = TempScale.readableOn(pal.of(tone), pal.grounds)
+internal fun tileInk(pal: BoardPalette, tone: String?): Color = TempScale.readableOn(pal.toneOf(tone), pal.grounds)
 
 // ---------------------------------------------------------------------------------------------------- tabs and head
 
@@ -413,7 +444,7 @@ internal fun ActivitiesView(rows: List<SeaBoard.ActivityRow>, ticks: List<String
           Row(verticalAlignment = Alignment.Bottom) {
             Text(r.name, color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em, modifier = Modifier.width(nameW.dp).alignByBaseline())
             Spacer(Modifier.width(8.dp))
-            Text(r.word, color = pal.of(r.tone), fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em, modifier = (if (r.available) Modifier.width(verdW.dp) else Modifier.weight(1f)).alignByBaseline())
+            Text(r.word, color = pal.toneOf(r.tone), fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em, modifier = (if (r.available) Modifier.width(verdW.dp) else Modifier.weight(1f)).alignByBaseline())
           }
           if (r.why != null) Text(r.why, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
         }
@@ -486,7 +517,7 @@ private fun Strip(strip: List<String?>, pal: BoardPalette, modifier: Modifier) {
     val n = strip.size.coerceAtLeast(1)
     val cw = (size.width - (n - 1) * k) / n
     strip.forEachIndexed { i, tone ->
-      drawRoundRect(if (tone != null) pal.of(tone) else pal.rule, Offset(i * (cw + k), 0f), androidx.compose.ui.geometry.Size(cw, size.height), androidx.compose.ui.geometry.CornerRadius(2 * k))
+      drawRoundRect(if (tone != null) pal.toneOf(tone) else pal.rule, Offset(i * (cw + k), 0f), androidx.compose.ui.geometry.Size(cw, size.height), androidx.compose.ui.geometry.CornerRadius(2 * k))
     }
   }
 }
@@ -494,12 +525,12 @@ private fun Strip(strip: List<String?>, pal: BoardPalette, modifier: Modifier) {
 // ----------------------------------------------------------------------------------------------------------- the ribbon
 
 /** The colour of a word of the ribbon: its tone made to read at 4.5 to 1 on each ground of the theme under each of its layers. */
-internal fun ribbonInk(pal: BoardPalette, word: SeaBoard.RibbonWord): Color = TempScale.readableOn(pal.of(word.tone), ribbonGrounds(pal, word.layers))
+internal fun ribbonInk(pal: BoardPalette, word: SeaBoard.RibbonWord): Color = TempScale.readableOn(pal.toneOf(word.tone), ribbonGrounds(pal, word.layers))
 
 /** The grounds of the theme, and each with every set of [layers] over it (a night, the baïnes, the water of the tide). */
 internal fun ribbonGrounds(pal: BoardPalette, layers: List<SeaBoard.Layer>): List<Color> {
   var out = pal.grounds
-  for (l in layers) out = out + out.map { TempScale.over(pal.of(l.tone).copy(alpha = l.alpha), it) }
+  for (l in layers) out = out + out.map { TempScale.over(pal.toneOf(l.tone).copy(alpha = l.alpha), it) }
   return out
 }
 
@@ -509,7 +540,7 @@ internal fun ribbonGrounds(pal: BoardPalette, layers: List<SeaBoard.Layer>): Lis
  * ([onIndex]). For a screen reader it is a slider of the hours, its value the words of the pill.
  */
 @Composable
-private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Boolean, pal: BoardPalette, onHours: (() -> Unit)?, onIndex: (Int) -> Unit) {
+internal fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Boolean, pal: BoardPalette, onHours: (() -> Unit)?, onIndex: (Int) -> Unit) {
   val measurer = rememberTextMeasurer()
   val dens = LocalDensity.current
   val inks = remember(r, pal) { r.words.map { ribbonInk(pal, it) } }
@@ -594,7 +625,7 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
       // the days' midnights, under everything
       r.midnights.forEach { x -> drawLine(pal.rule, Offset(x * k, 0f), Offset(x * k, r.bottom * k), strokeWidth = k) }
       r.boxes.forEach { b ->
-        val c = pal.of(b.tone).copy(alpha = b.alpha)
+        val c = pal.toneOf(b.tone).copy(alpha = b.alpha)
         if (b.round) drawRoundRect(c, Offset(b.x * k, b.y * k), Size(b.w * k, b.h * k), CornerRadius(1.5f * k))
         else drawRect(c, Offset(b.x * k, b.y * k), Size(b.w * k, b.h * k))
       }
