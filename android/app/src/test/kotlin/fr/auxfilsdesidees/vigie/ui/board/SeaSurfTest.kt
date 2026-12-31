@@ -413,6 +413,21 @@ class SeaSurfTest {
   }
 
   @Test
+  fun `a strong wind that limits the note is said, only when the API says it`() {
+    assertNull(SeaSurf.page(beach, now, now, offset).limited) // an API from before says nothing of it
+    val raw = fixture("beach_corsaires_surf_72h.json")
+    assertTrue(raw.contains("\"unknown\""))
+    fun said(by: String): String? {
+      val told = raw.replace("\"unknown\"", "\"limited_by\": $by, \"unknown\"")
+      val b = BeachParser.beach(BeachParser.keep(told, fixture("beach_corsaires_activities_72h.json"), fixture("beach_corsaires_point_72h.json"), null, now)!!)!!
+      return SeaSurf.page(b, now, now, offset).limited
+    }
+    assertEquals("Note limitée par le vent fort, quelle que soit la houle.", said("\"wind\""))
+    assertNull(said("null"))
+    assertNull(said("\"something new\""))
+  }
+
+  @Test
   fun `the best hour of the 72 is said once, in the box of its day or beside the title of the days`() {
     // Rated 4 out of 8 by day everywhere, 7 at the hour given.
     fun rated(at: Long) = beach.copy(hours = beach.hours.map { it.copy(points = if (it.timeUtc == at) 7.0 else 4.0, outOf = 8.0) })

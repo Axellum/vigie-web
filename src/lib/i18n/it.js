@@ -631,6 +631,8 @@ export default {
 	'Rain possible ({p})': 'Possibile pioggia ({p})',
 	'Rain possible ({p}) until {h}': 'Possibile pioggia ({p}) fino alle {h}',
 	'Rain possible ({p}) for the next 12 hours': 'Possibile pioggia ({p}) nelle prossime 12 ore',
+	'Rating limited by the strong wind: {points} out of {outOf}, whatever the swell.':
+		'Voto limitato dal vento forte: {points} su {outOf}, qualunque sia l’onda lunga.',
 	'up to {p}': 'fino al {p}',
 	', rain around {h}': ', pioggia verso le {h}',
 	', snow around {h}': ', neve verso le {h}',
@@ -3592,6 +3594,8 @@ export default {
 	'unavailable for {types}': 'non disponibile per {types}',
 	'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0':
 		'sotto 10 km/h: 2; da terra (entro 45°) sotto 35 km/h: 2; parallelo alla costa sotto 20 km/h: 1; altrimenti: 0',
+	'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0. A strong wind also limits the whole rating, whatever the swell: from 30 km/h (offshore: 35) it stays under 75 % of what could be scored, from 40 km/h under 50 %':
+		'sotto 10 km/h: 2; da terra (entro 45°) sotto 35 km/h: 2; parallelo alla costa sotto 20 km/h: 1; altrimenti: 0. Un vento forte limita anche tutto il voto, qualunque sia l’onda lunga: da 30 km/h (da terra: 35) resta sotto il 75 % dei punti possibili, da 40 km/h sotto il 50 %',
 	'under 10 min': 'meno di 10 min',
 	'under 6 h': 'meno di 6 h',
 	'under 8 s: 0; 8 to 11 s: 1; 11 s and over: 2': 'sotto 8 s: 0; da 8 a 11 s: 1; 11 s e oltre: 2',
