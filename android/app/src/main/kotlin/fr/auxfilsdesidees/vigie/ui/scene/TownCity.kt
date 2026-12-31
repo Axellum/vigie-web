@@ -138,13 +138,19 @@ private fun drawDome(g: Pen, h: TownHour) {
   g.polygon(x - 3.4, y - 50, x, y - 62, x + 3.4, y - 50)
 }
 
-/** The bridge: where it starts, its arches, the width of one and the height of its roadway. A wider picture has more arches, not wider ones. */
+/** The bridge: where it starts, the ramp it leaves the quay by, its arches, the width of one and the height of its roadway. A wider picture has more arches, not wider ones. */
 private class Bridge(val w: Double) {
   val x0 = w * 0.36
   val arches = max(4, (w * 0.8 / 90).roundToInt())
   val span = w * 0.8 / arches
 
-  fun road(x: Double) = 311 - 9 * sin(PI * clamp((x - w * 0.3) / (w * 0.95)))
+  /** Where the ramp leaves the quay. */
+  val foot = x0 - 74
+
+  /** 0 on the quay, 1 on the bridge. */
+  fun climb(x: Double) = clamp((x - foot) / 62).let { it * it * (3 - 2 * it) }
+
+  fun road(x: Double) = lerp(QUAY - 4, 311 - 9 * sin(PI * clamp((x - w * 0.3) / (w * 0.95))), climb(x))
 
   /** Along its roadway, [dy] under it. */
   fun trace(g: Pen, from: Double, dy: Double) {
@@ -189,8 +195,10 @@ internal object TownCity : TownDrawing {
     val shade = h.shady(0xb8a684)
     // Its body in one piece, the arches cut out of it.
     g.beginPath()
-    g.moveTo(x0 - 26, 366.0)
-    bridge.trace(g, x0 - 26, 0.0)
+    g.moveTo(x0 - 34, 366.0)
+    g.lineTo(x0 - 27, water)
+    g.lineTo(bridge.foot, water)
+    bridge.trace(g, bridge.foot, 0.0)
     g.lineTo(w + 12, 366.0)
     g.closePath()
     val r = bridge.span * 0.41
@@ -222,15 +230,15 @@ internal object TownCity : TownDrawing {
     g.strokeStyle(mix(lit, hills.snow1, 0.4))
     g.lineWidth = 2.0
     g.beginPath()
-    bridge.trace(g, x0 - 28, 5.0)
+    bridge.trace(g, bridge.foot, 5.0)
     g.stroke()
     g.strokeStyle(lit)
     g.lineWidth = 3.0
     g.beginPath()
-    bridge.trace(g, x0 - 28, -5.0)
+    bridge.trace(g, bridge.foot, -5.0)
     g.stroke()
     g.lineWidth = 1.2
-    var x = x0 - 26
+    var x = bridge.foot
     while (x < w + 12) {
       g.beginPath()
       g.moveTo(x, bridge.road(x) - 4)
@@ -238,6 +246,11 @@ internal object TownCity : TownDrawing {
       g.stroke()
       x += 4
     }
+    // The post its parapet ends at, on the quay.
+    g.fillStyle(across(bridge.foot - 3, bridge.foot + 3, if (h.side > 0) listOf(Stop(0.0, shade), Stop(1.0, lit)) else listOf(Stop(0.0, lit), Stop(1.0, shade))))
+    g.fillRect(bridge.foot - 3, QUAY - 12, 6.0, 21.0)
+    g.fillStyle(mix(lit, hills.snow1, 0.4))
+    g.fillRect(bridge.foot - 4, QUAY - 13.6, 8.0, 2.2)
     val black = mix(hills.dark, hills.forest2, 0.18)
     for (i in 0..bridge.arches) (x0 + bridge.span * i).let { drawLamp(g, h, it + 2, bridge.road(it) - 5, 21.0, black, spread = 1.5) }
   }
@@ -281,16 +294,12 @@ internal object TownCity : TownDrawing {
       g.ellipse(chance(i, 2) * w + 5 * f.wave(1, chance(i, 5)), y, 6 + 20 * near * chance(i, 6), 0.5 + 0.7 * near)
     }
     g.restore()
-    // The cars of the bridge.
-    g.save()
-    g.beginPath()
-    g.rect(x0 - 26, 280.0, w, 40.0)
-    g.clip()
+    // The cars of the bridge and of its quay, from one side of the picture to the other: a loop and a half of the scene for each.
     for (i in 0 until 6) {
       val way = if (i % 2 == 1) 1 else -1
-      val u = f.ramp(1, chance(i, 12))
-      val x = lerp(x0 - 40, w + 24, if (way > 0) u else 1 - u)
-      val y = bridge.road(x) - 6.4
+      val u = (f.seconds / 12 + chance(i, 12)).let { it - floor(it) }
+      val x = lerp(-24.0, w + 24, if (way > 0) u else 1 - u)
+      val y = bridge.road(x) - lerp(1.0, 6.4, bridge.climb(x))
       g.fillStyle(h.tint(CARS[i]))
       g.beginPath()
       g.roundRect(x - 5.5, y - 3.4, 11.0, 4.0, 1.4)
@@ -304,7 +313,6 @@ internal object TownCity : TownDrawing {
         g.warmth(x + way * 9, y - 1, 9.0, ink(0xfff0c4), 0.55 * h.lit)
       }
     }
-    g.restore()
     drawBarge(g, h, f)
     drawBirds(g, h, f, w * 0.5, 178.0, 5)
   }
