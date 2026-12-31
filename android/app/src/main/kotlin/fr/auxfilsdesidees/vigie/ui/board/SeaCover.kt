@@ -64,7 +64,7 @@ internal object SeaCover {
     )
   }
 
-  /** « Pleine mer », « 10 h 17 », « monte, coef. 59 est. ». */
+  /** « Pleine mer », « 10 h 17 », « coef. 59 est. »; « monte » without a coefficient: the name of the tide to come says it already. */
   private fun tide(b: Beach, at: Long, offsetS: Int): CoverFigure? {
     val next = b.extremes.firstOrNull { it.timeUtc > at } ?: return null
     val way = if (next.high) Lang.pick("monte", "rising") else Lang.pick("descend", "falling")
@@ -72,7 +72,7 @@ internal object SeaCover {
     return CoverFigure(
       if (next.high) Lang.pick("Pleine mer", "High tide") else Lang.pick("Basse mer", "Low tide"),
       HomeBoard.hm(next.timeUtc, offsetS),
-      listOfNotNull(way, coefficient).joinToString(", "),
+      coefficient ?: way,
     )
   }
 

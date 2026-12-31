@@ -358,7 +358,7 @@ internal fun CoverFigures(figures: List<CoverFigure>) {
             if (f.deg != null) Canvas(Modifier.size(13.dp)) { windArrow(size.width / 2, size.height / 2, size.width / 1.1f, f.deg, ink) }
             Text(f.value, color = ink, fontSize = fs(17f), lineHeight = fs(20f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
           }
-          if (f.detail != null) Text(f.detail, color = CoverInk.Quiet, fontSize = fs(12f), lineHeight = fs(14f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          if (f.detail != null) Text(f.detail, color = CoverInk.Quiet, fontSize = fs(12f), lineHeight = fs(14f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
       }
     }
