@@ -152,7 +152,7 @@ object DetailsBoard {
 
   /**
    * The next 12 hours in one sentence, counted from now: « Sec ces 12 prochaines heures. », « Pluie faible jusqu'à 16 h 15. »,
-   * « Sec jusqu'à 14 h 50, rafales fortes vers 21 h. ». It reads the radar, AROME-PI, then the hours, as the periods of [chips]. A
+   * « Sec jusqu'à 14 h 50, rafales fortes de 18 h à 21 h. ». It reads the radar, AROME-PI, then the hours, as the periods of [chips]. A
    * rain announced within the hour is said in the words of the rain tile (« Pluie dans environ 20 min »), so that the two cannot
    * differ. Null when the rain is not known up to the first rain, or up to the end of the 12 hours, or when the sky over a dry spell has a
    * code the app has no words for: nothing is said dry without data. The dry spell ends where rain is likely all the same (« Sec jusqu'à 9 h, puis pluie possible (77 %) ») and a rain that has an
@@ -185,7 +185,7 @@ object DetailsBoard {
         to >= until -> Lang.pick("Sec ces 12 prochaines heures", "Dry for the next 12 hours")
         else -> Lang.pick("Sec jusqu'à $end", "Dry until $end")
       }
-    return "$rain${Words.strongGusts(HomeBoard.currentHours(p, now).filter { it.timeUtc < until }, p.utcOffsetS)}."
+    return "$rain${Words.strongGusts(HomeBoard.currentHours(p, now), now, p.utcOffsetS)}."
   }
 
   /**
@@ -303,7 +303,7 @@ object DetailsBoard {
         end >= until -> Lang.pick("$nothing d’ici 48${NBSP}h", "$nothing for 48${NBSP}h")
         else -> Lang.pick("$nothing jusqu’à $at", "$nothing until $at")
       }
-    return Calm(rain + Words.strongGusts(hours.filter { it.timeUtc < now + 12 * 3600 }, p.utcOffsetS), listOfNotNull(gust, hail, visibility).joinToString(" · "))
+    return Calm(rain + Words.strongGusts(hours, now, p.utcOffsetS), listOfNotNull(gust, hail, visibility).joinToString(" · "))
   }
 
   /**
