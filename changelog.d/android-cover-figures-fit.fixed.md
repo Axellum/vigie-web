@@ -1,0 +1,1 @@
+- **Android app: the coefficient of the tide is no longer cut on the cover of a beach.** On some screens “falling, coeff. 59 est.” ended in dots; the coefficient stands alone, and a longer line goes on under itself.

@@ -87,7 +87,7 @@ class CoverTest {
     assertEquals(listOf("Mer grosse | 7,6${nb}m", "Vent de mer | 36${nb}km/h", "Pleine mer | 1${nb}h${nb}30"), SeaCover.figures(beach, seaNow, offset).map { said(it).substringBeforeLast(" | ") })
     val figures = SeaCover.figures(beach, seaNow, offset)
     assertEquals("rafales 79", figures[1].detail)
-    assertTrue(figures[2].detail!!.startsWith("monte, coef. "))
+    assertTrue(figures[2].detail!!.startsWith("coef. "))
     assertEquals(listOf("Pluie", "Marée"), SeaCover.more(beach, seaNow, false, figures).map { it.key.single().text })
   }
 
