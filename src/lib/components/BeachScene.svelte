@@ -2,8 +2,7 @@
 	// A beach drawn at the hour chosen, as one sees it from its sand: its real land, the sky of the forecast, the waves of the
 	// nearest surf spot. Waves that are not known are said so in words, and the sea is then drawn calm. The weather and the waves
 	// are asked by the browser, as on the page of a place, on a share of the day of the drawings (`scene=1`): a robot that runs the
-	// pages never stops the weather of the places. A beach nobody drew has another one of its coast, or a made-up one, both called an
-	// illustration.
+	// pages never stops the weather of the places. A beach nobody drew has another one, called an illustration.
 	import { onMount } from 'svelte';
 	import SceneBoard from '#lib/components/SceneBoard.svelte';
 	import { pointCredits } from '#lib/credits.js';
@@ -11,7 +10,7 @@
 	import { snapToGrid } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { beachSubject, type BeachOf } from '#lib/scene/beaches.js';
-	import { beachMadeUp, type BeachOfKind } from '#lib/scene/beachKinds.js';
+	import { beachItself, type BeachOfKind } from '#lib/scene/beachKinds.js';
 	import type { BeachAsk } from '#lib/scene/play.js';
 	import { waveAt } from '#lib/scene/waves.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
@@ -115,9 +114,10 @@
 	{old}
 	bind:failed
 >
-	{#snippet credit()}{'kind' in beach && beachMadeUp(beach)
-			? tr('beach.scene.madeUp')
-			: ['kind' in beach ? tr('beach.scene.another') : null, tr('beach.scene.by')]
-					.filter((x) => x != null)
-					.join(' · ')}{/snippet}
+	{#snippet credit()}{[
+			'kind' in beach && !beachItself(beach) ? tr('beach.scene.another') : null,
+			tr('beach.scene.by')
+		]
+			.filter((x) => x != null)
+			.join(' · ')}{/snippet}
 </SceneBoard>

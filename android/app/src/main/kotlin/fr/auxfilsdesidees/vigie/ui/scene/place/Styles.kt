@@ -256,6 +256,32 @@ internal val PLACES: Map<String, PlaceStyle> =
         PALMS,
         leaf = 6,
       ),
+    "sand" to PlaceStyle(113, SLATE, MED + OCEAN + tones(Tone.SandLit to 0xf6e4bd, Tone.SandShade to 0xc9a981), PINES),
+    "cliff" to
+      PlaceStyle(
+        114,
+        SLATE,
+        CHANNEL +
+          tones(
+            Tone.GrassLit to 0xb3c672,
+            Tone.GrassShade to 0x538562,
+            Tone.RockLit to 0xfbf4e2,
+            Tone.RockShade to 0xa3a3ad,
+            Tone.SandLit to 0xd9d2c2,
+            Tone.SandShade to 0xa09c9a,
+            Tone.WoodLit to 0x7fa861,
+            Tone.WoodShade to 0x26503f,
+          ),
+        PINES,
+      ),
+    "cove" to
+      PlaceStyle(
+        115,
+        SOUTH,
+        MED + tones(Tone.SeaShallow to 0x8fe3d2, Tone.Sea to 0x27b0bd, Tone.SeaDeep to 0x14779c, Tone.RockLit to 0xf6e6c8, Tone.RockShade to 0x95909f),
+        PINES,
+      ),
+    "town" to PlaceStyle(116, WHITE, MED + OCEAN, PINES),
     "auvergne" to PlaceStyle(121, STONE, tones(Tone.GrassLit to 0xb5cc72, Tone.GrassShade to 0x47815f), FIRS),
     "jura" to
       PlaceStyle(
@@ -271,6 +297,15 @@ internal val PLACES: Map<String, PlaceStyle> =
         town(inks(0xeadfca, 0xd9c4a2, 0xc9ad86, 0xa98260), inks(0x7d6f66, 0x8f6a55, 0x6c6a70), 0x46546c),
         emptyMap(),
         Greens(ink(0x28504a), ink(0x4a7a55), ink(0x93b56c)),
+      ),
+    "high" to PlaceStyle(127, WOODEN, emptyMap(), FIRS),
+    "forest" to PlaceStyle(128, WOODEN, tones(Tone.GrassLit to 0xb7cf74, Tone.GrassShade to 0x468560), FIRS),
+    "gentle" to
+      PlaceStyle(
+        129,
+        town(inks(0xf2eadb, 0xe6d8bf, 0xc9ad86, 0xfbf6ec, 0xd9c4a2), inks(0x8f6a55, 0x7d6f66, 0xa5735a), 0x46546c),
+        tones(Tone.GrassLit to 0xb9cf74, Tone.GrassShade to 0x4a8562),
+        FIRS,
       ),
     "needles" to
       PlaceStyle(

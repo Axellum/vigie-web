@@ -1,18 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { snowLevelsFromApi } from '../snowMeasures';
 import { sunElevation } from '../timeLoupe';
-import { MOUNTAIN, SKY, between, coloursAt, momentOf, moonAt, sunAt, weatherOf, type Moment } from './light';
+import { SKY, between, coloursAt, momentOf, moonAt, sunAt, weatherOf } from './light';
 import { HEIGHT } from './paint';
-import { colourShape, readMountain, shapeOf, type Lighting, type Mountain } from './relief';
 import { SCENES, askedBelow, sceneOf, snowDrawn, subjectOf } from './scenes';
 
-const DATA = new URL('./kinds/', import.meta.url);
-const mountain = (file: string): Mountain => {
-	const raw = gunzipSync(readFileSync(new URL(`${file}.bin`, DATA)));
-	return readMountain(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
-};
 const CLUSAZ = { lat: 45.904, lon: 6.424 };
 const at = (iso: string) => Date.parse(iso) / 1000;
 
@@ -161,33 +153,6 @@ describe('the snow', () => {
 		// It did not come: the page says that it has nothing lower.
 		for (const none of [null, snowLevelsFromApi({ status: 'unavailable' })])
 			expect(snowDrawn(gavarnie, none)).toEqual({ fromM: 1817, unknownBelow: true });
-	});
-	it('whitens the mountain from there up, and leaves the sky clear', () => {
-		const m = mountain('high');
-		const noon = momentOf(m, at('2026-12-21T11:30:00Z'), 3600, weatherOf({ code: 0, mm: 0, windKmh: 4 }));
-		const light = (moment: Moment, snowFromM: number | null): Lighting => ({
-			colours: coloursAt(MOUNTAIN, moment),
-			lamp: { azimuth: moment.sun.azimuth, height: 25 },
-			shade: 0.5,
-			sunAboveM: 0,
-			snowFromM,
-			mist: 0.75,
-			haze: 0.55
-		});
-		const width = 175,
-			height = 100,
-			shape = shapeOf(m, width, height);
-		const blue = (snowFromM: number | null) => {
-			const p = colourShape(m, shape, light(noon, snowFromM));
-			expect(p.length).toBe(width * height * 4);
-			// Nothing of the mountain at the top of the sky.
-			expect(p.slice(0, width * 4).every((v, i) => i % 4 !== 3 || v === 0)).toBe(true);
-			let sum = 0;
-			for (let i = 0; i < p.length; i += 4) if (p[i + 3] > 200) sum += p[i + 2];
-			return sum;
-		};
-		expect(blue(1000)).toBeGreaterThan(blue(1900) * 1.02);
-		expect(blue(1900)).toBeGreaterThan(blue(null) * 1.02);
 	});
 });
 

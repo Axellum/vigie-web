@@ -10,42 +10,38 @@ import fr.auxfilsdesidees.vigie.ui.scene.place.PlaceStage
 import kotlin.math.abs
 
 /*
- * The beaches nobody drew (the site's `beachKinds.ts`): each has the real view of another one of its coast (`place/`) or, where no coast is
- * told apart, one that is made up; which one, and where that one looks. The page says that it is another place, or that it is made up:
- * only the sun, the moon, the hour and the weather are those of the beach. How a made-up one is drawn is in `BeachKindMarks.kt`, its
- * land in `assets/scene/kinds/`. Both sides are held to the same cases (`e2e/fixtures/scene-kinds.json`). Pure.
+ * The beaches nobody drew (the site's `beachKinds.ts`): each has the real view of another one, of its coast or, where no coast is told
+ * apart, of its sort (sand, cliff, cove, the sea front of a town). The page says that it is another place: only the sun, the moon, the hour
+ * and the weather are those of the beach. Both sides are held to the same cases (`e2e/fixtures/scene-kinds.json`). Pure.
  */
 
-/** One more kind is a line here and its style, in [PLACES], or in [BEACH_KIND_STYLES] when it is [madeUp]; [wire]: its name on the site. */
-internal enum class BeachKind(val wire: String, val madeUp: Boolean = false) {
-  SAND("sand", madeUp = true),
-  CLIFF("cliff", madeUp = true),
-  COVE("cove", madeUp = true),
-  TOWN("town", madeUp = true),
-  TROPICAL("tropical"),
-  LANDES("landes"),
-  BASQUE("basque"),
-  CHARENTE("charente"),
-  BRETAGNE("bretagne"),
-  GRANIT("granit"),
-  FLEURIE("fleurie"),
-  OPALE("opale"),
-  LANGUEDOC("languedoc"),
-  AZUR("azur"),
-  CORSE("corse"),
-  REUNION("reunion"),
+/** One more kind is a line here, its style in [PLACES] and its view in `assets/scene/place/`; [wire]: its name on the site; [seen]: the beach the view was taken at. */
+internal enum class BeachKind(val wire: String, val seen: Where) {
+  SAND("sand", Where(49.373, -1.799)), // Carteret
+  CLIFF("cliff", Where(49.74, 0.304)), // Yport
+  COVE("cove", Where(43.211, 5.418)), // Sormiou
+  TOWN("town", Where(45.62, -1.017)), // Royan
+  TROPICAL("tropical", Where(16.32, -61.791)), // Deshaies
+  LANDES("landes", Where(44.035, -1.343)), // Cap de l'Homy
+  BASQUE("basque", Where(43.433, -1.6)), // Bidart
+  CHARENTE("charente", Where(45.661, -1.137)), // Saint-Palais-sur-Mer
+  BRETAGNE("bretagne", Where(47.788, -3.798)), // Raguenès
+  GRANIT("granit", Where(48.835, -3.515)), // Trégastel
+  FLEURIE("fleurie", Where(49.307, -0.066)), // Houlgate
+  OPALE("opale", Where(50.81, 1.598)), // Ambleteuse
+  LANGUEDOC("languedoc", Where(42.77, 3.04)), // Le Barcarès
+  AZUR("azur", Where(43.15, 6.424)), // Cavalière
+  CORSE("corse", Where(42.728, 9.208)), // the Agriates
+  REUNION("reunion", Where(-21.085, 55.226)), // L'Hermitage
 }
 
 /** The beach of a kind under the sky of a real one. */
 internal data class BeachOfKind(val kind: BeachKind, val lat: Double, val lon: Double) : DrawnPlace(kind.wire, "La plage", "The beach") {
-  override val madeUp
-    get() = kind.madeUp
+  /** The view is of this very beach: the page does not say then that it is another one. */
+  val itself: Boolean
+    get() = kind.seen.kmTo(lat, lon) < 0.7
 
-  override fun stage(file: ByteArray): Stage {
-    if (!madeUp) return PlaceStage(PLACES.getValue(kind.wire), file, lat, lon)
-    val style = BEACH_KIND_STYLES.getValue(kind)
-    return BeachStage(readCoast(file), style, seed = kind.wire.sumOf { it.code }, lat, lon, azimuth = BeachKinds.facing(lat, lon))
-  }
+  override fun stage(file: ByteArray): Stage = PlaceStage(PLACES.getValue(kind.wire), file, lat, lon)
 }
 
 /** A town and its people; null, they are not known. */
@@ -113,17 +109,6 @@ internal object BeachKinds {
       else -> coast ?: BeachKind.SAND
     }
   }
-
-  /**
-   * Where the sea is, seen from the sand, so that the sun does not set over the water of the Languedoc: one direction for each of the
-   * three seas of mainland France, the side of the sunset elsewhere. A coast that turns its back on its sea is not known here.
-   */
-  fun facing(lat: Double, lon: Double): Double =
-    when {
-      lat > 41 && lat < 44.2 && lon > 2.9 && lon < 10 -> 160.0 // the Mediterranean
-      lat > 48.55 && lat < 50 && lon > -4.8 && lon < 1.5 -> 340.0 // the Channel
-      else -> 280.0 // the Atlantic, the north of the Channel, overseas
-    }
 
   // ---------------------------------------------------------------------------------------------------- the beaches of the app
 

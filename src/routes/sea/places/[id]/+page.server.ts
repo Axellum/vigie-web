@@ -138,7 +138,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		licence: answer.licence,
 		attribution: answer.attribution,
 		calm,
-		/** The made-up beach a bathing site is given when it has no drawing of its own. */
+		/** The other beach a bathing site is given when it has no drawing of its own. */
 		kind:
 			answer.place.type === 'bathing' && !beachOf(answer.place.id)
 				? beachKindOf(answer.place, placesWithin(at, TOWN_KM))

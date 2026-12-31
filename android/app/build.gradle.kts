@@ -177,7 +177,7 @@ val siteAvalancheRegions: File = rootProject.file("../src/lib/data/avalanche-reg
  */
 val drawnScenes: FileCollection =
   files(listOf("drawn-scenes", "place-scenes", "scene-kinds", "mountain-falls").map { rootProject.file("../e2e/fixtures/$it.json") }) +
-    fileTree(rootProject.file("../src/lib/scene")) { include("kinds/*.bin", "place/views/*.bin") } +
+    fileTree(rootProject.file("../src/lib/scene")) { include("place/views/*.bin") } +
     fileTree("src/main/assets/scene")
 
 /**

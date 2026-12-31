@@ -7,9 +7,7 @@ import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.board.MountainSection
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import java.io.File
-import java.util.zip.GZIPInputStream
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -175,15 +173,5 @@ class MountainFallsTest {
     // The two do not name every sky with the same word (« Éclaircies » here, « Partiellement nuageux » there).
     val words = case.getValue("words").jsonPrimitive.content.replace("{sky}", Words.weather(case.getValue("code").jsonPrimitive.int)!!)
     assertEquals("$case", words, DrawnScenes.mountainWords(h, atFoot = true))
-  }
-
-  @Test
-  fun `an altitude is seen at the same height on a made-up mountain as on the site`() {
-    val places = site.getValue("seen").jsonObject
-    assertEquals(MountainKind.entries.filter { it.front != null }.map { it.wire }.toSet(), places.keys)
-    for ((name, heights) in places) {
-      val seen = AltitudesSeen(readMountain(GZIPInputStream(File("src/main/assets/scene/kinds/$name.bin").inputStream()).use { it.readBytes() }))
-      for (case in heights.jsonArray.map { it as JsonArray }) assertEquals("$name at ${case[0]} m", case[1].jsonPrimitive.double, seen.at(case[0].jsonPrimitive.double), 1e-3)
-    }
   }
 }

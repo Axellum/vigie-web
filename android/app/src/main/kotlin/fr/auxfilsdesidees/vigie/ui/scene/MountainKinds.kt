@@ -5,75 +5,39 @@ import fr.auxfilsdesidees.vigie.ui.scene.place.PLACES
 import fr.auxfilsdesidees.vigie.ui.scene.place.PlaceStage
 
 /*
- * The mountains of the French ski areas nobody drew (the site's `mountainKinds.ts`): each has the real view of another one of its range
- * (`place/`) or, in the northern Alps, one that is made up, by its altitudes only; and where its snow falls on the drawing. The page says
- * that it is another place, or that it is made up; the sun, the moon, the hour, the weather and how high the snow starts are those of the
- * area. The files of the made-up ones are in `assets/scene/kinds/`. Both sides are held to the same cases (`e2e/fixtures/scene-kinds.json`). Pure.
+ * The mountains of the French ski areas nobody drew (the site's `mountainKinds.ts`): each has the real view of another one, of its range
+ * or, in the northern Alps, of its altitudes; and where its snow falls on the drawing. The page says that it is another place; the sun, the
+ * moon, the hour, the weather and how high the snow starts are those of the area. Both sides are held to the same cases
+ * (`e2e/fixtures/scene-kinds.json`). Pure.
  */
 
-/** What stands in front of a made-up mountain: no village and no church, one would look for its name. */
-internal class FrontStyle(
-  /** How dense its woods are: 1 as usual, less where meadows come between them. */
-  val woods: Double,
-  /** The tall firs of the edges: where across the scene, 0 to 1, and their height. */
-  val firs: List<Pair<Double, Double>> = emptyList(),
-  /** One house, alone, at this share of the width. */
-  val house: Double? = null,
-  /** A tall tree, bare in winter. */
-  val tree: Double? = null,
-  val fence: Boolean = false,
-)
-
-/** One more kind is an entry here and its file; [wire] is its name on the site. */
-internal enum class MountainKind(
-  val wire: String,
-  /** The altitudes of the foot of the relief drawn, which is its village on a real one, and of its highest slopes (m): snow at the top of the area only shows there. */
-  val footM: Double,
-  val topM: Double,
-  /** What the clouds start from and what stands in front, on one that is made up. */
-  val seed: Int = 0,
-  val front: FrontStyle? = null,
-) {
-  HIGH(
-    "high",
-    footM = 1150.0,
-    topM = 2900.0,
-    seed = 855,
-    FrontStyle(woods = 1.0, firs = listOf(0.985 to 156.0, 0.94 to 122.0, 0.9 to 88.0, 0.86 to 60.0, 0.82 to 36.0, 0.02 to 58.0, 0.055 to 34.0)),
-  ),
-  FOREST(
-    "forest",
-    footM = 820.0,
-    topM = 1720.0,
-    seed = 863,
-    FrontStyle(
-      woods = 1.5,
-      firs = listOf(0.015 to 142.0, 0.06 to 112.0, 0.105 to 128.0, 0.15 to 82.0, 0.19 to 54.0, 0.225 to 34.0, 0.985 to 74.0, 0.95 to 46.0),
-      house = 0.63,
-    ),
-  ),
-  GENTLE("gentle", footM = 900.0, topM = 1240.0, seed = 649, FrontStyle(woods = 0.5, tree = 0.12, fence = true)),
-  SOUTH("south", footM = 1660.0, topM = 2830.0),
-  PYRENEES("pyrenees", footM = 960.0, topM = 2690.0),
-  AUVERGNE("auvergne", footM = 1050.0, topM = 1700.0),
-  JURA("jura", footM = 880.0, topM = 1570.0),
-  VOSGES("vosges", footM = 570.0, topM = 1140.0),
-  NEEDLES("needles", footM = 770.0, topM = 1740.0),
+/**
+ * One more kind is an entry here, its style in [PLACES] and its view in `assets/scene/place/`; [wire] is its name on the site. [footM],
+ * [topM]: the altitudes of its village and of its highest slopes (m): snow at the top of the area only shows there. [seen]: the village.
+ */
+internal enum class MountainKind(val wire: String, val footM: Double, val topM: Double, val seen: Where) {
+  HIGH("high", footM = 1500.0, topM = 3300.0, Where(45.383, 6.72)), // Pralognan-la-Vanoise
+  FOREST("forest", footM = 910.0, topM = 1700.0, Where(45.342, 5.814)), // Saint-Pierre-de-Chartreuse
+  GENTLE("gentle", footM = 1300.0, topM = 1540.0, Where(45.643, 5.984)), // La Féclaz
+  SOUTH("south", footM = 1660.0, topM = 2830.0, Where(44.668, 6.776)), // Ceillac
+  PYRENEES("pyrenees", footM = 960.0, topM = 2690.0, Where(42.796, 0.411)), // Loudenvielle
+  AUVERGNE("auvergne", footM = 1050.0, topM = 1700.0, Where(45.514, 2.733)), // Chastreix
+  JURA("jura", footM = 880.0, topM = 1570.0, Where(46.303, 5.939)), // Lélex
+  VOSGES("vosges", footM = 570.0, topM = 1140.0, Where(47.859, 6.825)), // Saint-Maurice-sur-Moselle
+  NEEDLES("needles", footM = 770.0, topM = 1740.0, Where(41.75, 9.171)), // Zonza
 }
 
 /** The mountain of a kind under the sky of a real area. */
 internal data class MountainOfKind(val kind: MountainKind, val lat: Double, val lon: Double) : DrawnPlace(kind.wire, "La montagne", "The mountain") {
-  override val madeUp
-    get() = kind.front != null
+  /** The view is of this very area: the page does not say then that it is another one. */
+  val itself: Boolean
+    get() = kind.seen.kmTo(lat, lon) < 2.5
 
-  override fun stage(file: ByteArray): Stage {
-    val front = kind.front ?: return PlaceStage(PLACES.getValue(kind.wire), file, lat, lon)
-    return MountainStage(readMountain(file), front, kind.seed, kind.footM, lat, lon)
-  }
+  override fun stage(file: ByteArray): Stage = PlaceStage(PLACES.getValue(kind.wire), file, lat, lon)
 }
 
 internal object MountainKinds {
-  /** Which range an area of France is in; null in the northern Alps, which have three drawings of their own. */
+  /** Which range an area of France is in; null in the northern Alps, which have three views, by the altitudes. */
   private fun rangeOf(lat: Double, lon: Double): MountainKind? =
     when {
       lon > 8.3 -> MountainKind.NEEDLES

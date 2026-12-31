@@ -550,15 +550,6 @@ class DrawnScenesTest {
     assertEquals(listOf("mont-dore", "le-lioran", "la-bresse", "metabief", "super-besse"), DrawnScenes.MOUNTAINS.filterNot { it.depths }.map { it.file })
   }
 
-  @Test
-  fun `the trees have their leaves from mid-April to the end of October`() {
-    fun day(iso: String) = java.time.LocalDate.parse(iso).toEpochDay() * 86_400 + 43_200
-    assertFalse(leaves(day("2026-04-14")))
-    assertTrue(leaves(day("2026-04-15")))
-    assertTrue(leaves(day("2026-10-31")))
-    assertFalse(leaves(day("2026-11-01")))
-  }
-
   private val sea = Marine(1.4, null, 7.4, null, null, null, null, null, null, null)
   private val hours = listOf(at(hour, 3), at(hour + 3600, 3), at(hour + 7200, 3))
 

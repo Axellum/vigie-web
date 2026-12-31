@@ -1,22 +1,31 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BEACH_KINDS, beachKindOf, facing } from './beachKinds';
-import { MOUNTAIN_KINDS, mountainKindOf, snowOnKind, type MountainKind } from './mountainKinds';
+import { BEACH_KINDS, BEACH_SEEN, beachItself, beachKindOf, type BeachKind } from './beachKinds';
+import {
+	MOUNTAIN_KINDS,
+	mountainItself,
+	mountainKindOf,
+	snowOnKind,
+	type MountainKind
+} from './mountainKinds';
 
 /*
- * Which drawing a place nobody drew is given, that of its coast or of its range or a made-up one, checked on the cases the Android app is
- * held to as well (`SceneKindsTest.kt`): a rule, a kind or a figure changed here fails there until it is written there too, and the other
- * way round. The cases are written by hand.
+ * Which view a place nobody drew is given, that of its coast or of its range, and whether it is the place itself, checked on the cases the
+ * Android app is held to as well (`SceneKindsTest.kt`): a rule, a kind or a figure changed here fails there until it is written there
+ * too, and the other way round. The cases are written by hand.
  */
 type Town = { lat: number; lon: number; population: number | null };
 type Altitudes = { footM: number | null; topM: number | null };
+type Itself = { name: string; lat: number; lon: number; itself: boolean };
 interface Cases {
-	beachKinds: string[];
+	beachKinds: Record<BeachKind, { lat: number; lon: number }>;
 	mountainKinds: Record<MountainKind, unknown>;
-	beaches: { name: string | null; lat: number; lon: number; towns: Town[]; kind: string; facing: number }[];
+	beaches: { name: string | null; lat: number; lon: number; towns: Town[]; kind: string }[];
 	mountains: (Altitudes & { country: string | null; lat: number; lon: number; kind: MountainKind | null })[];
 	snow: (Altitudes & { kind: MountainKind; fromM: number; at: number | null })[];
+	beachesThemselves: (Itself & { kind: BeachKind })[];
+	mountainsThemselves: (Itself & { kind: MountainKind })[];
 }
 const cases: Cases = JSON.parse(
 	readFileSync(new URL('../../../e2e/fixtures/scene-kinds.json', import.meta.url), 'utf8')
@@ -24,15 +33,15 @@ const cases: Cases = JSON.parse(
 
 describe('the places nobody drew, as the app has them', () => {
 	it('has the same kinds, with the same figures', () => {
-		expect(BEACH_KINDS).toEqual(cases.beachKinds);
+		expect(BEACH_KINDS).toEqual(Object.keys(cases.beachKinds));
+		expect(BEACH_SEEN).toEqual(cases.beachKinds);
 		expect(MOUNTAIN_KINDS).toEqual(cases.mountainKinds);
 	});
-	it('gives a beach the same one, looking the same way', () => {
-		for (const { towns, kind, facing: way, ...site } of cases.beaches) {
-			const said = `${site.name} ${site.lat} ${site.lon} ${JSON.stringify(towns)}`;
-			expect(beachKindOf(site, towns), said).toBe(kind);
-			expect(facing(site), said).toBe(way);
-		}
+	it('gives a beach the same one', () => {
+		for (const { towns, kind, ...site } of cases.beaches)
+			expect(beachKindOf(site, towns), `${site.name} ${site.lat} ${site.lon} ${JSON.stringify(towns)}`).toBe(
+				kind
+			);
 	});
 	it('gives a ski area the same one', () => {
 		for (const { kind, ...area } of cases.mountains)
@@ -47,5 +56,10 @@ describe('the places nobody drew, as the app has them', () => {
 			if (at == null) expect(on).toBeNull();
 			else expect(on, `${kind} ${fromM}`).toBeCloseTo(at, 6);
 		}
+	});
+	it('says that it is another place, but at the one the view was taken at', () => {
+		for (const { name, itself, ...at } of cases.beachesThemselves) expect(beachItself(at), name).toBe(itself);
+		for (const { name, itself, ...at } of cases.mountainsThemselves)
+			expect(mountainItself(at), name).toBe(itself);
 	});
 });

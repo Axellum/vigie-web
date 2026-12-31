@@ -115,36 +115,10 @@ export function alpha(hex: string, a: number): string {
 
 // --- shapes
 
-export function polygon(g: Ink, points: readonly Point[], fill: string | CanvasGradient) {
-	g.beginPath();
-	points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-	g.closePath();
-	g.fillStyle = fill;
-	g.fill();
-}
-/** A line through the middles of its points: always soft. */
-export function softLine(g: Ink, points: readonly Point[]) {
-	g.moveTo(points[0][0], points[0][1]);
-	for (let i = 1; i < points.length - 1; i++)
-		g.quadraticCurveTo(
-			points[i][0],
-			points[i][1],
-			(points[i][0] + points[i + 1][0]) / 2,
-			(points[i][1] + points[i + 1][1]) / 2
-		);
-	const last = points[points.length - 1];
-	g.lineTo(last[0], last[1]);
-}
 export function disc(g: Ink, x: number, y: number, r: number, fill: string) {
 	g.beginPath();
 	g.arc(x, y, Math.max(0, r), 0, TAU);
 	g.fillStyle = fill;
-	g.fill();
-}
-/** In the colour already chosen. */
-export function ellipse(g: Ink, x: number, y: number, a: number, b: number) {
-	g.beginPath();
-	g.ellipse(x, y, a, b, 0, 0, TAU);
 	g.fill();
 }
 function withStops(gradient: CanvasGradient, stops: Stops): CanvasGradient {
@@ -154,25 +128,8 @@ function withStops(gradient: CanvasGradient, stops: Stops): CanvasGradient {
 /** A gradient from a height to another. */
 export const fall = (g: Ink, y0: number, y1: number, stops: Stops) =>
 	withStops(g.createLinearGradient(0, y0, 0, y1), stops);
-export const across = (g: Ink, x0: number, x1: number, stops: Stops) =>
-	withStops(g.createLinearGradient(x0, 0, x1, 0), stops);
 export const halo = (g: Ink, x: number, y: number, r: number, stops: Stops) =>
 	withStops(g.createRadialGradient(x, y, 0, x, y, r), stops);
-/** The ground under a line, down to the foot of the drawing. */
-export function ground(
-	g: Ink,
-	W: number,
-	line: (x: number) => number,
-	step: number,
-	fill: string | CanvasGradient
-) {
-	g.beginPath();
-	g.moveTo(-5, 420);
-	for (let x = -5; x <= W + 5; x += step) g.lineTo(x, line(x));
-	g.lineTo(W + 5, 420);
-	g.fillStyle = fill;
-	g.fill();
-}
 /** A lamp's light around it. */
 export function glow(g: Ink, x: number, y: number, r: number, colour: string, a: number) {
 	g.save();
@@ -185,28 +142,6 @@ export function glow(g: Ink, x: number, y: number, r: number, colour: string, a:
 	g.fillRect(x - r, y - r, 2 * r, 2 * r);
 	g.restore();
 }
-/** A fir, its foot at (x, y); `k` changes its branches. */
-export function fir(g: Ink, x: number, y: number, h: number, colour: string, k = 0) {
-	const w = h * 0.2,
-		rows = 6;
-	const row = (i: number) => y - h + (h * 0.95 * i) / rows;
-	g.fillStyle = colour;
-	g.beginPath();
-	g.moveTo(x, y - h);
-	for (let i = 1; i <= rows; i++) {
-		const f = i / rows;
-		g.lineTo(x + w * f * (0.92 + 0.2 * chance(i, k)), row(i));
-		g.lineTo(x + w * f * 0.45, row(i) - h * 0.02);
-	}
-	for (let i = rows; i >= 1; i--) {
-		const f = i / rows;
-		g.lineTo(x - w * f * 0.45, row(i) - h * 0.02);
-		g.lineTo(x - w * f * (0.92 + 0.2 * chance(i, k + 9)), row(i));
-	}
-	g.fill();
-	g.fillRect(x - h * 0.015, y - h * 0.08, h * 0.03, h * 0.1);
-}
-
 // --- layers
 
 /** A layer painted once: a picture and where it goes, in points. */

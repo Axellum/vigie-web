@@ -26,22 +26,15 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * A place the app draws, and what is seen there; [file]: its name, that of its view in `assets/scene/place/`, or of its landscape in
- * `assets/scene/kinds/` when that one is made up ([madeUp]).
- */
+/** A place the app draws, and what is seen there; [file]: its name, that of its view in `assets/scene/place/`. */
 internal sealed class DrawnPlace(val file: String, private val fr: String, private val en: String) {
   /** « La chaîne des Aravis », « The Aravis range ». */
   val subject: String
     get() = Lang.pick(fr, en)
 
-  /** Nothing in it comes from a map. */
-  open val madeUp: Boolean
-    get() = false
-
   /** Its file among those of the app. */
   val asset: String
-    get() = "scene/${if (madeUp) "kinds" else "place"}/$file.bin"
+    get() = "scene/place/$file.bin"
 
   /** Its scene, from its file once unzipped. */
   open fun stage(file: ByteArray): Stage = PlaceStage(PLACES.getValue(this.file), file)
@@ -90,8 +83,8 @@ internal data class WavesDrawn(val heightM: Double, val periodS: Double?, val re
 
 /**
  * The places the app draws, and what their drawing is asked and says beside it (the site's `scenes.ts`, `beaches.ts` and
- * `SceneBoard`). The other places of France have the landscape of their coast or of their range, or one that is made up, as on the site:
- * `BeachKinds.kt`, `MountainKinds.kt`. Pure.
+ * `SceneBoard`). The other places of France have the view of another one, of their coast, of their range or of their sort, as on the
+ * site: `BeachKinds.kt`, `MountainKinds.kt`. Pure.
  */
 internal object DrawnScenes {
   val MOUNTAINS =
@@ -640,18 +633,15 @@ internal object DrawnScenes {
       .joinToString(" · ")
   }
 
-  /** Whose the relief is; under the landscape of a coast or of a range, that it is another place, and under one made up, that it is. */
+  /** Whose the relief is; under a view that stands for another place, that it is not this one. */
   fun reliefCredit(place: DrawnPlace): String {
     val relief = Lang.pick("Relief : IGN", "Relief: IGN")
     return when (place) {
       is DrawnMountain,
       is DrawnBeach -> relief
       is MountainOfKind ->
-        if (place.madeUp) Lang.pick("Illustration : une montagne inventée, pas celle-ci.", "Illustration: a made-up mountain, not this one.")
-        else Lang.pick("Illustration : une autre montagne, pas celle-ci", "Illustration: another mountain, not this one") + " · " + relief
-      is BeachOfKind ->
-        if (place.madeUp) Lang.pick("Illustration : une plage inventée, pas celle-ci.", "Illustration: a made-up beach, not this one.")
-        else Lang.pick("Illustration : une autre plage, pas celle-ci", "Illustration: another beach, not this one") + " · " + relief
+        if (place.itself) relief else Lang.pick("Illustration : une autre montagne, pas celle-ci", "Illustration: another mountain, not this one") + " · " + relief
+      is BeachOfKind -> if (place.itself) relief else Lang.pick("Illustration : une autre plage, pas celle-ci", "Illustration: another beach, not this one") + " · " + relief
     }
   }
 

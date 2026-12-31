@@ -1,13 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { holdDictionaries } from './i18n';
 import en from './i18n/en.js';
 import fr from './i18n/fr.js';
 import { mountainFall, type EndHour, type MountainEnds, type RadarNow } from './mountainEnds';
 import { between, momentOf, weatherOf, withFall, type SnowAbove } from './scene/light';
-import { altitudesSeen, readMountain, seenAt } from './scene/relief';
-import { MADE_UP_MOUNTAINS } from './scene/mountainKinds';
 import { SCENES } from './scene/scenes';
 import { mountainEndsFromApi } from './transform';
 import { skyLabel } from './weather';
@@ -207,18 +204,6 @@ function figures() {
 					snowedIn: snowedIn(AREAS[id], villageM)
 				};
 			})
-		),
-		seen: Object.fromEntries(
-			Object.keys(MADE_UP_MOUNTAINS).map((kind) => {
-				const raw = gunzipSync(readFileSync(new URL(`./scene/kinds/${kind}.bin`, import.meta.url)));
-				const seen = altitudesSeen(
-					readMountain(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer)
-				);
-				return [
-					kind,
-					[0, 800, 1234, 1540, 2000, 2450, 3100, 5000].map((m) => [m, round(seenAt(seen, m), 4)])
-				];
-			})
 		)
 	};
 }
@@ -228,7 +213,7 @@ it('is drawn and said as in the Android app', () => {
 	if (process.env.UPDATE_SCENES)
 		writeFileSync(
 			FIXTURE,
-			`{\n"hours": [\n${now.hours.map((h) => JSON.stringify(h)).join(',\n')}\n],\n"now": [\n${now.now.map((h) => JSON.stringify(h)).join(',\n')}\n],\n"villages": [\n${now.villages.map((h) => JSON.stringify(h)).join(',\n')}\n],\n"areas": [\n${now.areas.map((a) => JSON.stringify(a)).join(',\n')}\n],\n"seen": ${JSON.stringify(now.seen)}\n}\n`
+			`{\n"hours": [\n${now.hours.map((h) => JSON.stringify(h)).join(',\n')}\n],\n"now": [\n${now.now.map((h) => JSON.stringify(h)).join(',\n')}\n],\n"villages": [\n${now.villages.map((h) => JSON.stringify(h)).join(',\n')}\n],\n"areas": [\n${now.areas.map((a) => JSON.stringify(a)).join(',\n')}\n]\n}\n`
 		);
 	expect(now).toEqual(JSON.parse(readFileSync(FIXTURE, 'utf-8')));
 });
