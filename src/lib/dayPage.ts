@@ -468,14 +468,10 @@ export function sentenceOf(
 	const whole = temps.length > 0 && temps.every(known);
 	// The clock of a page moves by the minute: it may be a little behind the answer.
 	const at = Math.max(now, w.generated ?? now);
-	// The first hour drawn has the weather of now (`withCurrent`), which is not what its rain is made of; read before that hour, nor is
-	// it that of its gusts.
+	// The first hour drawn has the weather of now (`withCurrent`), which is not what its rain is made of. Its gust is not that of the
+	// hour either: one gust of now over 50 km/h is no wind that lasts, and the app reads the hours as they are forecast.
 	const served = servedHours(w);
-	const before = w.generated != null && w.generated < hourFloor(at, w.utcOffsetS ?? 0);
-	const own = hours.map((h) => {
-		const forecast = h && served.get(h.t);
-		return !forecast ? h : before ? forecast : { ...h, code: forecast.code };
-	});
+	const own = hours.map((h) => (h && served.get(h.t)) ?? h);
 	// The gusts are served past the hours drawn: the wind of today may end there.
 	const last = own.findLast((h) => h != null)?.t ?? Infinity;
 	const after = [...served.values()].filter((h) => h.t > last && h.gustKmh != null).sort((a, b) => a.t - b.t);

@@ -52,6 +52,8 @@ describe('the strong gusts of the next 12 hours', () => {
 		["jusqu'à 2 h", 'until 02:00', hours([10, 25])],
 		['de 18 h à 0 h', 'from 18:00 to 00:00', hours([18, 23])],
 		// Past the night, the hour alone would be taken for that of today.
+		['de 11 h à 5 h', 'from 11:00 to 05:00', hours([11, 28])],
+		['de 11 h à demain 6 h', 'from 11:00 to tomorrow 06:00', hours([11, 29])],
 		['de 11 h à demain 10 h', 'from 11:00 to tomorrow 10:00', hours([11, 33])],
 		["jusqu'à demain 10 h", 'until tomorrow 10:00', hours([10, 33])],
 		['de 11 h à demain 14 h', 'from 11:00 to tomorrow 14:00', hours([11, 37])],
@@ -62,6 +64,8 @@ describe('the strong gusts of the next 12 hours', () => {
 			'from 11:00 to the day after 19:00',
 			gusts((h) => (h >= 11 && h <= 66 ? 72 : 20), 80)
 		],
+		// More than a day, to an hour of the night after.
+		['de 11 h à après-demain 2 h', 'from 11:00 to the day after 02:00', hours([11, 49])],
 		// Two spells: between the first and the last; one that starts after the 12 hours is left out.
 		['entre 11 h et 21 h', 'between 11:00 and 21:00', hours([11, 12], [19, 20])],
 		['entre 11 h et 15 h', 'between 11:00 and 15:00', hours([11, 11], [14, 14])],
@@ -94,7 +98,14 @@ describe('the strong gusts of the next 12 hours', () => {
 		const noon = midnight + 12 * 3600;
 		expect(says(hours([10, 11]), noon)).toEqual([null, null]);
 		expect(says(hours([10, 13]), noon)[0]).toBe(", rafales fortes jusqu'à 14 h");
-		// The same hours five hours and a half ahead of UTC.
-		expect(says(hours([14, 15]), halfPastTen, 5.5 * 3600)[0]).toBe(', rafales fortes de 18 h 30 à 20 h 30');
+		// Five hours and a half ahead of UTC, the hours start at half past in UTC.
+		const india = (a: number, b: number, at = halfPastTen) => {
+			const shifted = hours([a, b]).map((h) => ({ ...h, t: h.t + 1800 }));
+			return says(shifted, at, 5.5 * 3600)[0];
+		};
+		expect(india(14, 15)).toBe(', rafales fortes de 19 h à 21 h');
+		expect(india(14, 27)).toBe(', rafales fortes de 19 h à demain 9 h');
+		// Read at 20 h: one morning there, two dates in UTC.
+		expect(india(23, 28, midnight + 15.5 * 3600)).toBe(', rafales fortes de 4 h à 10 h');
 	});
 });

@@ -260,6 +260,30 @@ describe('the sentence of today and the rain of the hour say one thing', () => {
 		// Strong to the last hour served.
 		expect(windy(90)).toBe('Sec ces 12 prochaines heures, rafales fortes dès 13 h.');
 	});
+	it('reads the strong gusts in the hours forecast, as the app, whatever the gust of now', () => {
+		// The hours from 11 h, strong from `from` to 18 h; `gust` is that of now, read a minute ago.
+		const read = (from: number, gust: number | null) => {
+			const w = point({
+				generated: now - 60,
+				current: { code: 3, tempC: 12, windKmh: 30, gustKmh: gust } as never,
+				hourly: Array.from({ length: 72 }, (_, i) => ({
+					t: midnight + (11 + i) * 3600,
+					precipMm: 0,
+					weatherCode: 3,
+					windKmh: 20,
+					windGustKmh: 11 + i >= from && 11 + i < 18 ? 72 : 45
+				})) as never
+			});
+			const drawn = stripHours(withCurrent(servedHours(w), w, now), midnight + 11 * 3600);
+			expect(drawn[0]?.gustKmh).toBe(gust);
+			return flat(sentenceOf(w, '2026-11-23', drawn, now, words));
+		};
+		const dry = 'Sec ces 12 prochaines heures, rafales fortes';
+		expect(read(12, 55)).toBe(`${dry} de 12 h à 18 h.`);
+		expect(read(14, 55)).toBe(`${dry} de 14 h à 18 h.`);
+		expect(read(11, 45)).toBe(`${dry} jusqu'à 18 h.`);
+		expect(read(11, null)).toBe(`${dry} jusqu'à 18 h.`);
+	});
 	it('says no rain of now from the hours where the radar sees none', () => {
 		// The sky of now is grey: the API takes the rain off it when the radar is dry.
 		const grey = (mm: Record<number, number>) =>
@@ -568,9 +592,8 @@ describe('the cases shared with the Android app and the Home Assistant card', ()
 		expect(said({ code: 61 }, {})).toBe(dry);
 		expect(said({ code: 73 }, { precipMm: 1, weatherCode: 61 })).toBe('Il pleut.');
 		expect(said({ code: 3, windKmh: 30, gustKmh: 60 }, {})).toBe(dry);
-		expect(said({ code: 3, windKmh: 30, gustKmh: 60 }, {}, { generated: t + 60 })).toBe(
-			"Sec ces 12 prochaines heures, rafales fortes jusqu'à 12 h."
-		);
+		// Nor is a gust of now said to last to the end of an hour forecast calm, as in the app.
+		expect(said({ code: 3, windKmh: 30, gustKmh: 60 }, {}, { generated: t + 60 })).toBe(dry);
 		// The clock of the page a few seconds behind the answer.
 		expect(said({ code: 3 }, {}, { generated: t + 20, hourly: hourlyFrom(t) }, t - 20)).toBe(dry);
 		// Without a radar the quarter hours are believed over a rain forecast for the hour, never over the rain read now.
