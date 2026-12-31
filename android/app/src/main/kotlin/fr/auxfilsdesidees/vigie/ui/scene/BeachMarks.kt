@@ -26,6 +26,10 @@ internal class BeachStyle(
   val walker: Walker? = null,
   val onSand: OnSand? = null,
   val moving: Moving? = null,
+  /** Built or fallen on the shore, under the sand of the foreground: a sea front, rocks in the water. */
+  val ashore: ((Pen, SandSpot, LandHour) -> Unit)? = null,
+  /** What the wind moves right before the eye, by its gusts and the motion of the scene ([Frame.gust], [Frame.wave]). */
+  val near: ((Pen, SandSpot, Double, (Int, Double) -> Double) -> Unit)? = null,
 )
 
 /**
@@ -49,8 +53,6 @@ internal fun Pen.outline(vararg steps: DoubleArray) {
   closePath()
   fill()
 }
-
-internal fun to(vararg numbers: Double) = numbers
 
 /** A rock: its colour, and that of its side to the light. */
 internal class Rock(val colour: Int, val bright: Int)

@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -141,7 +142,8 @@ internal fun readCoast(file: ByteArray, style: BeachStyle): Coast {
               first = a[0].jsonPrimitive.int,
               top = a[1].numbers().toDoubleArray(),
               base = a[2].numbers().toDoubleArray(),
-              stretches = a[3].jsonArray.map { s -> s.numbers().let { (first, kind, heightM) -> Stretch(first.toInt(), kind.toInt(), heightM) } },
+              // A land of no kind, far off, is bare ground: it has the tone of the distance alone.
+              stretches = a[3].jsonArray.map { s -> s.jsonArray.let { (first, kind, heightM) -> Stretch(first.jsonPrimitive.int, kind.jsonPrimitive.intOrNull ?: Kind.GROUND, heightM.jsonPrimitive.double) } },
               rock = (a[4] as? JsonArray)?.map { if (it is JsonNull) null else it.jsonPrimitive.double },
               metres = a[5].numbers().toDoubleArray(),
             )

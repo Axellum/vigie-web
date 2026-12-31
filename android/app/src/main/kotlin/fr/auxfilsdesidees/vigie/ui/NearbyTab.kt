@@ -38,6 +38,7 @@ import fr.auxfilsdesidees.vigie.ui.board.NearbyChip
 import fr.auxfilsdesidees.vigie.ui.board.NearbyChips
 import fr.auxfilsdesidees.vigie.ui.board.ReadNotes
 import fr.auxfilsdesidees.vigie.ui.board.SkiBoardView
+import fr.auxfilsdesidees.vigie.ui.scene.BeachKinds
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
@@ -123,7 +124,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
             onOpen = { selected = it.id },
             onStar = { nearby.toggle(it.id) },
             now = now,
-            waves = DrawnScenes.beachAt(place.lat, place.lon)?.takeIf { DrawnScenes.onOpenSea(it, items, nearestIsCalm = calm != null) }?.let { wavesOf(it, nearby, placeReadUtc, now) } ?: SpotWaves.None,
+            waves = DrawnScenes.beachAt(place.lat, place.lon)?.takeIf { DrawnScenes.onOpenSea(it, items, nearestIsCalm = calm != null) }?.let { wavesOf(it, nearby, placeReadUtc, now) } ?: BeachKinds.waves(tellsSea = calm == null),
             notes = ReadNotes.of(listOf(ReadNotes.Source(ReadNotes.weather(), reads[ask.first], missed = false)), now, placeRead.utcOffsetS),
           )
         } else {
@@ -150,7 +151,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
             tide = if (hasTide) reads[tideAsk.first].of<BeachTide>() else null,
             quality = if (bathing) reads[bathAsk.first].of<String>() else null,
             now = now,
-            waves = DrawnScenes.beachListed(b.lat, b.lon)?.takeIf { b.tellsSea }?.let { wavesOf(it, nearby, placeReadUtc, now) } ?: SpotWaves.None,
+            waves = DrawnScenes.beachListed(b.lat, b.lon)?.takeIf { b.tellsSea }?.let { wavesOf(it, nearby, placeReadUtc, now) } ?: BeachKinds.waves(b.tellsSea),
             notes =
               ReadNotes.of(
                 listOfNotNull(

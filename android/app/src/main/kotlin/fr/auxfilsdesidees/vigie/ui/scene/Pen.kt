@@ -270,6 +270,12 @@ internal fun halo(x: Double, y: Double, r: Double, vararg stops: Stop): Shader =
 
 // --------------------------------------------------------------------------------------------------------------------- shapes
 
+/**
+ * A point of a shape, its handles before it. Here, and not beside the marks: the lists of a file call it while that file is being
+ * prepared, and a call to the file of the styles would have it read the marks of this one before they are.
+ */
+internal fun to(vararg numbers: Double) = numbers
+
 /** A closed shape through its points, two numbers each. */
 internal fun Pen.polygon(vararg points: Double) {
   beginPath()

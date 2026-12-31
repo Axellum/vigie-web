@@ -94,7 +94,8 @@ internal data class WavesDrawn(val heightM: Double, val periodS: Double?, val re
 
 /**
  * The places the app draws, and what their drawing is asked and says beside it (the site's `scenes.ts`, `beaches.ts` and
- * `SceneBoard`). The mountains and the beaches the site makes up for the other places are not here: those keep the scenes they had.
+ * `SceneBoard`). The other places of France have one
+ * that is made up, as on the site: `BeachKinds.kt`, `MountainKinds.kt`.
  * Pure.
  */
 internal object DrawnScenes {
@@ -345,7 +346,7 @@ internal object DrawnScenes {
   fun mountainOf(areaId: String): DrawnMountain? = MOUNTAINS.find { areaId in it.areas }
 
   /** How far from the sand a place may stand and still call that beach its own (km): the length of a small seaside town. */
-  private const val HERE_KM = 1.0
+  const val HERE_KM = 1.0
 
   /** The beach drawn where a place stands: by its position, whatever its name is. */
   fun beachAt(lat: Double, lon: Double): DrawnBeach? =
@@ -644,8 +645,8 @@ internal object DrawnScenes {
    * the foot of the area; [deeper]: it was to be read ([askedBelow]). [dated]: the day of the model when it is not today's
    * ([MountainSection.groundDate]).
    */
-  fun snowLine(place: DrawnMountain, snow: SnowDepth?, below: SnowDepth?, deeper: Boolean, dated: String?): String {
-    if (!place.depths && snow == null)
+  fun snowLine(place: DrawnPlace, snow: SnowDepth?, below: SnowDepth?, deeper: Boolean, dated: String?): String {
+    if (place is DrawnMountain && !place.depths && snow == null)
       return Lang.pick("Vigie n’a pas la hauteur de neige de ce massif : le dessin n’en montre pas.", "Vigie has no snow depth for this massif: the drawing shows none.")
     if (snow == null || snow.levels.isEmpty())
       return Lang.pick("L’altitude de la neige n’est pas connue aujourd’hui : le dessin n’en montre pas.", "The altitude of the snow is not known today: the drawing shows none.")
@@ -696,12 +697,14 @@ internal object DrawnScenes {
       .joinToString(" · ")
   }
 
-  /** Whose the relief is. */
+  /** Whose the relief is, or that there is none such. */
   fun reliefCredit(place: DrawnPlace): String =
     when (place) {
       is DrawnMountain -> Lang.pick("Relief : IGN", "Relief: IGN")
       is DrawnBeach ->
         if (place.composed) Lang.pick("Dessin composé à la main · rivage : IGN", "Drawn by hand · shore: IGN") else Lang.pick("Relief : IGN et SRTM", "Relief: IGN and SRTM")
+      is MountainOfKind -> Lang.pick("Illustration : une montagne inventée, pas celle-ci.", "Illustration: a made-up mountain, not this one.")
+      is BeachOfKind -> Lang.pick("Illustration : une plage inventée, pas celle-ci.", "Illustration: a made-up beach, not this one.")
     }
 
   /** Whose the ski runs are, said where they are drawn: they go with the snow. */
