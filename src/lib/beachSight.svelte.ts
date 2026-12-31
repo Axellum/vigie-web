@@ -1,5 +1,5 @@
 // What the block of "Shall I go or not?" draws of a beach: the beach itself where the site draws it (`scene/beaches.ts`), else the
-// made-up one its own page would show (`scene/beachKinds.ts`), chosen by the same rule. The list of the beaches and the towns of the
+// other one its own page would show (`scene/beachKinds.ts`), chosen by the same rule. The list of the beaches and the towns of the
 // cell are both read without saying where in its cell the place is. Make it while a component is being created.
 import { beachSeenAt } from './goScene';
 import { snapToGrid, type Place } from './near';

@@ -305,9 +305,7 @@ test('on a phone, the finger on the hours still sees the whole mountain', async 
 	expect((await canvas(page).boundingBox())!.y).toBeGreaterThan(header.y + header.height);
 });
 
-test('an area nobody drew has a mountain of its range, or a made-up one, with the snow of the area', async ({
-	page
-}) => {
+test('an area nobody drew has another mountain of its range, with the snow of the area', async ({ page }) => {
 	const asked: string[] = [];
 	page.on('request', (r) => asked.push(new URL(r.url()).pathname));
 	await serve(page, () => 1);
@@ -320,27 +318,29 @@ test('an area nobody drew has a mountain of its range, or a made-up one, with th
 	expect(asked.filter((path) => path.endsWith('.bin'))).toEqual([
 		expect.stringMatching(/\/pyrenees\.[^/]*bin$/)
 	]);
-	/** How white the meadow at the foot of the drawing is, 0 to 255. */
-	const meadow = () =>
+	/** How much of the lower part of the drawing, the valley, is white: 0 to 1. */
+	const valley = () =>
 		canvas(page).evaluate((c: HTMLCanvasElement) => {
-			const [r, , b] = c
-				.getContext('2d')!
-				.getImageData(Math.round(c.width * 0.45), Math.round(c.height * 0.93), 1, 1).data;
-			return Math.min(r, b);
+			const from = Math.round(c.height * 0.6),
+				{ data } = c.getContext('2d')!.getImageData(0, from, c.width, c.height - from);
+			let white = 0;
+			for (let i = 0; i < data.length; i += 4) if (Math.min(data[i], data[i + 1], data[i + 2]) > 170) white++;
+			return white / (data.length / 4);
 		});
-	// The snow starts above the foot of Cauterets, at the foot of Les Grands Montets: a green meadow, then a white one.
-	const green = await meadow();
+	// The snow starts above the foot of Cauterets, at the foot of Les Grands Montets: a green valley, then a white one.
+	expect(await valley()).toBeLessThan(0.02);
 	await page.goto('/mountain/ski-les-grands-montets-2b69?lang=fr');
 	await expect(canvas(page)).toHaveClass(/shown/);
-	await expect(credit).toHaveText('Illustration : une montagne inventée, pas celle-ci.');
-	await expect.poll(meadow).toBeGreaterThan(green + 40);
+	await expect(credit).toHaveText('Illustration : une autre montagne, pas celle-ci · Relief : IGN');
+	expect(asked.filter((path) => path.endsWith('.bin')).at(-1)).toMatch(/\/high\.[^/]*bin$/);
+	await expect.poll(valley).toBeGreaterThan(0.06);
 });
 
 test('an area without a drawing, or a file that does not come, leaves the page as it was', async ({
 	page
 }) => {
 	await serve(page, () => 1);
-	// Outside France the model gives no snow: no made-up mountain, it would be green all winter.
+	// Outside France the model gives no snow: no other mountain, it would be green all winter.
 	await page.goto('/mountain/ski-zermatt-ch01?lang=fr');
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	await page.waitForLoadState('networkidle');

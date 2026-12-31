@@ -667,12 +667,12 @@ export default {
 		"Noms et positions des lieux : GeoNames (geonames.org), licence CC BY 4.0. Lieux-dits, stations et lieux naturels de France : IGN, service de complétion de la Géoplateforme (data.geopf.fr), Licence Ouverte 2.0 ; le serveur du site lui envoie le texte cherché, rien d'autre. Frontières : Natural Earth, domaine public.",
 	'sources.mountains': 'Dessins des montagnes',
 	'sources.mountainsText':
-		'Sur la page des domaines skiables les plus connus, la montagne, la forêt, les maisons et les remontées mécaniques sont à leur vraie place et à leur vraie taille, vues du ciel, de 60 à 210 mètres au-dessus du sol, pas forcément depuis la station. Les couleurs, la forme des arbres et les skieurs sont dessinés : rien ne dit que les pistes ou les remontées sont ouvertes. Au-delà de la frontière, une montagne lointaine peut manquer. Relief, sol, maisons, remontées et arbres : IGN (RGE ALTI, CoSIA, BD TOPO et LiDAR HD, Licence Ouverte 2.0), lus en décembre 2026. Les autres domaines français ont une illustration, et la page le dit : une autre montagne de leur massif, elle aussi vraie, ou, dans les Alpes du Nord, une montagne inventée, choisie d’après leurs altitudes. La neige y commence à la même hauteur, entre le bas et le haut, que dans le domaine.',
+		'Sur la page des domaines skiables les plus connus, la montagne, la forêt, les maisons et les remontées mécaniques sont à leur vraie place et à leur vraie taille, vues du ciel, de 60 à 210 mètres au-dessus du sol, pas forcément depuis la station. Les couleurs, la forme des arbres et les skieurs sont dessinés : rien ne dit que les pistes ou les remontées sont ouvertes. Au-delà de la frontière, une montagne lointaine peut manquer. Relief, sol, maisons, remontées et arbres : IGN (RGE ALTI, CoSIA, BD TOPO et LiDAR HD, Licence Ouverte 2.0), lus en décembre 2026. Les autres domaines français ont la vue d’une montagne de leur massif, elle aussi vraie, choisie dans les Alpes du Nord d’après leurs altitudes ; la page dit quand c’en est une autre que la leur. La neige y commence alors à la même hauteur, entre le bas et le haut, que dans le domaine.',
 	'sources.mountainsFall':
 		'Quand il neige en haut et pas au pied, les flocons s’arrêtent sur le dessin vers l’isotherme 0 °C de la prévision, ou à mi-pente quand il ne passe pas entre les deux : la vraie limite est souvent un peu plus bas.',
 	'sources.beaches': 'Dessins des plages',
 	'sources.beachesText':
-		'Sur la page des plages les plus connues, le rivage, les falaises, les îles, les maisons, le soleil et la lune sont à leur vraie place, sans hauteur exagérée, vus du ciel, de 38 à 92 mètres au-dessus du sol. Les repères que les cartes ne donnent pas en volume (un phare, un clocher, l’aiguille et l’arche d’Étretat) sont dessinés à la main, au bon endroit ; les couleurs, la forme des arbres, les bateaux et les parasols sont dessinés aussi. Le niveau de la mer est toujours le même : la marée ne s’y lit pas. Les vagues suivent la hauteur et le rythme du modèle de Météo-France, au large, sans être à l’échelle ; là où elles ne sont pas connues, la mer est calme. Relief, sol, maisons et arbres : IGN (RGE ALTI, CoSIA, BD TOPO et LiDAR HD, Licence Ouverte 2.0), lus en décembre 2026. Les autres plages ont une illustration, et la page le dit : une autre plage de leur côte, elle aussi vraie (sous les tropiques, une plage de Guadeloupe), ou une plage inventée, choisie d’après leur côte, leur nom et la ville voisine. Elle ne dit rien de leur sable ni de leurs rochers.',
+		'Sur la page des plages les plus connues, le rivage, les falaises, les îles, les maisons, le soleil et la lune sont à leur vraie place, sans hauteur exagérée, vus du ciel, de 38 à 92 mètres au-dessus du sol. Les repères que les cartes ne donnent pas en volume (un phare, un clocher, l’aiguille et l’arche d’Étretat) sont dessinés à la main, au bon endroit ; les couleurs, la forme des arbres, les bateaux et les parasols sont dessinés aussi. Le niveau de la mer est toujours le même : la marée ne s’y lit pas. Les vagues suivent la hauteur et le rythme du modèle de Météo-France, au large, sans être à l’échelle ; là où elles ne sont pas connues, la mer est calme. Relief, sol, maisons et arbres : IGN (RGE ALTI, CoSIA, BD TOPO et LiDAR HD, Licence Ouverte 2.0), lus en décembre 2026. Les autres plages ont la vue d’une plage de France, elle aussi vraie, choisie d’après leur côte, leur nom et la ville voisine (sous les tropiques, une plage de Guadeloupe ou de La Réunion) ; la page dit quand c’en est une autre que la leur. La vue ne dit alors rien de leur sable ni de leurs rochers.',
 	'sources.unavailable': "L'état des sources n'a pas pu être lu.",
 	'about.title': 'À propos',
 	'about.description':
@@ -780,7 +780,6 @@ export default {
 	'mountain.scene.by': 'Relief : IGN',
 	'mountain.scene.any': 'La montagne',
 	'mountain.scene.another': 'Illustration : une autre montagne, pas celle-ci',
-	'mountain.scene.madeUp': 'Illustration : une montagne inventée, pas celle-ci.',
 	'beach.scene.waves': 'vagues {v}',
 	'beach.scene.wavesAt': 'vagues {v}, toutes les {s} s',
 	'beach.scene.wavesUnknown': 'vagues non connues',
@@ -789,7 +788,6 @@ export default {
 	'beach.scene.by': 'Relief : IGN',
 	'beach.scene.any': 'La plage',
 	'beach.scene.another': 'Illustration : une autre plage, pas celle-ci',
-	'beach.scene.madeUp': 'Illustration : une plage inventée, pas celle-ci.',
 	'mountain.failed': 'La neige des domaines est indisponible pour le moment.',
 	'nav.sky': 'Ciel',
 	'near.title': 'Autour de moi',

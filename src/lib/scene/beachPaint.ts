@@ -1,5 +1,5 @@
 // The still part of a beach at an hour, in two pictures: the land with the sand, and what stands on the sand, under which the last
-// of the waves runs. In a worker (`coastWorker.ts`), or on the page where there is none.
+// of the waves runs. The Android app still draws its beaches so: the site keeps it for the figures they share (`reference.test.ts`).
 import { BEACH_KIND_STYLES } from './beachKindStyles';
 import { BEACH_STYLES, type BeachStyle } from './beachStyles';
 import {

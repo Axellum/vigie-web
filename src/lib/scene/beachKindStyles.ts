@@ -1,6 +1,5 @@
-// How each made-up beach is drawn (`beachKinds.ts`): what lies on its sand, stands on its shore and moves before the eye. No sign,
+// How the Android app draws each made-up beach, until it has the views of `place/`: what lies on its sand, stands on its shore and moves before the eye. No sign,
 // no church, no lighthouse: nothing one could look for on the spot. Heights and widths in the points of the scene.
-import type { MadeUpBeach } from './beachKinds';
 import type { BeachStyle } from './beachStyles';
 import { drawGrass, litOf, type LandHour } from './coast';
 import { boulder, parasolsAt, type SandSpot } from './landmarks';
@@ -362,7 +361,7 @@ function palms(g: Ink, { look: { W }, T, tint, day }: SandSpot, gust: number, wa
 }
 
 /** The site shows a real beach in the tropics: that one is for the Android app only. */
-export const BEACH_KIND_STYLES: Record<MadeUpBeach | 'tropical', BeachStyle> = {
+export const BEACH_KIND_STYLES: Record<'sand' | 'cliff' | 'cove' | 'town' | 'tropical', BeachStyle> = {
 	sand: { walker: { at: 0.46 }, onSand: { draw: dunesFence }, near: dunesGrass },
 	cliff: { ground: '#b9b4ab', walker: { at: 0.36 }, onSand: { draw: pebbles } },
 	cove: {

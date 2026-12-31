@@ -1,8 +1,7 @@
-// Opens the drawing of a page: the view of the place itself, or of another one of its region, else what is made up. Each comes with the
-// code that draws it, and only that one.
+// Opens the drawing of a page: the view of the place itself, or of another one that stands for it. The code that draws it comes then.
 import type { BeachOf } from './beaches';
-import { beachMadeUp, type BeachOfKind } from './beachKinds';
-import { mountainMadeUp, type MountainOfKind } from './mountainKinds';
+import type { BeachOfKind } from './beachKinds';
+import type { MountainOfKind } from './mountainKinds';
 import type { HourAsk, Told } from './player';
 import type { SceneOf } from './scenes';
 
@@ -27,8 +26,6 @@ export async function playBeach(
 	still: boolean,
 	on: Told
 ): Promise<Playing<BeachAsk>> {
-	if ('kind' in beach && beachMadeUp(beach))
-		return (await import('./beachStage')).playMadeUpBeach(canvas, beach, still, on);
 	const { playPlace } = await import('./place/stage');
 	return 'kind' in beach
 		? playPlace(canvas, beach.kind, still, on, beach)
@@ -41,8 +38,6 @@ export async function playMountain(
 	still: boolean,
 	on: Told
 ): Promise<Playing<MountainAsk>> {
-	if ('kind' in scene && mountainMadeUp(scene))
-		return (await import('./mountainStage')).playMadeUpMountain(canvas, scene, still, on);
 	const { playPlace } = await import('./place/stage');
 	return 'kind' in scene
 		? playPlace(canvas, scene.kind, still, on, scene)

@@ -485,6 +485,27 @@ export const PLACES: Record<string, Place> = {
 		PALMS,
 		6
 	),
+	sand: p(113, SLATE, { ...MED, ...OCEAN, sandLit: '#f6e4bd', sandShade: '#c9a981' }),
+	cliff: p(114, SLATE, {
+		...CHANNEL,
+		grassLit: '#b3c672',
+		grassShade: '#538562',
+		rockLit: '#fbf4e2',
+		rockShade: '#a3a3ad',
+		sandLit: '#d9d2c2',
+		sandShade: '#a09c9a',
+		woodLit: '#7fa861',
+		woodShade: '#26503f'
+	}),
+	cove: p(115, SOUTH, {
+		...MED,
+		seaShallow: '#8fe3d2',
+		sea: '#27b0bd',
+		seaDeep: '#14779c',
+		rockLit: '#f6e6c8',
+		rockShade: '#95909f'
+	}),
+	town: p(116, WHITE, { ...MED, ...OCEAN }),
 	auvergne: p(121, STONE, { grassLit: '#b5cc72', grassShade: '#47815f' }, FIRS),
 	jura: p(
 		122,
@@ -507,6 +528,18 @@ export const PLACES: Record<string, Place> = {
 		town(['#eadfca', '#d9c4a2', '#c9ad86', '#a98260'], ['#7d6f66', '#8f6a55', '#6c6a70'], '#46546c'),
 		{},
 		{ dark: '#28504a', mid: '#4a7a55', lit: '#93b56c' }
+	),
+	high: p(127, WOOD, {}, FIRS),
+	forest: p(128, WOOD, { grassLit: '#b7cf74', grassShade: '#468560' }, FIRS),
+	gentle: p(
+		129,
+		town(
+			['#f2eadb', '#e6d8bf', '#c9ad86', '#fbf6ec', '#d9c4a2'],
+			['#8f6a55', '#7d6f66', '#a5735a'],
+			'#46546c'
+		),
+		{ grassLit: '#b9cf74', grassShade: '#4a8562' },
+		FIRS
 	),
 	needles: p(
 		126,

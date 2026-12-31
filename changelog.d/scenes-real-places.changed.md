@@ -1,3 +1,5 @@
 - The drawings of the beaches and of the ski areas are redone from the relief, the ground, the buildings and the trees the IGN measured: the real place, seen from the air, its houses and its lifts where they stand, with the light of the hour, the snow from its altitude, and waves that come in and break on the real shore.
 - Ten more beaches and ten more ski areas have their own drawing: La Baule, Arcachon, Cannes, Pampelonne, Argelès-sur-Mer, Dinard, Le Touquet, the Salines of Martinique, Boucan Canot and Calvi; La Plagne, Les Arcs, Val Thorens, Courchevel, Les Deux Alpes, Serre Chevalier, Font-Romeu, Saint-Lary, Métabief and Super-Besse.
-- Most French places without a drawing now show a real beach of their coast or a real mountain of their range, called another place, instead of a made-up one.
+- The places without a drawing now show another real place, called an illustration, instead of a made-up one: a beach of their coast or of their sort (sand, cliff, cove, sea front of a town), a mountain of their range.
+- The page of a place whose own view stands for its coast or its range (Ambleteuse, Lélex) no longer calls it another place.
+- "Shall I go or not?": on the view of another mountain, the snow that falls turns to rain above its village, wherever the real area is.

@@ -657,12 +657,12 @@ export default /** @satisfies {Record<Key, string>} */ ({
 		"Names and positions of places: GeoNames (geonames.org), CC BY 4.0 licence. Localities, resorts and natural places of France: IGN, completion service of the Géoplateforme (data.geopf.fr), Licence Ouverte 2.0; the site's server sends it the text searched, nothing else. Borders: Natural Earth, public domain.",
 	'sources.mountains': 'Drawings of the mountains',
 	'sources.mountainsText':
-		'On the page of the best-known ski areas, the mountain, the forest, the houses and the lifts are where they really stand and as large as they are, seen from the air, 60 to 210 metres above the ground, not always from the resort. The colours, the shape of the trees and the skiers are drawn: nothing says that the runs or the lifts are open. Beyond the border, a far mountain may be missing. Relief, ground, houses, lifts and trees: IGN (RGE ALTI, CoSIA, BD TOPO and LiDAR HD, Licence Ouverte 2.0), read in December 2026. The other French areas have an illustration, and the page says so: another mountain of their range, a real one too, or, in the northern Alps, a made-up mountain, chosen from their altitudes. The snow starts at the same height on it, between foot and top, as in the area.',
+		'On the page of the best-known ski areas, the mountain, the forest, the houses and the lifts are where they really stand and as large as they are, seen from the air, 60 to 210 metres above the ground, not always from the resort. The colours, the shape of the trees and the skiers are drawn: nothing says that the runs or the lifts are open. Beyond the border, a far mountain may be missing. Relief, ground, houses, lifts and trees: IGN (RGE ALTI, CoSIA, BD TOPO and LiDAR HD, Licence Ouverte 2.0), read in December 2026. The other French areas have the view of a mountain of their range, a real one too, chosen in the northern Alps from their altitudes; the page says when it is another one than theirs. The snow then starts at the same height on it, between foot and top, as in the area.',
 	'sources.mountainsFall':
 		'When it snows at the top and not at the base, the flakes of the drawing stop near the 0 °C level of the forecast, or half way up when it does not lie between the two: the real snow line is often a little lower.',
 	'sources.beaches': 'Drawings of the beaches',
 	'sources.beachesText':
-		'On the page of the best-known beaches, the shore, the cliffs, the islands, the houses, the sun and the moon are where they really stand, no height exaggerated, seen from the air, 38 to 92 metres above the ground. The landmarks the maps give no volume of (a lighthouse, a bell tower, the needle and the arch of Étretat) are drawn by hand, at their place; the colours, the shape of the trees, the boats and the parasols are drawn too. The level of the sea is always the same: the tide cannot be read there. The waves follow the height and the pace of the model of Météo-France, offshore, and are not to scale; where they are not known, the sea is calm. Relief, ground, houses and trees: IGN (RGE ALTI, CoSIA, BD TOPO and LiDAR HD, Licence Ouverte 2.0), read in December 2026. The other beaches have an illustration, and the page says so: another beach of their coast, a real one too (in the tropics, a beach of Guadeloupe), or a made-up beach, chosen from their coast, their name and the town beside them. It says nothing of their sand or of their rocks.',
+		'On the page of the best-known beaches, the shore, the cliffs, the islands, the houses, the sun and the moon are where they really stand, no height exaggerated, seen from the air, 38 to 92 metres above the ground. The landmarks the maps give no volume of (a lighthouse, a bell tower, the needle and the arch of Étretat) are drawn by hand, at their place; the colours, the shape of the trees, the boats and the parasols are drawn too. The level of the sea is always the same: the tide cannot be read there. The waves follow the height and the pace of the model of Météo-France, offshore, and are not to scale; where they are not known, the sea is calm. Relief, ground, houses and trees: IGN (RGE ALTI, CoSIA, BD TOPO and LiDAR HD, Licence Ouverte 2.0), read in December 2026. The other beaches have the view of a beach of France, a real one too, chosen from their coast, their name and the town beside them (in the tropics, a beach of Guadeloupe or of Réunion); the page says when it is another one than theirs. The view then says nothing of their sand or of their rocks.',
 	'sources.unavailable': 'The state of the sources could not be read.',
 	'about.title': 'About',
 	'about.description':
@@ -768,7 +768,6 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'mountain.scene.by': 'Relief: IGN',
 	'mountain.scene.any': 'The mountain',
 	'mountain.scene.another': 'Illustration: another mountain, not this one',
-	'mountain.scene.madeUp': 'Illustration: a made-up mountain, not this one.',
 	'beach.scene.waves': 'waves {v}',
 	'beach.scene.wavesAt': 'waves {v}, every {s} s',
 	'beach.scene.wavesUnknown': 'waves not known',
@@ -777,7 +776,6 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'beach.scene.by': 'Relief: IGN',
 	'beach.scene.any': 'The beach',
 	'beach.scene.another': 'Illustration: another beach, not this one',
-	'beach.scene.madeUp': 'Illustration: a made-up beach, not this one.',
 	'mountain.failed': 'The snow of the ski areas is not available at the moment.',
 	'nav.sky': 'Sky',
 	'near.title': 'Near me',

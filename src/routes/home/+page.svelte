@@ -354,7 +354,12 @@
 	const mountainAsk = $derived.by(() => {
 		if (!mountain.answer) return null;
 		const { t, weather } = mountainShown(mountain.answer, mountain.ends, now, mountain.warnings);
-		return { t: t + 1800, offsetS: mountain.offsetS, weather, snowFromM: mountain.snowFromM };
+		return {
+			t: t + 1800,
+			offsetS: mountain.offsetS,
+			weather: mountain.onDrawing(weather),
+			snowFromM: mountain.snowFromM
+		};
 	});
 	let sceneOpen = $state(false);
 	$effect(() => {

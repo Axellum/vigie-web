@@ -1,7 +1,7 @@
 // A real mountain as its village sees it, from the IGN's relief worked out beforehand (`data/*.bin`): planes from the nearest to
 // the farthest, each with its ridge and, for every quarter of a degree, the altitude, the way the ground faces, its distance and
 // its forest. The snow, the light and the mist are laid here, for the hour asked: nothing of them is in the file.
-// Two steps, both without a canvas so that a worker can do them ($lib/scene/reliefWorker): the shape of the view, once; then its
+// Two steps, both without a canvas: the shape of the view, once; then its
 // colours, once an hour.
 import { HEIGHT, chance, clamp, lerp, rgb } from './paint';
 import type { MountainColours, Position } from './light';

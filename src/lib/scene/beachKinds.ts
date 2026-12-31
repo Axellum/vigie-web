@@ -1,14 +1,15 @@
-// The beach shown for the bathing sites nobody drew: which one a site is given, and where it looks. On the coasts of France told apart
-// here, and in the tropics, it is the real view of another beach of that coast (`place/`); elsewhere it is made up. The page says
-// which; the sun, the moon, the hour and the weather are those of the site. Pure, and without a canvas: the server chooses.
+// The beach shown for the bathing sites nobody drew: which one a site is given. It is the real view of another beach (`place/`): one of
+// its coast on the coasts of France told apart here and in the tropics, elsewhere one of its sort. The page says that it is another;
+// the sun, the moon, the hour and the weather are those of the site. Pure, and without a canvas: the server chooses.
 import { distanceKm } from '../near';
 import { fold } from '../places';
 
-/** Drawn from nothing real: their style is in `beachKindStyles.ts`, their land in `kinds/`. */
-export const MADE_UP_BEACHES = ['sand', 'cliff', 'cove', 'town'] as const;
-export type MadeUpBeach = (typeof MADE_UP_BEACHES)[number];
 export const BEACH_KINDS = [
-	...MADE_UP_BEACHES,
+	// Of no coast: chosen by what the beach is made of, or by the town behind it.
+	'sand',
+	'cliff',
+	'cove',
+	'town',
 	'tropical',
 	'landes',
 	'basque',
@@ -30,8 +31,28 @@ export interface BeachOfKind {
 	lat: number;
 	lon: number;
 }
-export const beachMadeUp = (beach: BeachOfKind): beach is BeachOfKind & { kind: MadeUpBeach } =>
-	(MADE_UP_BEACHES as readonly string[]).includes(beach.kind);
+/** The beach each view was taken at: the middle of what it shows. */
+export const BEACH_SEEN: Record<BeachKind, { lat: number; lon: number }> = {
+	sand: { lat: 49.373, lon: -1.799 }, // Carteret
+	cliff: { lat: 49.74, lon: 0.304 }, // Yport
+	cove: { lat: 43.211, lon: 5.418 }, // Sormiou
+	town: { lat: 45.62, lon: -1.017 }, // Royan
+	tropical: { lat: 16.32, lon: -61.791 }, // Deshaies
+	landes: { lat: 44.035, lon: -1.343 }, // Cap de l'Homy
+	basque: { lat: 43.433, lon: -1.6 }, // Bidart
+	charente: { lat: 45.661, lon: -1.137 }, // Saint-Palais-sur-Mer
+	bretagne: { lat: 47.788, lon: -3.798 }, // Raguenès
+	granit: { lat: 48.835, lon: -3.515 }, // Trégastel
+	fleurie: { lat: 49.307, lon: -0.066 }, // Houlgate
+	opale: { lat: 50.81, lon: 1.598 }, // Ambleteuse
+	languedoc: { lat: 42.77, lon: 3.04 }, // Le Barcarès
+	azur: { lat: 43.15, lon: 6.424 }, // Cavalière
+	corse: { lat: 42.728, lon: 9.208 }, // the Agriates
+	reunion: { lat: -21.085, lon: 55.226 } // L'Hermitage
+};
+/** Whether the view given to a site is of the site itself: the page does not say then that it is another beach. */
+export const beachItself = ({ kind, ...at }: BeachOfKind): boolean => distanceKm(at, BEACH_SEEN[kind]) < 0.7;
+
 interface Site {
 	name: string | null;
 	lat: number;
@@ -45,7 +66,7 @@ export interface Town {
 
 /**
  * The coasts of France one tells apart at a glance: a box of latitudes and longitudes each, read in this order. What none of them
- * holds, the west of the Cotentin or a beach abroad, has the plain drawings. The boxes stop short of the neighbours: Spain at the
+ * holds, the west of the Cotentin or a beach abroad, has one of the plain sorts. The boxes stop short of the neighbours: Spain at the
  * Bidasoa, Italy at Menton, Belgium at De Panne, England and Jersey.
  */
 const COASTS: readonly (readonly [
@@ -112,14 +133,4 @@ export function beachKindOn(coast: BeachKind | undefined, site: Site, towns: rea
 	if (CLIFFS.includes(coast) && CLIFF.test(name)) return 'cliff';
 	if (SAND.test(name)) return coast ?? 'sand';
 	return TOWN_COASTS.includes(coast) && inTown(site, towns) ? 'town' : (coast ?? 'sand');
-}
-
-/**
- * Where the sea is, seen from the sand, so that the sun does not set over the water of the Languedoc: one direction for each of the
- * three seas of mainland France, the side of the sunset elsewhere. A coast that turns its back on its sea is not known here.
- */
-export function facing({ lat, lon }: { lat: number; lon: number }): number {
-	if (lat > 41 && lat < 44.2 && lon > 2.9 && lon < 10) return 160; // the Mediterranean
-	if (lat > 48.55 && lat < 50 && lon > -4.8 && lon < 1.5) return 340; // the Channel
-	return 280; // the Atlantic, the north of the Channel, overseas
 }

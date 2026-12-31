@@ -235,7 +235,7 @@ describe('a beach on the screen', () => {
 	it.each([
 		['its own view', biarritz, './place/views/biarritz.bin'],
 		['that of its coast', brittany, './place/views/bretagne.bin'],
-		['a made-up one', plain, './kinds/sand.bin']
+		['that of a sort of beach', plain, './place/views/sand.bin']
 	])('lays its land, then what stands on its sand: %s', async (_, beach, path) => {
 		const { show } = await openBeach(true, beach, path);
 		await show(beachAsk(0));
@@ -259,11 +259,8 @@ describe('a beach on the screen', () => {
 });
 
 describe('a mountain nobody drew', () => {
-	it.each([
-		['of its range', 'vosges', './place/views/vosges.bin', 1],
-		['made up', 'gentle', './kinds/gentle.bin', 1]
-	] as const)('has another one, %s', async (_, kind, path, layers) => {
-		const file = read(path);
+	it.each(['vosges', 'gentle'] as const)('has another one of its range: %s', async (kind) => {
+		const file = read(`./place/views/${kind}.bin`);
 		vi.stubGlobal('fetch', async () => new Response(new Uint8Array(file)));
 		const failed = vi.fn();
 		const player = await playMountain(canvas(), { kind, lat: 48, lon: 7 }, true, {
@@ -273,8 +270,7 @@ describe('a mountain nobody drew', () => {
 		player.show(ask(0));
 		await new Promise((done) => setTimeout(done));
 		expect(failed).not.toHaveBeenCalled();
-		// The front of a made-up one is a picture of its own, lower than the drawing.
-		expect(mountains()).toHaveLength(layers);
+		expect(mountains()).toHaveLength(1);
 		player.close();
 		expect(pictures.filter((p) => p.open)).toEqual([]);
 	});
