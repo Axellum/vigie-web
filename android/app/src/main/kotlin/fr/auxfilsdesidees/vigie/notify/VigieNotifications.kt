@@ -167,7 +167,8 @@ object VigieNotifications {
 
   /**
    * Shows a message that came while the app was open: Android shows the others itself, in the category the
-   * server named. Touching it opens the app with the message's address, as Android does.
+   * server named. Touching it opens the app with the message's address, as Android does. [color]: the one the server gives
+   * a warning, « #rrggbb » ([inkOf]).
    */
   @SuppressLint("MissingPermission") // allowed() checks the permission just before.
   fun show(
@@ -183,6 +184,7 @@ object VigieNotifications {
     activity: String? = null,
     at: String? = null,
     offsetMin: String? = null,
+    color: String? = null,
   ) {
     if (!allowed(context)) return
     makeChannels(context)
@@ -209,7 +211,7 @@ object VigieNotifications {
     val notification =
       NotificationCompat.Builder(context, if (red) CHANNEL_RED else CHANNEL_ALERTS)
         .setSmallIcon(R.drawable.ic_notification)
-        .setColor(ACCENT)
+        .setColor(inkOf(color, channel))
         .setContentTitle(title)
         .setContentText(body)
         .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -220,8 +222,23 @@ object VigieNotifications {
     NotificationManagerCompat.from(context).notify(tag, 0, notification)
   }
 
-  /** The accent of the charter (`AppPalette.Sky.accent`), which Android gives the small icon. */
-  private const val ACCENT = 0xFFFFC857.toInt()
+  /**
+   * The colour of the small icon and of the name of the app: the one the server gives a warning, that of its level, as Android
+   * shows it when the app is closed; else red in the category of the red alerts, and the accent in the other.
+   */
+  internal fun inkOf(color: String?, channel: String?): Int =
+    color?.takeIf { HEX.matches(it) }?.let { it.drop(1).toInt(16) or 0xFF000000.toInt() } ?: if (channel == CHANNEL_RED) RED else ACCENT
+
+  private val HEX = Regex("#[0-9A-Fa-f]{6}")
+
+  /**
+   * The accent of the charter (`AppPalette.Sky.accent`). Not the default colour of the manifest: near the yellow of a warning, it
+   * would be that of a red one too, app closed, from a server that gives no colour.
+   */
+  internal const val ACCENT = 0xFFFFC857.toInt()
+
+  /** The red of a red alert, the server's (`WARNING_INKS` of `src/lib/server/fcm.ts`). */
+  internal const val RED = 0xFFE53935.toInt()
 }
 
 /** The result of a Play services task, without one more library for it. */

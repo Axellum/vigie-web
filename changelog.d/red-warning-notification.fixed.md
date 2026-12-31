@@ -1,0 +1,1 @@
+- Android app: the notification of an official warning has the colour of its level, red for a red warning, also when the app is closed: it had the phone's own colour then. The server gives that colour, so the versions already installed show it too.

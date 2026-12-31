@@ -474,7 +474,7 @@ describe('what is sent to a device', () => {
 		expect(sends).toHaveLength(1);
 		const sent = JSON.parse(sends[0].body).message;
 		expect(sent.token).toBe(input.token);
-		expect(sent.android.notification).toEqual({ tag: 'w:FR:1', channel_id: 'vigie-red' });
+		expect(sent.android.notification).toEqual({ tag: 'w:FR:1', channel_id: 'vigie-red', color: '#e53935' });
 		const [row] = await sql`select last_sent_at, failures from app_devices where id = ${id}`;
 		expect(row.last_sent_at).not.toBeNull();
 		expect(row.failures).toBe(0);

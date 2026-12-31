@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PushMessage } from './push';
 
 const env: Record<string, string | undefined> = {};
 // Getters, so that each test sees the settings it has just set.
@@ -115,7 +116,7 @@ describe('fcmMessage', () => {
 					ttl: '86400s',
 					priority: 'HIGH',
 					collapse_key: MESSAGE.tag,
-					notification: { tag: MESSAGE.tag, channel_id: CHANNEL_RED }
+					notification: { tag: MESSAGE.tag, channel_id: CHANNEL_RED, color: '#e53935' }
 				}
 			}
 		});
@@ -127,6 +128,27 @@ describe('fcmMessage', () => {
 				.channel_id;
 		expect(channel(fcmMessage(TOKEN, { ...MESSAGE, level: 'ORANGE' }))).toBe(CHANNEL_OTHER);
 		expect(channel(fcmMessage(TOKEN, MESSAGE))).toBe(CHANNEL_OTHER);
+	});
+
+	it('gives a warning the colour of its level, and leaves the others to the app', () => {
+		const color = (extra: Partial<PushMessage>) =>
+			(
+				fcmMessage(TOKEN, { ...MESSAGE, ...extra }) as {
+					message: { android: { notification: { color?: string } } };
+				}
+			).message.android.notification.color;
+		const levels = ['RED', 'ORANGE', 'YELLOW'] as const;
+		// FCM refuses a message whose colour is not written #rrggbb.
+		for (const level of levels) expect(color({ level })).toMatch(/^#[0-9a-f]{6}$/);
+		expect(new Set(levels.map((level) => color({ level }))).size).toBe(3);
+		// YELLOW is only the channel of the alerts Vigie calculates, and a trip is ORANGE for a heavy rain too, without a warning;
+		// it is RED under a red warning only.
+		expect(color({ level: 'YELLOW', kind: 'rain_soon' })).toBeUndefined();
+		expect(color({ level: 'ORANGE', kind: 'route_alert' })).toBeUndefined();
+		expect(color({ level: 'RED', kind: 'route_alert' })).toBe('#e53935');
+		// The end of a warning, the test.
+		expect(color({ level: 'GREEN' })).toBeUndefined();
+		expect(color({})).toBeUndefined();
 	});
 
 	it('names the place of the app the alert fell in, when there is one', () => {
