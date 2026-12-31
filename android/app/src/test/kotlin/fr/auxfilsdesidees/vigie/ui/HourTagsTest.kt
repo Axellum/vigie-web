@@ -29,6 +29,22 @@ class HourTagsTest {
   }
 
   @Test
+  fun `the total of the rain leaves its end of the row to the lowest temperature`() {
+    for ((labels, width) in frames) {
+      val g = FriseGeometry(hours(8), 1f, width, labels = labels)
+      val end = g.gx + g.gw
+      for (i in 0 until Frise.HOURS) {
+        // « 31 mm » 42 dp, « −7° » 20 dp, and the room it takes beside the cursor's line.
+        val at = g.totalEnd(42f, g.xC(i), 20f)
+        val low = g.xC(i) - 20f - g.clear to g.xC(i) + 20f + g.clear
+        assertTrue("the lowest at hour $i", at <= low.first || at - 42f >= low.second)
+        assertTrue("hour $i, out of the row", at <= end && at - 42f >= g.gx)
+      }
+      assertEquals(end, g.totalEnd(42f, g.xC(2), 20f), 0f)
+    }
+  }
+
+  @Test
   fun `in the evening the name of the next day stands just after the pill of now`() {
     for (start in 21..23) {
       val (pill, tags) = tags(start, 0)

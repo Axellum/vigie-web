@@ -178,6 +178,9 @@ class DetailsBoardTest {
     // Now, the first rain, then one in two away from it.
     assertEquals(listOf("maint.", "", "12${nb}h${nb}30", "", "12${nb}h${nb}40", "", "12${nb}h${nb}50", "", "13${nb}h", "", "13${nb}h${nb}10", ""), m.labels.map { it.text })
     assertEquals(listOf("accent", "plain", "first"), m.labels.take(3).map { it.role })
+    // A rain from the second bar: its hour would lie over « now ».
+    val soon = DetailsBoard.minutes(point(rain = rn.copy(rate5mMmH = listOf(0.0, 0.5) + List(10) { 0.0 })), now)!!
+    assertEquals(listOf("maint.", "", "12${nb}h${nb}30", "", "12${nb}h${nb}40"), soon.labels.take(5).map { it.text })
     assertEquals("Open-Meteo · mm/h", DetailsBoard.minutes(point(rain = rn.copy(attribution = "Open-Meteo")), now)!!.source)
     // An old copy keeps its bars, and says when it was read in place of its source; nothing without the hours after them.
     val old = DetailsBoard.minutes(point(rain = rn, hours = hours(), serverUtc = now - 3600), now)!!

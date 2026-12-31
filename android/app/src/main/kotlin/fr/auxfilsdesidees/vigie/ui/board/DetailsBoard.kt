@@ -326,7 +326,7 @@ object DetailsBoard {
 
   /**
    * The hour to come, a bar per step of the nowcast: its title, its source (« radar PIAF · mm/h »), the bars and the hours
-   * written under them (now, the first rain, then one in two away from it). An old copy gives what it still knows of the hour,
+   * written under them (now, the first rain when it is not right beside it, then one in two away from it). An old copy gives what it still knows of the hour,
    * and when it was read in place of its source ([KeptRain]). Null without a nowcast, or when the copy no longer says anything of the hour.
    */
   fun minutes(p: PointNow, now: Long): Minutes? {
@@ -335,6 +335,8 @@ object DetailsBoard {
     if (bars.isEmpty() || HomeBoard.nowcastFirst(p, now) == null) return null
     val n = bars.size
     val firstWet = bars.indexOfFirst { it.r > 0 }
+    // A rain that starts at the second bar leaves its hour to « now »: side by side, the two lay one over the other.
+    val first = if (firstWet == 1 && n > 6) -2 else firstWet
     val half = p.rainSoon?.halfHour == true
     val src =
       when {
@@ -344,7 +346,7 @@ object DetailsBoard {
       }
     val labels =
       bars.mapIndexed { i, b ->
-        val show = i == 0 || i == firstWet || n <= 6 || (i % 2 == 0 && abs(i - firstWet) > 1)
+        val show = i == 0 || i == first || n <= 6 || (i % 2 == 0 && abs(i - first) > 1)
         val text = if (!show) "" else if (i == 0 && (!b.known || b.at <= now)) Lang.pick("maint.", "now") else if (b.known) HomeBoard.hm(b.at, p.utcOffsetS) else ""
         MinuteLabel(text, if (i == 0) "accent" else if (i == firstWet) "first" else "plain")
       }

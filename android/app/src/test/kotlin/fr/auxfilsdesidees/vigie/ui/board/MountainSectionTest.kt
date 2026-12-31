@@ -346,6 +346,23 @@ class MountainSectionTest {
     assertEquals(200f - 5.5f, MountainSection.isoWordsBaseline(200f, yTop), 1e-4f)
   }
 
+  @Test
+  fun `the words of the line of the isotherm end before a height of the bulletin on their row`() {
+    // 0 °C at 1 700 m and a level from 1 800 m: their chips lay one over the other.
+    val heights = listOf(100f to 300f, 40f to 296f)
+    assertEquals(294f, MountainSection.isoWordsEnd(96f, 318f, heights), 1e-4f)
+    var baseline = 60f
+    while (baseline <= 140f) {
+      val end = MountainSection.isoWordsEnd(baseline, 318f, heights)
+      val meets = heights.any { (foot, start) -> baseline - 12.5f < foot + 4f && foot - 11f < baseline + 4.5f && end + 5f > start }
+      assertTrue("words at $baseline over a height", !meets)
+      baseline += 0.5f
+    }
+    // clear of them, at the right as before
+    assertEquals(318f, MountainSection.isoWordsEnd(70f, 318f, heights), 1e-4f)
+    assertEquals(318f, MountainSection.isoWordsEnd(96f, 318f, emptyList()), 1e-4f)
+  }
+
   /** The words under the ribbon at an hour, one line each. */
   private fun undrawn(h: MountainSection.Hour): List<String> = MountainSection.undrawn(h).map { line -> line.joinToString("") { it.text } }
 

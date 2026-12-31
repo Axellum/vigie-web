@@ -445,7 +445,12 @@ internal fun DrawScope.drawRain(g: FriseGeometry, hours: List<FriseHour>, measur
       val hp = (6 + (34 - 6) * sqrt(min(mm, mMax) / mMax)).toFloat() * k
       drawRoundRect(pal.rainOf(mm), Offset(g.xC(i) - lw / 2, g.y(180f) - hp), Size(lw, hp), CornerRadius(lw / 2))
     }
-    if (total) text(measurer, Words.mm(sum), g.gx + g.gw, g.y(146f), pal.rainInk(known.max()), Anchor.End)
+    if (total) {
+      val said = Words.mm(sum)
+      fun wide(word: String) = measurer.measure(word, TextStyle(fontSize = 12.sp)).size.width.toFloat()
+      val end = g.low(hours)?.let { (at, low) -> g.totalEnd(wide(said), at.x, wide(low)) } ?: (g.gx + g.gw)
+      text(measurer, said, end, g.y(146f), pal.rainInk(known.max()), Anchor.End)
+    }
   } else if (dry != null && known.size == rains.size) {
     text(measurer, dry, g.gx + g.gw / 2, g.y(170f), VigieColors.Text3, Anchor.Middle)
   }
@@ -474,6 +479,22 @@ internal fun DrawScope.drawWind(g: FriseGeometry, hours: List<FriseHour>, measur
     val deg = hours[i].weather?.windDeg ?: continue
     windArrow(g.xC(i), g.y(236f), 12 * k, deg, VigieColors.Wind)
   }
+}
+
+/** Where the lowest temperature is on the curve, and its words; null without a curve, or all along the same. */
+private fun FriseGeometry.low(hours: List<FriseHour>): Pair<Offset, String>? =
+  temperatures(hours)?.let { (temps, pts) ->
+    val j = temps.indices.minBy { temps[it].second }
+    if (j == temps.indices.maxBy { temps[it].second }) null else pts[j] to Words.degrees(temps[j].second)
+  }
+
+/**
+ * Where the total of the rain ends, [total] wide: at the end of the hours, or before the lowest temperature ([low] wide, at [lowX])
+ * when it stands there, right over the total. The words of that temperature move by their own width when the cursor crosses them.
+ */
+internal fun FriseGeometry.totalEnd(total: Float, lowX: Float, low: Float): Float {
+  val end = gx + gw
+  return if (lowX + low + 2 * clear <= end - total) end else lowX - low - 2 * clear
 }
 
 /** The highest and the lowest of the temperatures, beside the cursor's line at [xc] when it would cross them. */

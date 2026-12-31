@@ -187,7 +187,7 @@ internal object TownPicker {
                       "class" to JsonPrimitive((p.town.order / ORDER_CLASS).toInt()),
                       "kind" to JsonPrimitive(p.town.kind.wire),
                       "placeId" to JsonPrimitive(p.town.placeId.orEmpty()),
-                      "image" to JsonPrimitive(TownWeather.pillKey(p.reading, p.town.name, p.town.kind, p.mark, p.town.kept != null)),
+                      "image" to JsonPrimitive(TownWeather.pillKey(p.reading, p.town.name, p.town.kind, p.mark, p.town.star)),
                     ) + (p.town.kept?.let { mapOf("own" to JsonPrimitive(true), "key" to JsonPrimitive(it)) } ?: emptyMap()),
                   ),
                 )
@@ -290,7 +290,7 @@ internal object TownPillArt {
     val name = TextUtils.ellipsize(town.name, namePaint, 140 * d, TextUtils.TruncateAt.END).toString()
     val nameW = namePaint.measureText(name)
     val m = MARGIN * d
-    val kept = town.kept != null
+    val kept = town.star
     // The star of a followed place stands out of the corner of the pill: room for it above, and as much on both sides.
     val out = if (kept) STAR_OUT * d else 0f
     val height = ceil((PILL + 1 + NAME) * d + 2 * m + out).toInt()

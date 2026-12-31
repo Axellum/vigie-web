@@ -142,7 +142,8 @@ internal class SkyPaintSpec(
     if (!degrees) return@lazy emptyList()
     daysInView().mapNotNull { (_, rise, set) ->
       val pk = sunPoints(rise, set).maxByOrNull { it.a } ?: return@mapNotNull null
-      if (pk.a <= 0.03 || pk.x <= x1 + 10 || pk.x >= x2 - 10) return@mapNotNull null
+      // Of this sky only, as the moons: past its edges the hours have another width, and the same noon was written twice.
+      if (pk.a <= 0.03 || pk.x < x0 - 0.5f || pk.x > x0 + wa + 0.5f) return@mapNotNull null
       var best = -90.0
       var t = pk.t - step
       while (t <= pk.t + step) {

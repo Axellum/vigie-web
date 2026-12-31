@@ -2,6 +2,8 @@ package fr.auxfilsdesidees.vigie.ui.map
 
 import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
+import fr.auxfilsdesidees.vigie.data.MapPin
+import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.SnowMark
 import fr.auxfilsdesidees.vigie.data.TownKind
@@ -177,6 +179,31 @@ class KeptPillsTest {
     assertNull(unread.readingOf(own))
     assertEquals("its weather not read yet", listOf("Notre chalet"), labels(unread))
     assertEquals("read", emptyList<String>(), labels(unread.copy(summary = mapOf(own.cell to TownNowRow(READING, NOW)), nowS = NOW)))
+  }
+
+  @Test
+  fun `a followed ski area has one star, on its pill or on that of the followed place of its name`() {
+    val pin = MapPin("ski-valloire", "Valloire", null, 45.1438, 6.4309, "good", 0, "Valloire", null) // vie-privee-ok: a public place
+    fun state(towns: List<TownInView>, on: Boolean = true, zoom: Double = 9.0) =
+      TownWeatherModel.State(on = on, zoom = zoom, towns = towns, summary = towns.associate { it.cell to TownNowRow(READING, NOW) }, nowS = NOW)
+    val village = followed("Valloire", 45.158, 6.429) // vie-privee-ok: a public place
+    val own = merged(all, village).first()
+    assertEquals("its pill", setOf("ski-valloire"), KeptPills.marked(listOf(pin), listOf(village), state(listOf(own))))
+    assertEquals("its label, the layer off", setOf("ski-valloire"), KeptPills.marked(listOf(pin), listOf(village), state(emptyList(), on = false)))
+    // Close to the map, the village is far from the ski area, out of the screen at times: the area has its own star.
+    assertEquals("its pill apart", emptySet<String>(), KeptPills.marked(listOf(pin), listOf(village), state(listOf(own), zoom = 14.0)))
+    assertEquals("its label apart", emptySet<String>(), KeptPills.marked(listOf(pin), listOf(village), state(emptyList(), on = false, zoom = 14.0)))
+    // Followed with a village of another name: the star is on the pill of the ski area, at its corner, not on its name.
+    val other = followed("Valmeinier", 45.188, 6.334)
+    val towns = KeptPills.merge(all, listOf(other), places, setOf("ski-valloire")).map { it.town }
+    val area = towns.single { it.placeId == "ski-valloire" }
+    assertEquals(listOf(true, null), listOf(area.star, area.kept))
+    assertEquals(setOf("ski-valloire"), KeptPills.marked(listOf(pin), listOf(other), state(towns)))
+    assertEquals("without a pill, at its point", emptySet<String>(), KeptPills.marked(listOf(pin), listOf(other), state(emptyList(), on = false)))
+    assertEquals("nor read yet", emptySet<String>(), KeptPills.marked(listOf(pin), listOf(other), state(towns).copy(summary = emptyMap())))
+    assertEquals("not followed, no star", all.map { it.town }, KeptPills.merge(all, emptyList(), places).map { it.town })
+    val features = Json.parseToJsonElement(SeaMap.features(listOf(pin), setOf(pin.id), setOf(pin.id))).jsonObject.getValue("features").jsonArray
+    assertEquals("true", features.single().jsonObject.getValue("properties").jsonObject.getValue("marked").jsonPrimitive.content)
   }
 
   private companion object {

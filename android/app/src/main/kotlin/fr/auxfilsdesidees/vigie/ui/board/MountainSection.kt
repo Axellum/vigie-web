@@ -396,6 +396,13 @@ internal object MountainSection {
     return if (yIso < (tempTop + tempBottom) / 2) tempTop - 4.5f else tempBottom + 12.5f
   }
 
+  /**
+   * Where the words of the isotherm end (dp), their foot at [baseline]: at [right], or before the [heights] of the bulletin written
+   * on their row, each its own foot and where its chip starts: « 1 700 » and « 1 800 » lay one over the other.
+   */
+  fun isoWordsEnd(baseline: Float, right: Float, heights: List<Pair<Float, Float>>): Float =
+    heights.filter { (foot, _) -> baseline - 12.5f < foot + 4f && foot - 11f < baseline + 4.5f }.minOfOrNull { (_, start) -> start - 6f }?.let { min(it, right) } ?: right
+
   /** A band of the bulletin in the section: its level, its heights clipped to the section, the height its lower end is written at. */
   data class Band(val level: Int, val lo: Double, val hi: Double, val lowerM: Int?)
 

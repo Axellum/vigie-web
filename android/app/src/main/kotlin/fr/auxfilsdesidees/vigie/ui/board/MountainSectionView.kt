@@ -507,7 +507,7 @@ private fun DrawScope.streaks(g: PaneGeo, t: Float, motion: MountainSection.Moti
 
 /**
  * The words over what falls and the streaks, so that nothing crosses them: those of the isotherm (clear of the temperature of the
- * top), the bands of the bulletin at their heights on the right, the heights on the left, the temperatures at the top and at the
+ * top and of the heights of the bulletin), the bands of the bulletin at their heights on the right, the heights on the left, the temperatures at the top and at the
  * foot, the snow on the ground at each and its day, the clouds.
  */
 private fun DrawScope.words(g: PaneGeo, measurer: TextMeasurer, ground: MountainSection.Ground?, dated: String?, bands: List<MountainSection.Band>) {
@@ -522,7 +522,9 @@ private fun DrawScope.words(g: PaneGeo, measurer: TextMeasurer, ground: Mountain
   val mark = g.isoMark
   val isoY = g.isoY
   if (mark != null && isoY != null) {
-    chipText(measurer, mark.label, W - 30, MountainSection.isoWordsBaseline(isoY, y(zt)), 10.5f, MountainInk.readable(MountainInk.iso), 1, FontWeight.Bold)
+    val foot = MountainSection.isoWordsBaseline(isoY, y(zt))
+    val heights = bands.mapNotNull { it.lowerM }.map { m -> y(m.toDouble()) + 3.5f to W - 24 - 3 - wide(measurer, NearbyBoard.thousands(m), 9f, FontWeight.Medium) }
+    chipText(measurer, mark.label, MountainSection.isoWordsEnd(foot, W - 30, heights), foot, 10.5f, MountainInk.readable(MountainInk.iso), 1, FontWeight.Bold)
   }
   val k = density
   bands.forEach { b ->
@@ -565,6 +567,10 @@ private fun DrawScope.chipText(m: TextMeasurer, text: String, x: Float, baseline
   drawText(r, topLeft = Offset(left, top))
   return (left + r.size.width + pad) / k
 }
+
+/** How wide [text] is written (dp), without its chip. */
+private fun DrawScope.wide(m: TextMeasurer, text: String, sizeDp: Float, weight: FontWeight): Float =
+  m.measure(text, TextStyle(fontSize = sizeDp.dp.toSp(), fontWeight = weight), softWrap = false, maxLines = 1).size.width / density
 
 /**
  * A dashed line across at [y], from [x0] to [x1], [width] thick, [on] drawn and [off] left out in turn (all in dp): drawn dash by dash,
