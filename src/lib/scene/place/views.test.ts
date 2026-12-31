@@ -139,7 +139,11 @@ describe('a mountain', () => {
 			expect(seenAt(m, z + 50)).toBeLessThanOrEqual(seenAt(m, z) + 1e-3);
 		// The plateau of Font-Romeu faces a range as high as the eye: 45 points hold it all.
 		expect(seenAt(m, m.lowM)).toBeGreaterThan(seenAt(m, m.highM) + 40);
-		const [none, above, all] = [null, (m.lowM + m.highM) / 2, 0].map((from) => {
+		// Half way up the drawing, not the altitudes: over Megève the upper half of those is Mont Blanc, above the band.
+		const half = (seenAt(m, m.lowM) + seenAt(m, m.highM)) / 2;
+		let halfWayM = m.lowM;
+		while (seenAt(m, halfWayM) > half) halfWayM += 10;
+		const [none, above, all] = [null, halfWayM, 0].map((from) => {
 			const pixels = painted(name, m, from);
 			return [band(pixels, 25, 55).light, band(pixels, 80, 100).light];
 		});

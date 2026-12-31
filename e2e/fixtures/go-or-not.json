@@ -1199,14 +1199,19 @@
 			"bathing-miramar-548d": [43.49, -1.554],
 			"bathing-port-vieux-1bcb": [43.483, -1.568],
 			"bathing-saint-guirec-e5f0": [48.833, -3.487],
-			"bathing-en-vau-1c80": [43.202, 5.499]
+			"bathing-en-vau-1c80": [43.202, 5.499],
+			"bathing-caroual-centre-edab": [48.621, -2.478],
+			"bathing-caroual-nord-740c": [48.626, -2.474],
+			"bathing-du-centre-2139": [48.633, -2.467]
 		},
 		"listed": {
 			"beach-plage-de-la-graviere-af27": [43.672, -1.441],
 			"beach-plage-miramar-fb2f": [43.488, -1.555],
 			"beach-plage-du-port-vieux-85a6": [43.483, -1.568],
 			"beach-portu-zaharra-e2b3": [43.484, -1.563],
-			"beach-plage-de-la-bastille-3c4a": [48.832, -3.49]
+			"beach-plage-de-la-bastille-3c4a": [48.832, -3.49],
+			"beach-plage-de-caroual-195a": [48.621, -2.477],
+			"beach-plage-du-bourg-f89a": [48.632, -2.469]
 		},
 		"cases": [
 			["Plage Centrale, Hossegor", 43.664, -1.443, "hossegor"],
@@ -1227,7 +1232,11 @@
 			["the Bastille, beside it", 48.832, -3.49, null],
 			["Tourony", 48.829, -3.495, null],
 			["En-Vau", 43.202, 5.498, "envau"],
-			["Port-Pin, in the next calanque", 43.204, 5.511, null]
+			["Port-Pin, in the next calanque", 43.204, 5.511, null],
+			["Caroual, by its beach", 48.621, -2.477, "erquy"],
+			["Caroual, by its north end", 48.626, -2.474, "erquy"],
+			["the south end of the bay of Erquy, behind the point", 48.63, -2.47, null],
+			["the Plage du Bourg of Erquy", 48.632, -2.469, null]
 		]
 	},
 	"offsets": [

@@ -106,8 +106,8 @@ and 47 past, ADR 0089 of vigie-api, and asked of the API once a minute at most w
 of this share.
 
 The drawing of a real mountain, on the page of its ski area, reads the weather at the top and at the foot of the area in one more
-request to `/v1/points` (`/data/mountain-ends.json`), of no share and without a setting: twenty-three areas, each kept 20 minutes for every
-visitor, a failure as long, so 69 requests an hour at most for the whole site.
+request to `/v1/points` (`/data/mountain-ends.json`), of no share and without a setting: twenty-five areas, each kept 20 minutes for every
+visitor, a failure as long, so 75 requests an hour at most for the whole site.
 
 "Shall I go or not?" reads the same of the ski area it answers for (`/data/go-mountain.json`), from December to April: a drawn mountain
 by that very reading, another one on a share of the day of its own, five times `VIGIE_POINT_LOOKUPS_PER_DAY`, each area kept 20 minutes for

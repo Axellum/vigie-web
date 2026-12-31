@@ -42,6 +42,13 @@ internal val PLACES: Map<String, PlaceStyle> =
         MED + tones(Tone.GrassLit to 0xaec178, Tone.GrassShade to 0x4f7f63, Tone.SeaShallow to 0xb2ddc8, Tone.Sea to 0x4aa3a5, Tone.SeaDeep to 0x2a6c84, Tone.RockLit to 0xd9c7ae, Tone.RockShade to 0x767b8a),
         PINES,
       ),
+    "erquy" to
+      PlaceStyle(
+        94,
+        SLATE,
+        MED + tones(Tone.GrassLit to 0xb3bf78, Tone.GrassShade to 0x557f62, Tone.SeaShallow to 0xacdccb, Tone.Sea to 0x48a4a9, Tone.SeaDeep to 0x286b87, Tone.RockLit to 0xeab592, Tone.RockShade to 0x96696f, Tone.SandLit to 0xf5e0bf, Tone.SandShade to 0xc6a488),
+        PINES,
+      ),
     "touquet" to PlaceStyle(27, town(inks(0xf7f1e6, 0xe9dcc6, 0xc98d72, 0xfbf8f1, 0xb9785e, 0xefe4d0), inks(0xa8573f, 0x93503f, 0x6b7685, 0xb9684a)), MED + CHANNEL, PINES),
     "salines" to
       PlaceStyle(
@@ -197,6 +204,13 @@ internal val PLACES: Map<String, PlaceStyle> =
         92,
         town(inks(0xf4ecde, 0xe6d8bf, 0xa5714a, 0xfbf6ec, 0xc9ad86), inks(0x8f5546, 0xa5604a, 0x6e6a6a), 0x4c5a72),
         tones(Tone.GrassLit to 0xb3ca70, Tone.GrassShade to 0x44805e),
+        FIRS,
+      ),
+    "megeve" to
+      PlaceStyle(
+        93,
+        town(inks(0xa5714a, 0x8d6040, 0xf1e8d8, 0xe3d2b4, 0xbd9468, 0x75533a), inks(0x6b6260, 0x7a6b62, 0x5d5a60), 0x3a4a62),
+        tones(Tone.GrassLit to 0xb9d074, Tone.GrassShade to 0x478660),
         FIRS,
       ),
     // The landscapes of a region, for the places nobody drew.

@@ -208,6 +208,13 @@ export const BEACHES: readonly BeachOf[] = [
 		],
 		file: 'calvi',
 		subject: { fr: 'La citadelle de Calvi', en: 'The citadel of Calvi' }
+	},
+	{
+		places: ['bathing-caroual-centre-edab', 'bathing-caroual-nord-740c'],
+		// The beach of the town, behind the point.
+		beside: { other: ['bathing-du-centre-2139', 'beach-plage-du-bourg-f89a'] },
+		file: 'erquy',
+		subject: { fr: 'La plage de Caroual, à Erquy', en: 'The Plage de Caroual, in Erquy' }
 	}
 ];
 

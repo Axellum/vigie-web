@@ -141,7 +141,9 @@ const AREAS: Record<string, [footM: number, topM: number]> = {
 	'ski-font-romeu-pyrenees-2000-3859': [1717, 2216],
 	'ski-domaine-de-saint-lary-6f5e': [1596, 2471],
 	'ski-metabief-2915': [1014, 1422],
-	'ski-station-de-ski-de-super-besse-b8b6': [1281, 1829]
+	'ski-station-de-ski-de-super-besse-b8b6': [1281, 1829],
+	'ski-megeve-saint-gervais-6333': [805, 2370],
+	'ski-evasion-mont-blanc-8bfd': [805, 2445]
 };
 /**
  * The altitudes snow turns to rain at, to the metre, for which the village drawn has the snow of the summits while it rains at the

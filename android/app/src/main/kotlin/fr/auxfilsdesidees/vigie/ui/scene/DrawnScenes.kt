@@ -111,6 +111,7 @@ internal object DrawnScenes {
       DrawnMountain("saint-lary", "Le pic de l’Arbizon", "The Pic de l’Arbizon", listOf("ski-domaine-de-saint-lary-6f5e"), villageM = 830),
       DrawnMountain("metabief", "Le mont d’Or", "The Mont d’Or", listOf("ski-metabief-2915"), villageM = 1000, depths = false),
       DrawnMountain("super-besse", "Le puy Ferrand", "Puy Ferrand", listOf("ski-station-de-ski-de-super-besse-b8b6"), villageM = 1350, depths = false),
+      DrawnMountain("megeve", "Le mont Blanc", "Mont Blanc", listOf("ski-megeve-saint-gervais-6333", "ski-evasion-mont-blanc-8bfd"), villageM = 1105),
     )
 
   val BEACHES =
@@ -254,6 +255,7 @@ internal object DrawnScenes {
         listed = Where(42.557, 8.776),
         openSea = true,
       ),
+      DrawnBeach("erquy", "La plage de Caroual, à Erquy", "The Plage de Caroual, in Erquy", listOf(Where(48.621, -2.478), Where(48.626, -2.474)), listed = Where(48.621, -2.477), openSea = true),
     )
 
   /** The drawing of a ski area, if it has one. */
@@ -295,6 +297,8 @@ internal object DrawnScenes {
       "salines" to Beside(other = listOf(Where(14.396, -60.869))),
       // Ti Boucan, the cove to the south.
       "boucan" to Beside(other = listOf(Where(-21.032, 55.222))),
+      // The beach of the town of Erquy, by its bathing site and its beach, behind the point.
+      "erquy" to Beside(other = listOf(Where(48.633, -2.467), Where(48.632, -2.469))),
     )
 
   /** How far from its bathing sites a place of « J'y vais ou pas ? » is still on the sand of a drawn beach, and at a beach beside it (km). */

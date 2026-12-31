@@ -149,6 +149,13 @@ export const SCENES: readonly SceneOf[] = [
 		file: 'super-besse',
 		subject: { fr: 'Le puy Ferrand', en: 'Puy Ferrand' },
 		villageM: 1350
+	},
+	{
+		// Megève is one of the villages of Evasion Mont Blanc, which the catalogue has at the same point.
+		areas: ['ski-megeve-saint-gervais-6333', 'ski-evasion-mont-blanc-8bfd'],
+		file: 'megeve',
+		subject: { fr: 'Le mont Blanc', en: 'Mont Blanc' },
+		villageM: 1105
 	}
 ];
 

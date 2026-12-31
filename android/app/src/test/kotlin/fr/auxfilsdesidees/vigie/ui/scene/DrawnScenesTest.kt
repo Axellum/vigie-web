@@ -87,6 +87,11 @@ class DrawnScenesTest {
     for (lon in listOf(7.251, 7.258, 7.266, 7.273)) assertEquals("at $lon", "nice", DrawnScenes.beachAt(43.695, lon)?.file)
     assertNull("the port of Nice", DrawnScenes.beachAt(43.694, 7.287))
     assertEquals("touquet", DrawnScenes.beachAt(50.522, 1.583)?.file)
+    // Both ends of the sand of Caroual, and the town of Erquy, under a kilometre away; Saint-Pabu, the next beach, 1.8 km away.
+    assertEquals("erquy", DrawnScenes.beachAt(48.631, -2.465)?.file)
+    assertEquals("erquy", DrawnScenes.beachAt(48.621, -2.477)?.file)
+    assertEquals("erquy", DrawnScenes.beachAt(48.626, -2.474)?.file)
+    assertNull("Saint-Pabu", DrawnScenes.beachAt(48.610, -2.495))
     // One drawing for a place, whatever the order of the list.
     assertEquals(DrawnScenes.BEACHES.map { it.file }, DrawnScenes.BEACHES.map { b -> b.sites.first().let { DrawnScenes.beachAt(it.lat, it.lon)?.file } })
   }
@@ -96,6 +101,8 @@ class DrawnScenesTest {
     assertEquals("hossegor", DrawnScenes.beachListed(43.662, -1.444)?.file)
     assertNull("Plage Sud", DrawnScenes.beachListed(43.660, -1.444))
     assertEquals("palombaggia", DrawnScenes.beachListed(41.558, 9.325)?.file)
+    assertEquals("erquy", DrawnScenes.beachListed(48.621, -2.477)?.file)
+    assertNull("Plage du Bourg", DrawnScenes.beachListed(48.632, -2.469))
     assertNull("Port-Pin", DrawnScenes.beachListed(43.204, 5.511))
     assertNull("no beach of the list there", DrawnScenes.beachListed(49.708, 0.201))
     // A shore the list cuts in several beaches: each of its pages has the drawing.
