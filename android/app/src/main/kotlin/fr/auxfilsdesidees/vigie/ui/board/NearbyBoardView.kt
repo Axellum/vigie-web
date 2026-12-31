@@ -218,7 +218,7 @@ private fun Status(text: String?, pal: BoardPalette) {
 }
 
 /** The credit of the sea: the models its attribution names. */
-private fun seaCredit(p: PointNow?, spot: SpotWaves = SpotWaves.None): String? {
+internal fun seaCredit(p: PointNow?, spot: SpotWaves = SpotWaves.None): String? {
   val a = listOfNotNull(p?.marine?.attribution, (spot as? SpotWaves.Known)?.attribution).joinToString()
   return listOfNotNull("Open-Meteo".takeIf { "Open-Meteo" in a }, "DWD".takeIf { "DWD" in a }, "Copernicus".takeIf { "Copernicus" in a }).takeIf { it.isNotEmpty() }?.joinToString(", ")
 }

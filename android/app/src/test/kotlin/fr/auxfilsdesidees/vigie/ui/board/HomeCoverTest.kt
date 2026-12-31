@@ -82,6 +82,11 @@ class HomeCoverTest {
     assertEquals(HomeCover.Shore(43.789, -1.405, openSea = true), near.shore)
     val followed = drawing(shore, followed = read(spot), beaches = reading()).of()
     assertEquals("s", followed.shore?.spot)
+    // The beach of the place goes before a spot followed along the coast, which is that of a place inland.
+    val along = spot.copy(id = "far", lat = 43.69, lon = -1.43)
+    assertEquals(HomeCover.Shore(43.789, -1.405, openSea = true), drawing(shore, followed = read(along), beaches = read(beach)).of().shore)
+    assertEquals(HomeCover.Drawing.Reading, drawing(shore, followed = read(along), beaches = reading()))
+    assertEquals(HomeCover.Shore(43.69, -1.43, openSea = true, "far", afar = true), drawing(shore, followed = read(along)).of().shore)
     // A spot followed from far inland is not the landscape of the place.
     assertEquals(city, drawing(nantes, followed = read(spot)).of().place)
   }
@@ -141,6 +146,17 @@ class HomeCoverTest {
   }
 
   @Test
+  fun `a clear sky is one of the night as soon as the sun has set, in the hour it sets in too`() {
+    val clear = point().copy(weatherCode = 0)
+    val set = midnight + 16 * 3600 + 25 * 60 // 17 h 25 at the place, where the sun sets at 17 h 23
+    assertEquals("soleil", HomeCover.weather(clear, set - 1200, now = true).kind)
+    assertEquals("lune", HomeCover.weather(clear, set + 600, now = true).kind)
+    assertEquals("Nuit claire", HomeCover.weather(clear, set + 600, now = true).sky)
+    // An hour chosen is that of the lines under it, day or night as a whole.
+    assertEquals("soleil", HomeCover.weather(clear, set + 600).kind)
+  }
+
+  @Test
   fun `the figures are the wind, the rain and the sun, and one not known leaves its room`() {
     val dry = HomeCover.figures(point(), now, null)
     assertEquals(listOf("Vent | 20${nb}km/h", "Pluie | aucune"), said(dry).take(2))
@@ -173,6 +189,10 @@ class HomeCoverTest {
     assertTrue(HomeCover.answers(sea, own))
     assertTrue(HomeCover.answers(sea, own.copy(followed = here)))
     assertFalse(HomeCover.answers(sea, own.copy(followed = far)))
+    // A spot along the coast: its picture says its own answer, never that of the beach the place is at.
+    val along = drawing(shore, followed = read(spot.copy(lat = 43.69, lon = -1.43)))
+    assertFalse(HomeCover.answers(along, own))
+    assertTrue(HomeCover.answers(along, own.copy(followed = FollowedBeach(Place("Le Santocha", 43.69, -1.43), null)))) // vie-privee-ok
     assertFalse(HomeCover.answers(sea, own.copy(trip = trip())))
     assertTrue(HomeCover.answers(snow, own.copy(area = FollowedArea(area, "k", starred = false))))
     assertFalse(HomeCover.answers(snow, own.copy(area = FollowedArea(area.copy(id = "other"), "k", starred = false))))

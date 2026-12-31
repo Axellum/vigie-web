@@ -1675,7 +1675,7 @@ private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
       val now = rememberWallNowUtc()
       // The warnings over it may be of now: a weather of before says its own time.
       if (t.failed && p.serverUtc > 0L) Text(stringResource(R.string.old_data, Words.readTime(p.serverUtc, now, p.utcOffsetS), stringResource(R.string.map_town_failed)), color = VigieColors.Text2, fontSize = 14.sp)
-      HomeBoardView(p, now, look = lookAt(null).uncovered, place = place)
+      HomeBoardView(p, now, look = lookAt(null).weatherOnly.uncovered, place = place)
       p.provider?.let { Credits(stringResource(R.string.credits_weather, it)) }
       DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
     }

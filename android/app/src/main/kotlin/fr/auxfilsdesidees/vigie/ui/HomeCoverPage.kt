@@ -80,6 +80,11 @@ import fr.auxfilsdesidees.vigie.ui.scene.StillPicture
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import fr.auxfilsdesidees.vigie.ui.board.ReadNotes
+import fr.auxfilsdesidees.vigie.ui.board.PlaceBoard
+import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
+import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
+import fr.auxfilsdesidees.vigie.ui.board.seaCredit
 
 private const val MIN = 60L
 
@@ -92,10 +97,10 @@ private object KnownTowns {
 
 /**
  * The landscape over the Accueil of [place] ([HomeCover.drawing]). What it asks for has its copy on the phone: its first surf spot followed; where none is,
- * the beaches and the ski areas around it, once a day, as the fourth tab does.
+ * the beaches and the ski areas around it, once a day, as the fourth tab does. [readUtc]: when the place was read; what failed is asked again with it.
  */
 @Composable
-internal fun rememberHomeDrawing(place: FollowedPlace, sea: SeaViewModel, nearby: NearbyViewModel): HomeCover.Drawing {
+internal fun rememberHomeDrawing(place: FollowedPlace, readUtc: Long, sea: SeaViewModel, nearby: NearbyViewModel): HomeCover.Drawing {
   val at = place.place
   if (!NearbyParser.hasBathingSites(at.lat, at.lon)) return HomeCover.Drawing.None
   val context = LocalContext.current.applicationContext
@@ -105,7 +110,8 @@ internal fun rememberHomeDrawing(place: FollowedPlace, sea: SeaViewModel, nearby
   val beaches by sea.beaches.collectAsStateWithLifecycle()
 
   val spot = place.spots.firstOrNull()
-  LaunchedEffect(spot) { if (spot != null) sea.ask(spot, 10 * MIN) }
+  val readAt = remember(place.key) { readUtc }
+  LaunchedEffect(spot, readUtc) { if (spot != null) sea.ask(spot, if (readUtc == readAt) 10 * MIN else MIN) }
   val read = spot?.let { beaches[it] }
   val stands = read?.beach?.spot
   val lat = stands?.lat
@@ -140,7 +146,7 @@ internal fun rememberHomeDrawing(place: FollowedPlace, sea: SeaViewModel, nearby
     }
   // A followed spot settles it: nothing of what is around is asked for it.
   val asks = !followed.reading && drawing.let { it !is HomeCover.Drawing.Of || it.shore?.spot == null }
-  LaunchedEffect(at.pointKey, asks) {
+  LaunchedEffect(at.pointKey, asks, readUtc) {
     if (!asks) return@LaunchedEffect
     nearby.ask(beachesAsk, 24 * 60 * MIN, NearbyParser::beaches)
     nearby.ask(areasAsk, 24 * 60 * MIN, NearbyParser::areas)
@@ -148,8 +154,14 @@ internal fun rememberHomeDrawing(place: FollowedPlace, sea: SeaViewModel, nearby
   return drawing
 }
 
-/** What the top of the Accueil shows of the hour: the picture asked for ([ask], null while a read it needs is awaited) and what is written on it and right under it. */
-internal class HomePicture(val ask: SceneAsk?, val weather: CoverWeather, val figures: List<CoverFigure>, val said: List<String>, val under: List<String>, val label: String)
+/** Who the values of a picture are from: its [sea], or the [weather] of a [mountain] and its [snow]. */
+internal class PictureCredits(val sea: String? = null, val mountain: Boolean = false, val snow: String? = null, val weather: String? = null)
+
+/**
+ * What the top of the Accueil shows of the hour: the picture asked for ([ask], null while a read it needs is awaited) and what is written on it and right under it;
+ * the [credits] of what is not from the weather of the place.
+ */
+internal class HomePicture(val ask: SceneAsk?, val weather: CoverWeather, val figures: List<CoverFigure>, val said: List<String>, val under: List<String>, val label: String, val credits: PictureCredits = PictureCredits())
 
 /**
  * The weather and the sea of a [drawing] at the hour the Accueil shows, that [then] chosen or now: the weather of the place, that of the top where the place is
@@ -160,7 +172,7 @@ internal fun homePicture(drawing: HomeCover.Drawing, place: FollowedPlace, p: Po
   val ts = then?.at ?: now
   val off = p.utcOffsetS
   val of = drawing as? HomeCover.Drawing.Of
-  val own = remember(p, now, then, Lang.en, Units.temp) { if (then == null) HomeCover.weather(p, now) else HomeCover.weather(then.point, then.at) }
+  val own = remember(p, now, then, Lang.en, Units.temp) { if (then == null) HomeCover.weather(p, now, now = true) else HomeCover.weather(then.point, then.at) }
   val figures = remember(p, now, then, Lang.en, Units.wind, Units.temp) { HomeCover.figures(p, now, then) }
   val fog = if (then == null) HomeBoard.fogLine(p, place.place, now) else null
   val before = if (then == null && yesterday) HomeBoard.yesterdayLine(p, now) else null
@@ -179,7 +191,8 @@ internal fun homePicture(drawing: HomeCover.Drawing, place: FollowedPlace, p: Po
     val drawn = if (beach == null) DrawnScenes.wavesAt(p, ts, now, waves) else null
     val ask = sky.copy(waveM = seen?.waveM ?: drawn?.heightM, periodS = seen?.wavePeriodS ?: drawn?.periodS)
     val calm = if (ask.waveM == null) DrawnScenes.calmLine(waves) else null
-    return HomePicture(ask.takeIf { waves != SpotWaves.Reading || ask.waveM != null }, own, figures, listOfNotNull(before, fog), listOfNotNull(illustration, calm.takeIf { waves != SpotWaves.Reading }), label)
+    val credits = PictureCredits(sea = if (beach != null) SeaBoard.credits(beach) else NearbyBoard.beachPartCredit(seaCredit(p, waves), null, false).ifEmpty { null })
+    return HomePicture(ask.takeIf { waves != SpotWaves.Reading || ask.waveM != null }, own, figures, listOfNotNull(before, fog), listOfNotNull(illustration, calm.takeIf { waves != SpotWaves.Reading }), label, credits)
   }
   if (area == null) return HomePicture(sky, own, figures, listOfNotNull(before, fog), listOfNotNull(illustration), label)
 
@@ -202,7 +215,7 @@ internal fun homePicture(drawing: HomeCover.Drawing, place: FollowedPlace, p: Po
       !station -> high?.temp?.let { HomeCover.withTop(own, it) } ?: own
       high != null -> high
       // Read in a moment: the weather of its middle would be another figure, then gone.
-      a.waiting -> CoverWeather(null, null, null, emptyList())
+      a.topWaiting -> CoverWeather(null, null, null, emptyList())
       else -> own
     }
   val snows = GoMountain.inSnowSeason(now)
@@ -212,14 +225,20 @@ internal fun homePicture(drawing: HomeCover.Drawing, place: FollowedPlace, p: Po
       station -> HomeCover.mountainFigures(SkiCover.figures(h, top, a.snow, now, off), figures)
       else -> SkiCover.snowFigures(top, a.snow, now, off).takeIf { it.size == 2 }?.let { it + figures.take(1) } ?: figures
     }
-  return HomePicture(ask, weather, written, listOfNotNull(before.takeIf { !station || high == null }, fog), listOfNotNull(illustration), label)
+  // An old copy of the weather up there does not pass for that of now, as on the page Pistes.
+  val old = if (!told) emptyList() else ReadNotes.of(listOf(ReadNotes.Source(if (station) ReadNotes.weather() else Lang.pick("En haut", "At the top"), if (station) ReadNotes.worst(a.topRead, a.footRead) else a.topRead, missed = false)), now, off)
+  val credits = PictureCredits(mountain = top != null || a.snow != null, snow = PlaceBoard.snowCredit(a.snow), weather = (top ?: a.foot)?.provider)
+  return HomePicture(ask, weather, written, listOfNotNull(before.takeIf { !station || high == null }, fog) + old, listOfNotNull(illustration), label, credits)
 }
 
 /** Whether a landscape is that very place, and not one of its kind. */
 internal fun picturedPlace(place: DrawnPlace): Boolean = place !is BeachOfKind && place !is MountainOfKind && place !is DrawnTown
 
 /** What a picture of a ski area says and shows: its two ends and its snow, [waiting] until each has answered. */
-private class AreaNow(val top: PointNow?, val foot: PointNow?, val snow: SnowDepth?, below: SnowDepth?, val waiting: Boolean) {
+private class AreaNow(val topRead: NearbyRead?, val footRead: NearbyRead?, val snow: SnowDepth?, below: SnowDepth?, val waiting: Boolean) {
+  val top = topRead.of<PointNow>()
+  val foot = footRead.of<PointNow>()
+  val topWaiting = topRead.waiting
   val fromM = DrawnScenes.snowFromM(snow, below)
 }
 
@@ -239,7 +258,7 @@ private fun areaNow(a: SkiArea, placeReadUtc: Long, nearby: NearbyViewModel): Ar
   val belowAsk = snowBelowAsk(base, a, snow)
   AskAgain(belowAsk?.first, placeReadUtc, nearby) { pulled -> belowAsk?.let { nearby.ask(it, 60 * MIN, PlaceParser::snow, pulled) } }
   val waiting = topRead.waiting || footRead != null && footRead.waiting || snowAsk != null && reads[snowAsk.first].waiting || belowAsk != null && reads[belowAsk.first].waiting
-  return AreaNow(topRead.of<PointNow>(), footRead.of<PointNow>(), snow, belowAsk?.let { reads[it.first].of<SnowDepth>() }, waiting)
+  return AreaNow(topRead, footRead, snow, belowAsk?.let { reads[it.first].of<SnowDepth>() }, waiting)
 }
 
 /**
@@ -311,12 +330,13 @@ private val OnLevel = Color(0xFF161006)
 /**
  * The warnings of the head on a picture, always over the weather: that of the place and that of the beach side by side, each on the colour of its level, then
  * what is watched around. What cannot be read says so. Each opens what its banner opens elsewhere ([WarningBanner]). [away]: the page shows another hour than now.
+ * [beachName]: the beach the second one is for, null where the page shows that very beach.
  */
 @Composable
-internal fun CoverWarnings(said: HeadWarnings, nowUtc: Long, offsetS: Int, readUtc: Long, beachUtc: Long, away: Boolean, onWarnings: () -> Unit, onBeach: (() -> Unit)?) {
+internal fun CoverWarnings(said: HeadWarnings, nowUtc: Long, offsetS: Int, readUtc: Long, beachUtc: Long, beachName: String?, away: Boolean, onWarnings: () -> Unit, onBeach: (() -> Unit)?) {
   fun time(ref: Long) = if (ref > 0L) Words.readTime(ref, nowUtc, offsetS) else null
-  val place = said.place?.let { r -> r to @Composable { m: Modifier -> StaysNow(away, m) { WarningPlate(r, nowUtc, offsetS, time(Vigil.toldUtc(r, readUtc)), onWarnings) } } }
-  val beach = said.beach?.let { r -> r to @Composable { m: Modifier -> StaysNow(away, m) { WarningPlate(r, nowUtc, offsetS, time(beachUtc), onBeach) } } }
+  val place = said.place?.let { r -> r to @Composable { m: Modifier -> StaysNow(away, m) { WarningPlate(r, null, nowUtc, offsetS, time(Vigil.toldUtc(r, readUtc)), onWarnings) } } }
+  val beach = said.beach?.let { r -> r to @Composable { m: Modifier -> StaysNow(away, m) { WarningPlate(r, beachName, nowUtc, offsetS, time(beachUtc), onBeach) } } }
   val shown = listOfNotNull(place, beach)
   CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(shadow = if (shown.any { Vigil.oneLine(it.first.status) }) LocalTextStyle.current.shadow else null)) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -334,9 +354,9 @@ internal fun CoverWarnings(said: HeadWarnings, nowUtc: Long, offsetS: Int, readU
   }
 }
 
-/** One warning of [CoverWarnings]: « Orange : pluie » over « dès demain 12 h · +3 ». */
+/** One warning of [CoverWarnings]: « Orange : pluie » over « dès demain 12 h · +3 »; [where]: « La nord · jusqu'à sam. 0 h ». */
 @Composable
-private fun WarningPlate(report: Vigil.Report, nowUtc: Long, offsetS: Int, readTime: String?, onOpen: (() -> Unit)?) {
+private fun WarningPlate(report: Vigil.Report, where: String?, nowUtc: Long, offsetS: Int, readTime: String?, onOpen: (() -> Unit)?) {
   val view = report.view
   when (report.status) {
     Vigil.Status.None -> return
@@ -356,7 +376,7 @@ private fun WarningPlate(report: Vigil.Report, nowUtc: Long, offsetS: Int, readT
           report.status == Vigil.Status.ExpiredUnknown -> stringResource(R.string.vigil_expired_unknown, readTime)
           else -> stringResource(R.string.vigil_stale_unknown, readTime)
         }
-      DarkPlate(R.drawable.ic_warning, text, report.expired.map(Vigil::bannerLabel).distinct().joinToString(" · ").ifEmpty { null }, onOpen)
+      DarkPlate(R.drawable.ic_warning, text, (listOfNotNull(where) + report.expired.map(Vigil::bannerLabel).distinct()).joinToString(" · ").ifEmpty { null }, onOpen)
       return
     }
     Vigil.Status.Warnings,
@@ -369,7 +389,7 @@ private fun WarningPlate(report: Vigil.Report, nowUtc: Long, offsetS: Int, readT
     OnLevel,
     R.drawable.ic_warning,
     HomeCover.warningTitle(view.level, view.labels),
-    listOfNotNull(until, "+${view.more}".takeIf { view.more > 0 }).joinToString(" · "),
+    listOfNotNull(where, until, "+${view.more}".takeIf { view.more > 0 }).joinToString(" · "),
     known,
     onOpen,
   )

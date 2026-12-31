@@ -193,13 +193,14 @@ object HomeBoard {
 
   // ------------------------------------------------------------------------------------------------------------- now
 
-  /** The weather now: icon, temperature, its words, feeling, wind. */
+  /** The weather now: icon, temperature, its words, feeling, wind. [sun]: by the sun itself, else as its hour, which is one of the day to its end when it sets in it. */
   data class Now(val kind: String?, val temp: Double?, val label: String?, val feels: Double?, val humidity: Double?, val wind: Double?, val gust: Double?, val deg: Double?)
 
-  fun now(p: PointNow, now: Long): Now {
+  fun now(p: PointNow, now: Long, sun: Boolean = false): Now {
     // The hour under way at the place, half an hour away from ours in India.
     val first = p.hours.lastOrNull { it.timeUtc <= now && now < it.timeUtc + 3600 } ?: currentHours(p, now).firstOrNull()
-    val isDay = first?.isDay ?: if (p.lat != null && p.lon != null) sunUp(p.lat, p.lon, now) else null
+    val up = if (p.lat != null && p.lon != null) sunUp(p.lat, p.lon, now) else null
+    val isDay = if (sun) up ?: first?.isDay else first?.isDay ?: up
     return Now(atNight(wmoKind(p.weatherCode), isDay), p.tempC, Words.weatherAt(p.weatherCode, isDay), p.feelsLikeC, p.humidityPct, p.windKmh, p.gustKmh, p.windDeg)
   }
 

@@ -398,7 +398,7 @@ internal fun LookPreview(viewModel: HomeViewModel, sea: SeaViewModel, nearby: Ne
     Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp), contentAlignment = Alignment.Center) { BlockTitle(title) }
     // Drawn afresh when a unit changes: the blocks keep the words they have written.
     val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
-    val drawing = rememberHomeDrawing(place, sea, nearby)
+    val drawing = rememberHomeDrawing(place, snap.point.serverUtc, sea, nearby)
     val drawn = (drawing as? HomeCover.Drawing.Of)?.place
     val covered = drawing != HomeCover.Drawing.None
     val look = lookAt(place).let { if (covered) it else it.uncovered }

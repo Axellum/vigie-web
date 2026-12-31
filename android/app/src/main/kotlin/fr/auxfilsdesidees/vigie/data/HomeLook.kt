@@ -227,11 +227,13 @@ data class HomeLook(
 
   /**
    * For a page without a picture over it (a place abroad, the sheet of a town on the map): now, which the picture says, comes first again, but
-   * for « J'y vais ou pas ? » where that leads. The course of the sun follows it, unless the order was arranged by hand.
+   * for « J'y vais ou pas ? » where that leads. The course of the sun follows it, unless the order was arranged by hand. Now put by hand above another
+   * block stays there: only at the foot of them all is it where the picture leaves it.
    */
   val uncovered: HomeLook
     get() {
       val made = HomeTemplate.entries.any { it.layout.order == order }
+      if (!made && drawn.lastOrNull { it != HomeBlock.SkyBand } != HomeBlock.Now) return this
       val first = listOfNotNull(HomeBlock.Go.takeIf { order.first() == it }, HomeBlock.Now, HomeBlock.SkyBand.takeIf { made })
       return copy(order = first + (order - first.toSet()))
     }

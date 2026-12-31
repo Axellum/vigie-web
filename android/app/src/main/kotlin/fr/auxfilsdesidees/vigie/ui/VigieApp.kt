@@ -452,7 +452,7 @@ private fun PlacePages(
       unstarred = null
     }
   }
-  CompositionLocalProvider(LocalFourth provides fourth) {
+  CompositionLocalProvider(LocalFourth provides fourth, LocalPageShown provides (dots.page == app.choices.current)) {
     PlaceContent(state, seen, pull) {
       val top =
         PageTop(it, seen, go, dots, onSettings, onBeachWarning = if (seen == Tab.Hours) null else ({ go(Tab.Hours) })) {
@@ -962,7 +962,7 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
       else -> null
     }
   val board = !(hasDetails && tab == Tab.Details)
-  val drawing = if (board) rememberHomeDrawing(place, sea, nearby) else HomeCover.Drawing.None
+  val drawing = if (board) rememberHomeDrawing(place, p.serverUtc, sea, nearby) else HomeCover.Drawing.None
   val seen = drawing as? HomeCover.Drawing.Of
   val (drawn, undraw) = rememberDrawn(seen?.place)
   val covered = drawing == HomeCover.Drawing.Reading || drawn != null
@@ -980,7 +980,8 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
       beach = LocalOpenBeach.current,
       area = LocalOpenArea.current,
     )
-  val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, choices, then?.at, if (covered) drawing else HomeCover.Drawing.None) else null
+  val picture = if (covered) homePicture(drawing, place, p, now, then, look.againstYesterday, sea, nearby) else null
+  val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, choices, then?.at, if (covered) drawing else HomeCover.Drawing.None, picture?.credits) else null
   val onNow = { chosen.choose(null, null) }
   val page: @Composable () -> Unit = {
     journey?.invoke()
@@ -1015,8 +1016,7 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
         HomeBoardView(p, now, onRain = onRain, rainAlert = pill, look = look, onDay = onDay, place = place.place, extras = more?.first, then = then, onTemperature = onTemperature, covered = covered)
       }
   }
-  if (covered) {
-    val picture = homePicture(drawing, place, p, now, then, look.againstYesterday, sea, nearby)
+  if (picture != null) {
     val card = more?.first?.covered?.takeIf { then == null }
     HomeCoverPage(
       rememberCoverSize(mountain = seen?.area != null),
@@ -1030,7 +1030,13 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
       onTemperature = onTemperature,
       alerts =
         if (warnings.place == null && warnings.beach == null && warnings.hazards == null) null
-        else { { CoverWarnings(if (seen?.shore?.spot == null) warnings else warnings.copy(beach = warnings.beach?.let { Vigil.unnamed(it, snap.favourite) }), vigilNow, p.utcOffsetS, Vigil.readUtc(snap, vigilNow), snap.favourite?.generatedUtc ?: 0L, then != null, top.onWarnings, top.onBeachWarning) } },
+        else {
+          {
+            // The beach of the warning is named under it, unless the place is at that very one, which the picture shows.
+            val beach = snap.favourite?.takeIf { f -> seen?.shore.let { it == null || it.afar || it.spot != f.id } }?.let { SeaBoard.shortName(it.name) }
+            CoverWarnings(warnings.copy(beach = warnings.beach?.let { Vigil.unnamed(it, snap.favourite) }), vigilNow, p.utcOffsetS, Vigil.readUtc(snap, vigilNow), snap.favourite?.generatedUtc ?: 0L, beach, then != null, top.onWarnings, top.onBeachWarning)
+          }
+        },
       head = { PageHead(top, onPicture = true, hour = then?.let { Words.readoutTitle(it.at, p.utcOffsetS) }, onNow = onNow, bannerUnder = warnings.place != null || warnings.beach != null) },
     ) {
       page()
@@ -1082,8 +1088,9 @@ private fun SeaTab(top: PageTop, place: FollowedPlace, followed: Set<String>, se
   var shown by rememberSaveable(place.key) { mutableIntStateOf(0) }
   // The spot a notification of a slot named, once.
   val askedSpot by sea.askedSpot.collectAsStateWithLifecycle()
-  LaunchedEffect(askedSpot, ids) {
-    val k = ids.indexOf(askedSpot)
+  val pageShown = LocalPageShown.current
+  LaunchedEffect(askedSpot, ids, pageShown) {
+    val k = if (pageShown) ids.indexOf(askedSpot) else -1
     if (k >= 0) {
       shown = k
       sea.spotShown()

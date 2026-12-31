@@ -73,6 +73,10 @@ class HeadWarningsTest {
     val b = requireNotNull(said.beach)
     assertEquals("ORANGE", b.view.level)
     assertEquals(listOf("Vagues, submersion$nb: Plage des Corsaires"), b.view.labels)
+    // The picture of the Accueil says the beach on a line of its own, or not at all where it shows that one.
+    val followed = beach(CoastAlert("ORANGE", now - hour, now + 5 * hour, "meteofrance"))
+    assertEquals(listOf("Vagues, submersion"), Vigil.unnamed(b, followed).view.labels)
+    assertEquals(b.view.labels, Vigil.unnamed(b, null).view.labels)
     assertEquals("jusqu'à demain 0${nb}h${nb}45", Vigil.moment(b.view, now, 3600))
     assertEquals("Météo-France", Vigil.issuers(Vigil.credited(b)))
     LangRes.english()

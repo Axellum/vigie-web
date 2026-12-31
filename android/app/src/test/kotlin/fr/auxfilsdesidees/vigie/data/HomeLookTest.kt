@@ -199,6 +199,21 @@ class HomeLookTest {
     assertEquals(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Hours, HomeBlock.RainHour, HomeBlock.Season, HomeBlock.Days, HomeBlock.SkyBand), HomeLook().move(3, 1).uncovered.drawn)
     assertEquals(listOf(HomeBlock.Now, HomeBlock.Days, HomeBlock.Go, HomeBlock.RainHour, HomeBlock.Season, HomeBlock.Hours, HomeBlock.SkyBand), HomeLook().move(4, 0).uncovered.drawn)
     assertEquals(HomeLook().layout.blocks, HomeLook().uncovered.blocks)
+    // Now itself was put somewhere by hand: it stays there.
+    val byHand = HomeLook().move(5, 2)
+    assertEquals(HomeBlock.Now, byHand.drawn[2])
+    assertEquals(byHand, byHand.uncovered)
+    val before = HomeLook.decode("{\"blocks\":[\"hours\",\"days\",\"now\",\"go\"],\"order\":[\"hours\",\"days\",\"now\",\"go\"]}")
+    assertEquals(listOf(HomeBlock.Hours, HomeBlock.Days, HomeBlock.Now, HomeBlock.Go), before.uncovered.drawn)
+  }
+
+  @Test
+  fun `the sheet of a town on the map has now first, whatever blocks the Accueil has`() {
+    val first = listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.SkyBand)
+    for (look in listOf(HomeLook(), HomeLook().show(HomeBlock.Tide, true)) + HomeTemplate.entries.map { HomeLook().with(it.layout) }) {
+      // The board without the blocks of the sea and of the mountain keeps to the weather once more.
+      assertEquals(first, look.weatherOnly.uncovered.weatherOnly.drawn.take(3))
+    }
   }
 
   @Test

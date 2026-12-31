@@ -121,8 +121,9 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
         var showAll by rememberSaveable(place.pointKey) { mutableStateOf(false) }
         // The beach « J'y vais ou pas ? » answered for, once.
         val askedBeach by nearby.askedBeach.collectAsStateWithLifecycle()
-        LaunchedEffect(askedBeach, items) {
-          if (items.any { it.id == askedBeach }) {
+        val pageShown = LocalPageShown.current
+        LaunchedEffect(askedBeach, items, pageShown) {
+          if (pageShown && items.any { it.id == askedBeach }) {
             selected = askedBeach
             nearby.beachShown()
           }
@@ -259,9 +260,10 @@ private fun SkiPage(
         var listOpen by rememberSaveable(place.pointKey) { mutableStateOf(false) }
         // The area a notification of fresh snow named, once.
         val askedArea by nearby.askedArea.collectAsStateWithLifecycle()
-        LaunchedEffect(askedArea, areas) {
+        val pageShown = LocalPageShown.current
+        LaunchedEffect(askedArea, areas, pageShown) {
           val asked = askedArea ?: return@LaunchedEffect
-          if (areas.any { it.id == asked }) {
+          if (pageShown && areas.any { it.id == asked }) {
             selected = asked
             listOpen = false
             nearby.areaShown()

@@ -38,8 +38,8 @@ internal object HomeCover {
   /** A place this near the point of a ski area is that area (km): its picture says the weather up there, as on the page Pistes. */
   private const val STATION_KM = 0.5
 
-  /** The shore whose waves the picture has: its point, whether it is on the open sea, and the surf spot followed there. */
-  data class Shore(val lat: Double, val lon: Double, val openSea: Boolean, val spot: String? = null)
+  /** The shore whose waves the picture has: its point, whether it is on the open sea, and the surf spot followed there; [afar]: one the place is not at itself. */
+  data class Shore(val lat: Double, val lon: Double, val openSea: Boolean, val spot: String? = null, val afar: Boolean = false)
 
   /** What a page has over it. */
   sealed interface Drawing {
@@ -57,8 +57,8 @@ internal object HomeCover {
   class Around<T>(val items: List<T>?, val reading: Boolean)
 
   /**
-   * The landscape of [place]: its own beach, that of the surf spot [followed] there, its ski area, the beach beside it, else the city, the village or the countryside
-   * it is in ([town]). None outside France, whose shores and mountains nobody drew. One that a read still awaited could change waits for it: the picture
+   * The landscape of [place]: its own beach, with the surf spot [followed] there, else that of a spot followed a little further, its ski area, the beach beside
+   * it, else the city, the village or the countryside it is in ([town]). None outside France, whose shores and mountains nobody drew. One that a read still awaited could change waits for it: the picture
    * does not become another one under the eyes of the reader.
    */
   fun drawing(place: Place, followed: Around<CatalogueSpot>, beaches: Around<NearBeach>, areas: Around<SkiArea>, kept: List<String>, town: DrawnTown?, townKnown: Boolean): Drawing {
@@ -68,7 +68,8 @@ internal object HomeCover {
     val spot = followed.items?.firstOrNull()?.takeIf { Geo.km(lat, lon, it.lat, it.lon) <= FOLLOWED_KM }
     DrawnScenes.beachSeen(lat, lon)?.let { return Drawing.Of(it, Shore(it.sites.first().lat, it.sites.first().lon, it.openSea)) }
     if (followed.reading) return Drawing.Reading
-    if (spot != null) return Drawing.Of(DrawnScenes.beachAt(spot.lat, spot.lon) ?: BeachKinds.of(spot.name, spot.lat, spot.lon), Shore(spot.lat, spot.lon, openSea = true, spot.id))
+    fun at(s: CatalogueSpot, afar: Boolean) = Drawing.Of(DrawnScenes.beachAt(s.lat, s.lon) ?: BeachKinds.of(s.name, s.lat, s.lon), Shore(s.lat, s.lon, openSea = true, s.id, afar))
+    if (spot != null && GoOrNot.sameShore(place, spot.lat, spot.lon)) return at(spot, afar = false)
 
     if (beaches.reading) return Drawing.Reading
     val list = beaches.items.orEmpty().filter { it.sea && it.french }.sortedBy { Geo.km(lat, lon, it.lat, it.lon) }
@@ -77,6 +78,7 @@ internal object HomeCover {
         (DrawnScenes.beachListed(b.lat, b.lon) ?: BeachKinds.of(b))?.let { Drawing.Of(it, Shore(b.lat, b.lon, b.tellsSea)) }
       }
     if (GoOrNot.atBeach(place, list)) shore(SHORE_KM)?.let { return it }
+    if (spot != null) return at(spot, afar = true)
 
     if (areas.reading) return Drawing.Reading
     GoMountain.areaAt(place, areas.items.orEmpty(), kept)?.let { a -> (DrawnScenes.mountainOf(a.id) ?: MountainKinds.of(a))?.let { return Drawing.Of(it, area = a) } }
@@ -87,9 +89,9 @@ internal object HomeCover {
   /** Whether [place] is the [area] itself: its page opens on the weather of the top. */
   fun isStation(place: Place, area: SkiArea): Boolean = Geo.km(place.lat, place.lon, area.lat, area.lon) <= STATION_KM
 
-  /** « 11° », « Couvert », « ressenti 5° · ↑ 13° ↓ 10° »: the weather of the place at [at], now or the hour chosen, of which [p] is the read. */
-  fun weather(p: PointNow, at: Long): CoverWeather {
-    val m = HomeBoard.now(p, at)
+  /** « 11° », « Couvert », « ressenti 5° · ↑ 13° ↓ 10° »: the weather of the place at [at], now or the hour chosen, of which [p] is the read. [now]: the sky is that of the sun as it stands, « lever demain » being said beside it. */
+  fun weather(p: PointNow, at: Long, now: Boolean = false): CoverWeather {
+    val m = HomeBoard.now(p, at, sun = now)
     val today = HomeBoard.localDay(at, p.utcOffsetS)
     val day = p.days.firstOrNull { HomeBoard.dayOf(it.date) == today }
     val feels = m.feels?.let { HomeBoard.feelsLike(it) }
@@ -151,7 +153,7 @@ internal object HomeCover {
     val said = if (first == null) null else HomeBoard.rainSaid(p, now)
     if (said != null) {
       val snow = snows(said.at)
-      if (said.light) return CoverFigure(rainKey(snow), if (snow) Lang.pick("flocons", "flakes") else Lang.pick("gouttes", "drops"), Lang.pick("possibles dans l’heure", "possible within the hour"))
+      if (said.light) return CoverFigure(rainKey(snow), if (snow) Lang.pick("flocons", "flakes") else Lang.pick("gouttes", "drops"), Lang.pick("possibles", "possible"))
       val strength = bars.firstOrNull { it.at >= said.at }?.r?.let(HomeBoard::intensity)
       return CoverFigure(rainKey(snow), "${said.minutes}${NBSP}min", listOfNotNull(strength, HomeBoard.hm(said.at, off)).joinToString(", "))
     }
@@ -196,7 +198,7 @@ internal object HomeCover {
       card.trip != null -> false
       card.area != null -> of.area?.id == card.area.area.id
       beach != null -> shore != null && Geo.km(shore.lat, shore.lon, beach.at.lat, beach.at.lon) <= DrawnScenes.HERE_KM
-      else -> shore != null
+      else -> shore != null && !shore.afar
     }
   }
 

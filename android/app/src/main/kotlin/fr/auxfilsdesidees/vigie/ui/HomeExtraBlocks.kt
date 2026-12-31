@@ -303,10 +303,10 @@ private fun goCards(state: HomeState.Ready, place: FollowedPlace, choices: Choic
  * water, the avalanches and the snow of the days to come go on saying now. Only what a block or a line of the hours shown needs is read, as often as the Mer and Pistes pages read it: an Accueil without them asks for nothing more than before. A place
  * by the sea without a beach followed offers to choose one; far from the sea or from the mountain, their blocks leave their room.
  * [choices]: every place followed, for the beach answered for from afar. [drawing]: the picture over the page, which says the answer of what it shows
- * in place of its card; that card waits while the picture is not known.
+ * in place of its card, and only while the page is that of now; that card waits while the picture is not known. [pictured]: who the values of that picture are from, credited with those of the blocks.
  */
 @Composable
-internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: HomeLook, now: Long, chosen: HomeHour, sea: SeaViewModel, nearby: NearbyViewModel, opens: HomeOpens?, choices: Choices, then: Long? = null, drawing: HomeCover.Drawing = HomeCover.Drawing.None): Pair<HomeExtras, List<String>> {
+internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: HomeLook, now: Long, chosen: HomeHour, sea: SeaViewModel, nearby: NearbyViewModel, opens: HomeOpens?, choices: Choices, then: Long? = null, drawing: HomeCover.Drawing = HomeCover.Drawing.None, pictured: PictureCredits? = null): Pair<HomeExtras, List<String>> {
   val snap = state.snapshot
   val bySea = BlockFamily.Sea in look.families || BlockFamily.Surf in look.families
   val seaBlocks = look.drawn.filter { it.family == BlockFamily.Sea || it.family == BlockFamily.Surf }
@@ -429,7 +429,9 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
   val credits =
     listOfNotNull(
       beach?.let { SeaBoard.credits(it) },
-      area?.takeIf { top != null || foot != null || bulletin != null }?.let { NearbyBoard.skiCredit(bulletin?.attribution, null, (top ?: foot)?.provider) },
+      pictured?.sea,
+      if (top != null || foot != null || bulletin != null || pictured?.mountain == true) NearbyBoard.skiCredit(bulletin?.attribution, pictured?.snow, (top ?: foot)?.provider ?: pictured?.weather) else null,
     )
+      .distinct()
   return extras to credits
 }

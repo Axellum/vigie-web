@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -43,11 +45,17 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
@@ -57,6 +65,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -66,16 +75,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import fr.auxfilsdesidees.vigie.ui.board.StripEdge
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.semantics.onClick
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.ui.board.BeachStar
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.FamilyIcon
+import fr.auxfilsdesidees.vigie.ui.board.StripEdge
 import fr.auxfilsdesidees.vigie.ui.board.fs
 import fr.auxfilsdesidees.vigie.ui.board.toneOf
 import fr.auxfilsdesidees.vigie.ui.scene.Room
@@ -252,8 +256,14 @@ internal fun CoverPage(
       Modifier.fillMaxWidth().height(h.dp).drawBehind {
         val ink = CoverInk.Veil.copy(alpha = veil)
         drawRect(Brush.verticalGradient(listOf(ink, ink.copy(alpha = 0f)), startY = worded, endY = worded + shade))
-        // Beside the figures the weather goes down to the foot of the picture, on its left half.
-        if (size.beside) drawRect(Brush.horizontalGradient(listOf(ink, ink.copy(alpha = 0f)), endX = this.size.width * 0.6f), Offset(0f, worded))
+        // Beside the figures the weather goes down to the foot of the picture: the veil stays on its left half, coming as the other one goes, without an edge.
+        if (size.beside)
+          drawIntoCanvas {
+            it.saveLayer(this.size.toRect(), Paint())
+            drawRect(Brush.horizontalGradient(listOf(ink, ink.copy(alpha = 0f)), endX = this.size.width * 0.6f))
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = worded, endY = worded + shade), blendMode = BlendMode.DstIn)
+            it.restore()
+          }
       }
     )
     Column {
