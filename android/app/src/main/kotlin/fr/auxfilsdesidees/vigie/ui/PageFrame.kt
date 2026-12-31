@@ -142,8 +142,18 @@ internal fun BoxScope.BarPlates(scroll: ScrollState, underButtons: Boolean = tru
   PhoneSize { Plates(scroll, underButtons) }
 }
 
-/** Where a plate stands under the top of the screen, for a status bar [top] dp high; null when it is too low to hold a clock (hidden, or a window of its own). */
-internal fun plateTop(top: Float): Float? = if (top >= 20f) maxOf(0f, (top - PLATE) / 2 + 1) else null
+/** The two plates at the top (dp): how far under the top of the screen, how far from its sides, and how wide the left one and the right one are. */
+internal data class TopPlates(val y: Float, val side: Float, val left: Float, val right: Float)
+
+/**
+ * The plates for a status bar [top] dp high; null when it is too low to hold a clock (hidden, or a window of its own). The low bar of a screen with
+ * square corners has its clock and its icons close to the sides, all on the right on the older phones; the high one of a screen with a camera in it has them further in.
+ */
+internal fun topPlates(top: Float): TopPlates? {
+  if (top < 20f) return null
+  val y = maxOf(0f, (top - PLATE) / 2 + 1)
+  return if (top <= 28f) TopPlates(y, side = 4f, left = 62f, right = 104f) else TopPlates(y, side = 14f, left = 62f, right = 88f)
+}
 
 @Composable
 private fun BoxScope.Plates(scroll: ScrollState, underButtons: Boolean) {
@@ -155,10 +165,10 @@ private fun BoxScope.Plates(scroll: ScrollState, underButtons: Boolean) {
   val foot = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
   val ground = VigieColors.Sheet.copy(alpha = 0.88f)
   val shape = RoundedCornerShape(50)
-  plateTop(top.value)?.let { y ->
+  topPlates(top.value)?.let { at ->
     val moved = Modifier.graphicsLayer { alpha = (scroll.value / PLATE_IN.dp.toPx()).coerceIn(0f, 1f) }
-    Box(Modifier.align(Alignment.TopStart).absolutePadding(left = 14.dp + left, top = y.dp).size(62.dp, PLATE.dp).then(moved).background(ground, shape))
-    Box(Modifier.align(Alignment.TopEnd).absolutePadding(right = 14.dp + right, top = y.dp).size(88.dp, PLATE.dp).then(moved).background(ground, shape))
+    Box(Modifier.align(Alignment.TopStart).absolutePadding(left = at.side.dp + left, top = at.y.dp).size(at.left.dp, PLATE.dp).then(moved).background(ground, shape))
+    Box(Modifier.align(Alignment.TopEnd).absolutePadding(right = at.side.dp + right, top = at.y.dp).size(at.right.dp, PLATE.dp).then(moved).background(ground, shape))
   }
   // The thin bar of the gestures reads over anything and is at most 32 dp high; three buttons have 48.
   if (underButtons && foot > 32.dp) {

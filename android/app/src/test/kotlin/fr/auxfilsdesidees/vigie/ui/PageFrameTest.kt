@@ -58,9 +58,10 @@ class PageFrameTest {
 
   @Test
   fun the_plates_stand_behind_any_clock_and_nowhere_without_one() {
-    assertEquals(0f, plateTop(24f)!!, 0f)
-    assertEquals(8.5f, plateTop(41f)!!, 0f)
-    assertNull(plateTop(0f))
+    // The low bar of an older phone, its clock at the far right; a bar with a camera in it, whose clock and icons are further in.
+    assertEquals(TopPlates(0f, 4f, 62f, 104f), topPlates(24f))
+    assertEquals(TopPlates(8.5f, 14f, 62f, 88f), topPlates(41f))
+    assertNull(topPlates(0f))
   }
 
   @Test
