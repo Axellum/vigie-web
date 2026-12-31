@@ -357,7 +357,7 @@ object DetailsBoard {
     val blown = gust?.takeIf { it.strong && tile?.dry == true && sky == null && likely == null }?.text
     val head = storm?.head ?: blown ?: rain
     val rainLine = listOfNotNull(rain?.takeIf { it != head }, how?.trim()?.takeIf { it.isNotEmpty() }).ifEmpty { null }?.joinToString(" · ")
-    val perhaps = likely?.takeIf { tile?.dry != true }?.let { possible(p, it) }
+    val perhaps = likely?.takeIf { tile?.dry != true }?.let { possible(p, it, runs.getOrNull(1)?.takeIf { r -> r.wet }?.from) }
     val lines = listOfNotNull(storm?.sub?.takeIf { it.isNotEmpty() }, rainLine?.replaceFirstChar { it.uppercase() }, perhaps, if (storm == null) stormLine(p, now) else null, gust?.text)
     // Said already by the rain itself, a hail or a freezing rain is not said again.
     val said = "$head $rainLine".lowercase(Locale.FRENCH)
@@ -373,9 +373,10 @@ object DetailsBoard {
     return if (kind !in KIND || kind in HomeBoard.SNOWY || kind in setOf("rain", "drizzle", "freezing", "hail")) null else kindWord(kind).lowercase(Lang.pick(Locale.FRENCH, Locale.ENGLISH))
   }
 
-  /** « Pluie possible (77 %) de 17 h à 20 h »: the hours where rain is likely without an amount. */
-  private fun possible(p: PointNow, l: HomeBoard.Likely): String {
+  /** « Pluie possible (77 %) de 17 h à 20 h »: the hours where rain is likely without an amount; « dès 17 h » when they lead to the rain said before, that starts at [next]. */
+  private fun possible(p: PointNow, l: HomeBoard.Likely, next: Long?): String {
     val span = "(${l.pct.roundToInt()}$NBSP%)"
+    if (l.to == next) return Lang.pick("Pluie possible $span dès ${HomeBoard.hm(l.from, p.utcOffsetS)}", "Rain possible $span from ${HomeBoard.hm(l.from, p.utcOffsetS)}")
     return Lang.pick("Pluie possible $span de ${HomeBoard.hm(l.from, p.utcOffsetS)} à ${HomeBoard.hm(l.to, p.utcOffsetS)}", "Rain possible $span ${HomeBoard.hm(l.from, p.utcOffsetS)}–${HomeBoard.hm(l.to, p.utcOffsetS)}")
   }
 
@@ -531,7 +532,14 @@ object DetailsBoard {
       if (last == null) falls += Fall(x(from) + 1.5f, s.precipitation?.takeIf { it != "none" }, mm, rate) else falls[falls.size - 1] = last.copy(mm = last.mm + mm, rate = maxOf(last.rate, rate))
       wetTo = to
     }
-    return Near(q.title.substringBefore(" · "), source, q, radarTo, bars, amountLabels(falls, w))
+    // After « grêle : », its word without the hail again.
+    val hail =
+      when (p.shortTerm?.hailLevel) {
+        "hail" -> Lang.pick("possible", "possible")
+        "small_hail" -> Lang.pick("petite, possible", "small, possible")
+        else -> q.hail
+      }
+    return Near(q.title.substringBefore(" · "), source, q.copy(hail = hail), radarTo, bars, amountLabels(falls, w))
   }
 
   /** What opens at a touch under the 48 hours of a place that is not calm: the rain by periods, the sunshine of the days. */

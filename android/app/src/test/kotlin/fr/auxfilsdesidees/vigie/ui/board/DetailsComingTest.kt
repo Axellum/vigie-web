@@ -231,6 +231,19 @@ class DetailsComingTest {
   }
 
   @Test
+  fun `a rain only likely that leads to the one announced says when it may start, not until when`() {
+    val p = point(rain = null, short = quarters { if (it in 8..11) 0.2 else 0.0 }, hours = hours().map { if (it.timeUtc == hour + 3600) it.copy(rainProbabilityPct = 61.0) else it }).copy(weatherCode = 73)
+    val said = DetailsBoard.coming(p, now)!!.lines.single { "possible" in it }
+    assertEquals("Pluie possible (61$nb%) dès 13${nb}h", said)
+  }
+
+  @Test
+  fun `the hail under the drawing is not named twice`() {
+    fun word(level: String) = DetailsBoard.near(wet.copy(shortTerm = quarters(level) { if (it < 7) 0.6 else 0.0 }), now, w)!!.quarter.hail
+    assertEquals(listOf("possible", "petite, possible", "non"), listOf("hail", "small_hail", "none").map(::word))
+  }
+
+  @Test
   fun `the wind of now hides no stronger gust to come`() {
     val p = point(gust = 55.0, short = quarters { 0.0 }.let { s -> s.copy(steps = s.steps.map { it.copy(gustKmh = 30.0) }) }, hours = hours(gust = { if (it == 3) 62.0 else 20.0 }))
     assertEquals("Rafales de 62$kmh vers 15${nb}h", DetailsBoard.coming(p, now)!!.title)
