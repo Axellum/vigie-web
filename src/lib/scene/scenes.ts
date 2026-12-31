@@ -35,7 +35,10 @@ export interface SceneOf {
 	file: string;
 	/** What stands in it: « La Meije ». */
 	subject: { fr: string; en: string };
-	/** The altitude of the village one sees in it (m): what falls there is what the drawing shows. */
+	/**
+	 * The altitude of the village one sees in it (m). High above the foot of its area it can have the snow of the summits; well under it
+	 * (Saint-Lary, Gavarnie) it still has what falls at that foot, the lowest place whose weather is read (`mountainFall`).
+	 */
 	villageM: number;
 }
 /** A mountain as the Android app draws it, from its file in `data/`. */

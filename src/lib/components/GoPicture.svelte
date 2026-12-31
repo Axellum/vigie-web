@@ -38,7 +38,7 @@
 
 	/** The drawing is painted this much larger than the picture, then reduced: at its size the clouds would show their grain. */
 	const FINER = 2;
-	/** A mountain is drawn no wider than on its page for its height: past it its land would end inside the picture. */
+	/** A place is drawn no wider than on its page for its height: past it its land would end inside the picture. */
 	const WIDEST = 7 / 4;
 
 	$effect(() => {
@@ -74,7 +74,7 @@
 				const on = document.createElement('canvas');
 				on.className = 'easel';
 				const { clientWidth: wide, clientHeight } = picture;
-				const high = peak ? Math.max(clientHeight, wide / WIDEST) : clientHeight;
+				const high = Math.max(clientHeight, wide / WIDEST);
 				on.style.cssText = `width:${FINER * wide}px;height:${FINER * high}px`;
 				picture.after(on);
 				easel = on;

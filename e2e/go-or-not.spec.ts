@@ -678,6 +678,24 @@ for (const [name, say] of [
 		await expect(block.locator('img')).toHaveCount(0);
 	});
 
+test('the drawn beach goes from one side of a wide block to the other', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await open(page);
+	const canvas = page.getByTestId('go-beach').locator('canvas.shown');
+	await expect(canvas).toBeVisible({ timeout: 15_000 });
+	// Past the end of its land a drawing is bare: one flat colour, down to the bottom. The sea, the sand and the houses have many.
+	const colours = await canvas.evaluate((drawn: HTMLCanvasElement) => {
+		const { width, height } = drawn,
+			g = drawn.getContext('2d')!,
+			[w, h] = [Math.round(width * 0.08), Math.round(height * 0.2)];
+		return [0, width - w].map((x) => {
+			const { data } = g.getImageData(x, height - h, w, h);
+			return new Set(Array.from({ length: w * h }, (_, i) => data.slice(4 * i, 4 * i + 3).join())).size;
+		});
+	});
+	for (const side of colours) expect(side).toBeGreaterThan(50);
+});
+
 test('a reader who saves data keeps a still picture', async ({ page }) => {
 	await page.addInitScript(() =>
 		Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true })
