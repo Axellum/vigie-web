@@ -112,6 +112,7 @@ internal class TownsOnMap(private val view: MapView, private val map: MapLibreMa
           }
         }
         launch { model.followed.collect { if (ready) ranks.trySend(Unit) } }
+        launch { model.slopes.collect { if (ready) ranks.trySend(Unit) } }
         launch { model.sea.collect { if (ready) ranks.trySend(Unit) } }
       }
     } finally {
@@ -162,15 +163,16 @@ internal class TownsOnMap(private val view: MapView, private val map: MapLibreMa
     val now = model.state.value
     val followed = model.followed.value
     val places = model.extraPlaces.value
+    val slopes = model.slopes.value
     val sea = model.sea.value
     val list =
       withContext(Dispatchers.Default) {
-        TownPool.rank(KeptPills.merge(known, followed, places), sea) { t -> TownPicker.roomWidth(now.readingOf(t), t.name, t.kind) + if (t.kept != null) KeptPills.STAR_ROOM else 0f }
+        TownPool.rank(KeptPills.merge(known, followed, places, slopes), sea) { t -> TownPicker.roomWidth(now.readingOf(t), t.name, t.kind) + if (t.star) KeptPills.STAR_ROOM else 0f }
       }
     pool.rankedAs(list, version)
     ready = true
     // Changed while they were ranked: ranked again with them.
-    if (followed != model.followed.value || sea !== model.sea.value || (followed.isNotEmpty() && places !== model.extraPlaces.value)) ranks.trySend(Unit)
+    if (followed != model.followed.value || slopes != model.slopes.value || sea !== model.sea.value || (followed.isNotEmpty() && places !== model.extraPlaces.value)) ranks.trySend(Unit)
     lay()
   }
 

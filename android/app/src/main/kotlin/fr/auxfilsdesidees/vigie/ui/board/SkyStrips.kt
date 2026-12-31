@@ -190,6 +190,13 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
   val peaks: List<SkyLabel> = (first.peaks + rest.peaks).distinctBy { it.x.roundToInt() }
   val moonDegrees: List<SkyLabel> = (first.moonDegrees + rest.moonDegrees).distinctBy { it.x.roundToInt() }
 
+  /** The graduations of the band at its left edge, but where the height of the sun or of a moon is written there. */
+  val graduations: List<SkyLabel> =
+    first.graduations.map { (deg, y) -> SkyLabel(6f, y - 2, "$deg°", 7.5f * g.u, Color.White.copy(alpha = 0.6f)) }.filter { l ->
+      fun meets(x: Float, wide: Float, o: SkyLabel) = x < l.x + 14 * g.u && x + wide > l.x && o.baseline - o.size < l.baseline && o.baseline > l.baseline - l.size
+      peaks.none { meets(it.x - 12, 24f, it) } && moonDegrees.none { meets(it.x - 1, 22f, it) }
+    }
+
   /** The headers, coloured by the sunshine of their hour; the first says the time of now, the first hour of a day its name. */
   val heads: List<Color> = list.map { headGlass(hourSun(m, it.ts)) }
   val newDay: List<Boolean> = list.mapIndexed { i, x -> i > 0 && HomeBoard.localDay(x.ts, p.utcOffsetS) != HomeBoard.localDay(list[i - 1].ts, p.utcOffsetS) }
@@ -333,7 +340,7 @@ internal fun DrawScope.drawSkyHoursTop(tm: TextMeasurer, h: SkyHoursPlan, pal: B
   // The heights of the sun and the moon in degrees, and the graduations of the band (the first case's: its left edge).
   h.peaks.forEach { skyLabel(tm, it) }
   h.moonDegrees.forEach { skyLabel(tm, it, align = -1) }
-  h.first.graduations.forEach { (deg, y) -> skyLabel(tm, SkyLabel(6f, y - 2, "$deg°", 7.5f * h.g.u, Color.White.copy(alpha = 0.6f)), align = -1) }
+  h.graduations.forEach { skyLabel(tm, it, align = -1) }
   h.wm2?.let { skyLabel(tm, "${it.roundToInt()}${NB}W/m²", 7f, h.base - 15, 11f, SkyColours.gold, align = -1) }
   if (h.mm0 >= 0.05) skyLabel(tm, HomeBoard.mmText(h.mm0), h.w1 - 6, h.base - h.band + 1, 11f, h.rainInk0(pal), align = 1)
   h.amounts.forEach { (x, mm) -> skyLabel(tm, HomeBoard.mmText(mm), x, h.base - 15, 11f, h.rainInk(pal, mm)) }

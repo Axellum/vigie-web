@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui.map
 
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Geo
+import fr.auxfilsdesidees.vigie.data.MapPin
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownPlace
@@ -9,6 +10,8 @@ import fr.auxfilsdesidees.vigie.data.TownWeather
 import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.pow
 
 /**
  * The followed places among the towns' pills of the map, by the rule of the site (`keptPlaces.ts`): one place, one pill. A followed
@@ -26,6 +29,9 @@ internal object KeptPills {
   private const val NODE_KM = 0.8
   /** Under another name this near the middle of a ski area, it is in it: its pill has the snow, the ski area keeps its own. */
   private const val IN_SKI_AREA_KM = 3.0
+
+  /** How far from its point a pill and the name under it go, dp: a star this near lies over them. */
+  private const val OVER_DP = 60.0
 
   /** Before every town of the base map ([TownPicker.candidate]). */
   private const val ORDER = -20_000.0
@@ -76,10 +82,12 @@ internal object KeptPills {
 
   /**
    * What is [known] with the [followed] places before it, each in the stead of the one it was followed at. That one is looked for in
-   * [places] too, every beach and ski area: the middle of a ski area can be out of view while its village is not.
+   * [places] too, every beach and ski area: the middle of a ski area can be out of view while its village is not. The ski areas of
+   * [slopes], followed themselves, have the star on their own pill.
    */
-  fun merge(known: List<TownPool.Known>, followed: List<FollowedPlace>, places: List<TownPlace>): List<TownPool.Known> {
-    if (followed.isEmpty()) return known
+  fun merge(known: List<TownPool.Known>, followed: List<FollowedPlace>, places: List<TownPlace>, slopes: Set<String> = emptySet()): List<TownPool.Known> {
+    fun starred(k: TownPool.Known) = if (k.town.kind == TownKind.SkiArea && k.town.placeId in slopes) k.copy(town = k.town.copy(starred = true)) else k
+    if (followed.isEmpty()) return if (slopes.isEmpty()) known else known.map(::starred)
     val towns = known.map { it.town }.filter { it.kind == TownKind.Town }
     val gone = HashSet<String>()
     val own =
@@ -118,7 +126,27 @@ internal object KeptPills {
           )
         TownPool.Known(town, from = TownWeather.MIN_ZOOM, tile = TownWeather.MIN_ZOOM)
       }
-    return own + known.filter { it.town.id !in gone }
+    return own + known.filter { it.town.id !in gone }.map(::starred)
+  }
+
+  /**
+   * The ski areas among [followedAreas] whose star is already on the map: at the corner of their own pill, or on the pill or the label
+   * of the followed place of their name, where their own point falls on it. A second star there lay over that name. Closer to the
+   * map the two part, and that place can be out of the screen: the area has its star again.
+   */
+  fun marked(followedAreas: List<MapPin>, followed: List<FollowedPlace>, s: TownWeatherModel.State): Set<String> {
+    if (followedAreas.isEmpty()) return emptySet()
+    val pills = if (s.on && s.near) s.towns.filter { it.star && s.readingOf(it) != null } else emptyList()
+    val labels = labelled(followed, s).map { it.place }
+    val scale = 2.0.pow(s.zoom)
+    fun over(a: MapPin, lat: Double, lon: Double) =
+      hypot(TownPool.worldX(lon) - TownPool.worldX(a.lon), TownPool.worldY(lat) - TownPool.worldY(a.lat)) * scale <= OVER_DP
+    return followedAreas
+      .filter { a ->
+        pills.any { it.placeId == a.id && (it.starred || sameName(it.name, a.name)) && over(a, it.lat, it.lon) } ||
+          labels.any { sameName(it.name, a.name) && Geo.km(it.lat, it.lon, a.lat, a.lon) <= SAME_NAME_KM && over(a, it.lat, it.lon) }
+      }
+      .mapTo(HashSet()) { it.id }
   }
 
   /** The beach or the ski area [followed] stands for: that of its pill, else, while it has none, what it would be without a town known. */

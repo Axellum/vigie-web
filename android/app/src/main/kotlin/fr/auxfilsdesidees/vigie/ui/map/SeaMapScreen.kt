@@ -541,11 +541,15 @@ fun SeaMapScreen(
   // The radar's bar goes with its images: they do not run on unseen.
   LaunchedEffect(alone) { if (alone) viewModel.weather.pause() }
   val ski = ui.activity == MapActivity.Ski
-  LaunchedEffect(style, ui.pins, ski, keptNearby, alone) {
-    style?.let { MapLayers.show(it, if (alone || !ski) emptyList() else ui.pins, keptNearby.toSet(), context) }
-  }
   // A followed place is a pill among the towns', and has its label while it has none (KeptPills).
   val marked = if (alone) emptyList() else followedPlaces
+  // The star of a ski area is on its pill, or on that of the followed place of its name; at its point where neither is there.
+  val slopes = if (alone || !ski) emptySet() else keptNearby.toSet()
+  LaunchedEffect(slopes) { viewModel.townWeather.slopes.value = slopes }
+  val starred = remember(ui.pins, slopes, marked, towns) { KeptPills.marked(ui.pins.filter { it.id in slopes }, marked, towns) }
+  LaunchedEffect(style, ui.pins, ski, slopes, starred, alone) {
+    style?.let { MapLayers.show(it, if (alone || !ski) emptyList() else ui.pins, slopes, starred, context) }
+  }
   LaunchedEffect(marked) { viewModel.townWeather.followed.value = marked }
   // The beaches of the sea: laid out once for the whole coast, then drawn by the zoom.
   val beaches = if (alone || ski) emptyList() else ui.pins

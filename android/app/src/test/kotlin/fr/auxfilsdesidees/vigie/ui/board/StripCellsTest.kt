@@ -67,6 +67,23 @@ class StripCellsTest {
       }
     }
 
+  /** The height of the sun or of a moon, the graduations and the highest of a day: none is written over another, at any hour. */
+  @Test
+  fun `the degrees of the drawn sky never lie one over the other`() {
+    var gone = 0
+    for (h in 0..23) for (lat in listOf(48.85, 43.7, 36.0)) for (lon in listOf(-6.0, -3.0, 0.0, 3.0, 6.0)) {
+      val t = now + h * 3600L
+      val sky = SkyHoursPlan.of(p.copy(serverUtc = t, lat = lat, lon = lon), t, w, HomeLook.DEFAULT) ?: continue
+      fun box(l: SkyLabel, left: Float) = DayCurve.Box(left, l.baseline - l.size, 0.55f * l.size * l.text.length, l.size)
+      val heights = sky.peaks.map { box(it, it.x - 0.275f * it.size * it.text.length) } + sky.moonDegrees.map { box(it, it.x) }
+      for (g in sky.graduations.map { box(it, it.x) }) for (o in heights) assertTrue("$h h, $lat, $lon", g.x + g.w <= o.x || o.x + o.w <= g.x || g.y + g.h <= o.y || o.y + o.h <= g.y)
+      val noons = sky.peaks.map { it.x }.sorted()
+      assertTrue("$h h, $lat, $lon: a noon twice", noons.zipWithNext().all { (a, b) -> b - a > 60 })
+      gone += sky.first.graduations.size - sky.graduations.size
+    }
+    assertTrue("no graduation gives way", gone > 0)
+  }
+
   /**
    * The bounds of the card at work in the cells (the review of 2026-12-20: they were held by no test): at each bound a figure takes
    * the colour of its step, just under it the colour of the step under; the gust of the classic hours from 5 km/h above its wind

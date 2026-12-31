@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 /**
  * A town, beach or ski area in view, the most important first. [id] is its stable identifier across map moves. A followed place among
  * them ([KeptPills]) has its key ([kept]), the beach or the ski area it stands for ([of], whose tide or snow it has) and the point of
- * the town of its name, which the base map stops writing ([hides]).
+ * the town of its name, which the base map stops writing ([hides]). [starred]: a ski area followed itself, whose own pill has the star.
  */
 data class TownInView(
   val id: String,
@@ -42,7 +42,12 @@ data class TownInView(
   val of: String? = null,
   val hides: Pair<Double, Double>? = null,
   val city: Boolean = false,
+  val starred: Boolean = false,
 ) {
+  /** Whether its pill has a star at its corner. */
+  val star: Boolean
+    get() = kept != null || starred
+
   val cell: TownCell = TownWeather.cellOf(lat, lon)
 }
 
@@ -144,6 +149,8 @@ class TownWeatherModel(
   val extraPlaces: StateFlow<List<TownPlace>> = _extraPlaces.asStateFlow()
   /** The followed places the map marks, each a pill of its own ([KeptPills]); none while the tides are drawn alone. */
   val followed = MutableStateFlow<List<FollowedPlace>>(emptyList())
+  /** The ski areas followed, by their id, while the map shows those: their own pills have the star. */
+  val slopes = MutableStateFlow<Set<String>>(emptySet())
   /** The pills of the beaches of the sea, which the towns leave their room ([TownPool.rank]). */
   internal val sea = MutableStateFlow<List<SpotPill>>(emptyList())
   private val extraRead = HashSet<TownKind>()

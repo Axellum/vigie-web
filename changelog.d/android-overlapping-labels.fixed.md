@@ -1,0 +1,1 @@
+- Android app: figures and marks no longer lie one over the other. The height of the 0 °C line and those of the avalanche bulletin in the mountain section, the total of the rain and the lowest temperature of the Hours page, the star of a followed ski area and its name on the map, "now" and the first rain in Details, the degrees of the sun and their scale in the drawn sky.

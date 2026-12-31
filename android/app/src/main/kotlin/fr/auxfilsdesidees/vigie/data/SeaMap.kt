@@ -254,9 +254,9 @@ object SeaMap {
   /**
    * The pins as GeoJSON for the map: a point each, with its id, its band (the colour of its dot), its rank (the lower is
    * placed first where labels would touch), the name of its label's picture when it has one, and `followed` for the spots
-   * in [followed] (a star in place of the dot).
+   * in [followed] (a star in place of the dot), `marked` for those of them whose star is already on a pill (neither).
    */
-  fun features(pins: List<MapPin>, followed: Set<String> = emptySet()): String =
+  fun features(pins: List<MapPin>, followed: Set<String> = emptySet(), marked: Set<String> = emptySet()): String =
     collection(
       pins.map { p ->
         point(
@@ -268,6 +268,7 @@ object SeaMap {
             put("rank", JsonPrimitive(p.rank))
             labelKey(p)?.let { put("label", JsonPrimitive(it)) }
             if (p.id in followed) put("followed", JsonPrimitive(true))
+            if (p.id in marked) put("marked", JsonPrimitive(true))
           },
         )
       }

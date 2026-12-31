@@ -40,6 +40,7 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngQuad
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.all
 import org.maplibre.android.style.expressions.Expression.any
 import org.maplibre.android.style.expressions.Expression.color
 import org.maplibre.android.style.expressions.Expression.concat
@@ -255,7 +256,7 @@ internal object MapLayers {
     )
     style.addLayer(
       SymbolLayer(STARS, PINS)
-        .withFilter(has("followed"))
+        .withFilter(all(has("followed"), not(has("marked"))))
         .withProperties(iconImage(concat(literal(STAR), toString(get("band")))), iconAllowOverlap(true), iconIgnorePlacement(true))
     )
     // The ports of the map of the tides: a point each, and beside it the label of those TidePins has found room for.
@@ -484,8 +485,8 @@ internal object MapLayers {
     }
   }
 
-  /** The ski areas of the activity « Ski », a star on the [followed] ones; the label pictures not drawn yet are drawn once. */
-  fun show(style: Style, pins: List<MapPin>, followed: Set<String>, context: Context) {
+  /** The ski areas of the activity « Ski », a star on the [followed] ones but those [marked] by a pill; the label pictures not drawn yet are drawn once. */
+  fun show(style: Style, pins: List<MapPin>, followed: Set<String>, marked: Set<String>, context: Context) {
     val metrics = context.resources.displayMetrics
     val missing = HashMap<String, Bitmap>()
     for (pin in pins) {
@@ -493,7 +494,7 @@ internal object MapLayers {
       if (key !in missing && style.getImage(key) == null) missing[key] = PinLabel.draw(pin, metrics.density, metrics.densityDpi)
     }
     if (missing.isNotEmpty()) style.addImages(missing)
-    style.getSourceAs<GeoJsonSource>(PINS)?.setGeoJson(SeaMap.features(pins, followed))
+    style.getSourceAs<GeoJsonSource>(PINS)?.setGeoJson(SeaMap.features(pins, followed, marked))
   }
 
   /** The followed places that have no pill among the towns' ([KeptPills.labelled]): a label each, with a star and the name. */
@@ -599,7 +600,7 @@ internal object MapLayers {
     // A followed place has its label until its weather is read ([KeptPills.labelled]).
     val list = pills.orEmpty().filter { it.reading != null || it.town.kept == null }
     val drawn = townImages.getOrPut(style) { HashSet() }
-    val needed = list.associateBy { TownWeather.pillKey(it.reading, it.town.name, it.town.kind, it.mark, it.town.kept != null) }
+    val needed = list.associateBy { TownWeather.pillKey(it.reading, it.town.name, it.town.kind, it.mark, it.town.star) }
     val missing = needed - drawn
     val pictures =
       if (missing.isEmpty()) emptyMap()
