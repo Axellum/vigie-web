@@ -558,6 +558,22 @@ internal object DrawnScenes {
     return Lang.pick("$here, $up en haut", "$here, $up up high")
   }
 
+  /** The code of the sky at the top as [wordsThere] says it: one of a fall that did not come is overcast, a fall its code does not say is that fall. */
+  fun topCode(h: MountainSection.Hour): Int? {
+    val ends = MountainSection.falling(h)
+    val fallen = ends.top
+    val code = h.topCode
+    return when {
+      !ends.topKnown || SceneWeather.storms(code) -> code
+      fallen == null -> if (SceneWeather.falls(code)) OVERCAST else code
+      SceneWeather.falls(code) && SceneWeather.snows(code) == fallen.snow -> code
+      else -> if (fallen.snow) SNOWS else RAINS
+    }
+  }
+
+  private const val SNOWS = 73
+  private const val RAINS = 63
+
   /** The words of the end read; null, its sky is not known. */
   private fun wordsThere(h: MountainSection.Hour?, atFoot: Boolean): String? {
     val code = codeOn(h, atFoot)

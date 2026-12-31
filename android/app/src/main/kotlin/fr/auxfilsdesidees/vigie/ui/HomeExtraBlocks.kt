@@ -140,7 +140,7 @@ private fun followedCard(place: FollowedPlace, choices: Choices, now: Long, near
 }
 
 /**
- * What « J'y vais ou pas ? » answers on the page of a [beach]: as the Accueil when [place] is at one, else from the weather and the warnings of that
+ * What « J'y vais ou pas ? » answers on the page of a [beach]: as the Accueil when [place] is at that one ([GoOrNot.sameShore]), else from the weather and the warnings of that
  * very beach, read as often as on the Accueil. Null while they are read, and where its position is not known.
  */
 @Composable
@@ -148,12 +148,16 @@ internal fun beachGo(state: HomeState.Ready, place: FollowedPlace, beach: Beach,
   val base = nearby.baseUrl
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val around = NearbyReader.beaches(base, place.place.lat, place.place.lon)
-  LaunchedEffect(around) { nearby.ask(around, 24 * 60 * MIN, NearbyParser::beaches) }
-  val list = reads[around.first]
-  val here = remember(state, place.place, list, now) { GoBlock.beach(state.snapshot, place.place, list.of<Catalogue<NearBeach>>()?.items.orEmpty(), state.warningsFailed, now) }
   val lat = beach.spot.lat
   val lon = beach.spot.lon
-  if (here == null && (list.waiting || lat == null || lon == null)) return null
+  val near = GoOrNot.sameShore(place.place, lat, lon)
+  LaunchedEffect(around, near) { if (near) nearby.ask(around, 24 * 60 * MIN, NearbyParser::beaches) }
+  val list = reads[around.first]
+  val here =
+    remember(state, place.place, list, near, now) {
+      if (near) GoBlock.beach(state.snapshot, place.place, list.of<Catalogue<NearBeach>>()?.items.orEmpty(), state.warningsFailed, now) else null
+    }
+  if (here == null && (near && list.waiting || lat == null || lon == null)) return null
   val card =
     here
       ?: Place(name, requireNotNull(lat), requireNotNull(lon)).let { at ->
@@ -185,7 +189,7 @@ internal fun areaGo(place: FollowedPlace, area: SkiArea, kept: Boolean, snow: Sn
   val foot = reads[NearbyReader.height(base, area, area.footM).first]
   val bulletin = reads[NearbyReader.avalanches(base, area).first]
   val card = remember(told, top, foot, bulletin, reads[warnings.first], snow, below, now) { GoBlock.mountain(told, top, foot, bulletin, reads[warnings.first], DrawnScenes.snowFromM(snow, below), now) } ?: return null
-  return coverGo(card, NearbyBoard.shortName(area.name), card.offsetS ?: 0).let { CoverGo(it.words, it.spoken, SkiCover.saysDanger(card.answer)) }
+  return coverGo(card, NearbyBoard.shortName(area.name), card.offsetS ?: 0).let { CoverGo(it.words, it.spoken, SkiCover.saysDanger(card.answer, card.tomorrow, area, bulletin.of<AvalancheBulletin>())) }
 }
 
 /** An answer as a cover says it, with its day when it is not today. */

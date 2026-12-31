@@ -211,6 +211,7 @@ import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 import fr.auxfilsdesidees.vigie.ui.skiNotes
 import fr.auxfilsdesidees.vigie.ui.snowBelowAsk
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
+import fr.auxfilsdesidees.vigie.ui.theme.StatusBarInk
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.ui.waiting
 import fr.auxfilsdesidees.vigie.ui.wavesOf
@@ -518,13 +519,12 @@ fun SeaMapScreen(
   }
   // On the IGN's plan, light, the clock and the icons of the system's bars are drawn dark; as the theme again when the map closes.
   val view = LocalView.current
+  StatusBarInk(dark = ui.background == MapBackground.PlanIgn)
   DisposableEffect(ui.background, view) {
     val bars = view.context.activity()?.window?.let { WindowCompat.getInsetsController(it, view) }
     val light = ui.background == MapBackground.PlanIgn
-    bars?.isAppearanceLightStatusBars = light
     bars?.isAppearanceLightNavigationBars = light
     onDispose {
-      bars?.isAppearanceLightStatusBars = VigieColors.light
       bars?.isAppearanceLightNavigationBars = VigieColors.light
     }
   }

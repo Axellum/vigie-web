@@ -526,13 +526,7 @@ object NearbyBoard {
 
   /** « 16 remontées (4 télécabines, 8 télésièges, 4 téléskis) · 1 053 à 2 514 m · à 0,2 km ». */
   fun areaLine(a: SkiArea): String {
-    fun n(k: Int, one: String, many: String) = if (k <= 0) null else "$k ${if (k == 1) one else many}"
-    val kinds =
-      listOfNotNull(
-        n(a.gondolas, Lang.pick("télécabine", "gondola"), Lang.pick("télécabines", "gondolas")),
-        n(a.chairs, Lang.pick("télésiège", "chairlift"), Lang.pick("télésièges", "chairlifts")),
-        n(a.drags, Lang.pick("téléski", "drag lift"), Lang.pick("téléskis", "drag lifts")),
-      )
+    val kinds = liftKinds(a)
     val lifts =
       a.lifts?.takeIf { it > 0 }?.let { l ->
         val word = if (Lang.en) "lift${if (l > 1) "s" else ""}" else "remontée${if (l > 1) "s" else ""}"
@@ -545,10 +539,24 @@ object NearbyBoard {
         a.footM != null -> metres(a.footM)
         else -> null
       }
-    // The place on the area itself (its distance 0): « sur le domaine » rather than « à 0,0 km ».
-    val where = if (a.distanceKm < 0.05) Lang.pick("sur le domaine", "on the area") else Lang.pick("à ${km(a.distanceKm)}", "${km(a.distanceKm)} away")
-    return listOfNotNull(lifts, heights, where).joinToString(" · ")
+    return listOfNotNull(lifts, heights, away(a)).joinToString(" · ")
   }
+
+  /** « 4 télécabines, 8 télésièges, 4 téléskis · à 0,2 km »: what [areaLine] says that the tiles of a cover do not. */
+  fun areaRest(a: SkiArea): String = listOfNotNull(liftKinds(a).joinToString(", ").ifEmpty { null }, away(a)).joinToString(" · ")
+
+  private fun liftKinds(a: SkiArea): List<String> {
+    fun n(k: Int, one: String, many: String) = if (k <= 0) null else "$k ${if (k == 1) one else many}"
+    return listOfNotNull(
+      n(a.gondolas, Lang.pick("télécabine", "gondola"), Lang.pick("télécabines", "gondolas")),
+      n(a.chairs, Lang.pick("télésiège", "chairlift"), Lang.pick("télésièges", "chairlifts")),
+      n(a.drags, Lang.pick("téléski", "drag lift"), Lang.pick("téléskis", "drag lifts")),
+    )
+  }
+
+  /** The place on the area itself (its distance 0): « sur le domaine » rather than « à 0,0 km ». */
+  private fun away(a: SkiArea): String =
+    if (a.distanceKm < 0.05) Lang.pick("sur le domaine", "on the area") else Lang.pick("à ${km(a.distanceKm)}", "${km(a.distanceKm)} away")
 
   /** The level of the bulletin on the area: the higher of its foot and its top, the highest of the bulletin without heights. */
   fun areaLevel(a: SkiArea, b: AvalancheBulletin): Int? {
@@ -741,7 +749,7 @@ object NearbyBoard {
         else Lang.pick(" sur ce domaine. ", " on this area. ")
       )
     }
-    top?.let { snowAhead(it, now) }?.takeIf { (_, day) -> !covered || day != HomeBoard.localDay(now, offsetS) + 1 }?.let { (cm, day) ->
+    top?.let { snowAhead(it, now) }?.takeIf { (cm, day) -> !covered || cm < 0.1 || day != HomeBoard.localDay(now, offsetS) + 1 }?.let { (cm, day) ->
       val onDay = "${dayFull(day, HomeBoard.localDay(now, offsetS))}${if (a.topM != null) Lang.pick(" en haut", " at the top") else ""}"
       out +=
         Part(

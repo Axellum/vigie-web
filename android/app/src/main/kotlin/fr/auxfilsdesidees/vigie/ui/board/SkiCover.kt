@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.GoAnswer
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
@@ -10,6 +11,8 @@ import fr.auxfilsdesidees.vigie.ui.CoverFigure
 import fr.auxfilsdesidees.vigie.ui.CoverWeather
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.SceneWeather
 
 /**
  * What the cover of a ski area says, at the hour chosen on its ribbon ([MountainSection.Hour]; the first is the hour under way): the weather
@@ -17,28 +20,34 @@ import fr.auxfilsdesidees.vigie.ui.Words
  */
 internal object SkiCover {
   private const val NBSP = '\u00A0'
-  private const val SNOWS = 73
 
   /** « −6° », « Neige en haut », « en bas 3° et pluie ». [top], [foot]: the reads, whose temperature is that of now where [future] is not chosen. */
   fun weather(h: MountainSection.Hour, top: PointNow, foot: PointNow?, future: Boolean): CoverWeather {
     val ends = MountainSection.falling(h)
     val topC = if (future) h.topC else top.tempC ?: h.topC
     val footC = if (foot == null || foot === top) null else if (future) h.footC else foot.tempC ?: h.footC
-    val code = if (future) h.topCode else top.weatherCode ?: h.topCode
-    val falls = ends.top?.let(MountainSection::word)
-    val sky = falls?.let { Lang.pick("$it en haut", "$it up high") } ?: Words.weatherAt(code, h.day)
-    // Snow by its temperature, whatever the code: the icon says what the words say.
-    val icon = if (ends.top?.snow == true && HomeBoard.wmoKind(code) !in SNOWY) SNOWS else code
+    // As the drawing under it says the sky: no snow of a code alone where none falls, a storm before the snow it brings.
+    val code = DrawnScenes.topCode(h)
+    val falls = ends.top?.takeUnless { SceneWeather.storms(code) }?.let(MountainSection::word)
+    // « en haut » says the foot dry: not where what falls there is not known.
+    val dry = Words.weatherAt(code, h.day)
+    // The drawing has the sky of the village: where that of the top is another, both are said.
+    val village =
+      Words.weatherAt(h.footCode, h.day)?.takeIf { falls == null && dry != null && it != dry && footC != null && ends.footKnown && ends.foot == null && !SceneWeather.falls(h.footCode) }
+    val sky =
+      when {
+        falls != null -> if (footC == null || ends.footKnown) Lang.pick("$falls en haut", "$falls up high") else falls
+        village != null -> Lang.pick("$dry en haut", "$dry up high")
+        else -> dry
+      }
     val below = ends.foot?.let(MountainSection::word)?.replaceFirstChar { it.lowercaseChar() }
     val under =
       if (footC == null) emptyList()
       else
         listOf(Lang.pick("en bas ", "at the base ") to false, Units.deg(footC) to true) +
-          listOfNotNull(below?.let { Lang.pick(" et $it", " and $it") to false })
-    return CoverWeather(topC?.let { Units.deg(it) }, HomeBoard.wmoKind(icon)?.let { HomeBoard.atNight(it, h.day) }, sky, under)
+          listOfNotNull(below?.let { Lang.pick(" et $it", " and $it") to false }, village?.let { ", ${it.replaceFirstChar { c -> c.lowercaseChar() }}" to false })
+    return CoverWeather(topC?.let { Units.deg(it) }, HomeBoard.wmoKind(code)?.let { HomeBoard.atNight(it, h.day) }, sky, under)
   }
-
-  private val SNOWY = setOf(71, 73, 75, 77, 85, 86).mapNotNull(HomeBoard::wmoKind).toSet()
 
   /** The snow on the ground at the top, the snow of tomorrow there and the wind of the hour; the 0 °C where one of them is not known. */
   fun figures(h: MountainSection.Hour, top: PointNow, snow: SnowDepth?, now: Long, offsetS: Int): List<CoverFigure> =
@@ -107,6 +116,10 @@ internal object SkiCover {
     )
   }
 
-  /** Whether the answer of the cover says the danger of avalanche already: the sentence of the card leaves it out then. */
-  fun saysDanger(answer: GoAnswer?): Boolean = answer is GoAnswer.No && answer.why == GoAnswer.Why.Avalanche
+  /**
+   * Whether an answer says all the sentence of the card has on the danger of avalanche, which leaves it out then: the danger of today, and no
+   * other level than that of the [area] in the [bulletin].
+   */
+  fun saysDanger(answer: GoAnswer?, tomorrow: Boolean, area: SkiArea, bulletin: AvalancheBulletin?): Boolean =
+    answer is GoAnswer.No && answer.why == GoAnswer.Why.Avalanche && !tomorrow && bulletin != null && answer.level == NearbyBoard.areaLevel(area, bulletin) && answer.level == bulletin.maxLevel
 }

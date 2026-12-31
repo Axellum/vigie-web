@@ -110,7 +110,8 @@ internal fun SkiCoverPage(
       CoverChips(chips, selected, star, onSelect)
       CoverWeatherView(said)
     },
-    answer = go?.takeIf { !future }?.let { { CoverAnswer(it.words, it.spoken) } },
+    // The answer is for now; the danger of the day it told, which the sentence left to it, stays at the other hours.
+    answer = go?.let { if (future) it.danger() else it }?.let { { CoverAnswer(it.words, it.spoken) } },
     figures = { CoverFigures(figures) },
   ) {
     pages()
@@ -131,6 +132,7 @@ internal fun SkiCoverPage(
           val waiting = MountainSection.waiting(true, foot != null, false, reads.footFailed)
           val under = SectionCover(chosen, { chosen = it }) { hour ->
             TilesView(w, pal) { SkiCover.tiles(hour, area, snow, fromM, now, off, figures) }
+            Text(NearbyBoard.areaRest(area), color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
           }
           MountainSectionView(area.id, footM, topM, reads.hours, off, reads.bulletin, snow, now, w, pal, waiting, cover = under)
           SkiRest(area, top, foot, any, reads.bulletin, onBulletin, now, w, pal, snow, reads.hours)

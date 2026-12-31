@@ -13,9 +13,12 @@ import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaCover
 import fr.auxfilsdesidees.vigie.ui.board.SkiCover
+import fr.auxfilsdesidees.vigie.data.GoOrNot
+import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.ui.board.CoverGo
+import fr.auxfilsdesidees.vigie.ui.theme.StatusInks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -136,10 +139,81 @@ class CoverTest {
   }
 
   @Test
-  fun `only an answer given for the avalanches says their danger`() {
-    assertTrue(SkiCover.saysDanger(GoAnswer.No(GoAnswer.Why.Avalanche, 3)))
-    assertFalse(SkiCover.saysDanger(GoAnswer.Dry))
-    assertFalse(SkiCover.saysDanger(null))
-    assertNotNull(SkiCover.weather(hours[0], top, foot, false).kind)
+  fun `the sentence keeps that no snow is ahead, and leaves to the cover the snow of tomorrow alone`() {
+    val sentence = { days: List<Day> -> NearbyBoard.areaSentence(area, top.copy(days = days), foot, null, now, offset, covered = true).joinToString("") { it.text } }
+    fun day(date: String, cm: Double) = Day(date, 3, -9.0, -2.0, 0.0, snowfallCm = cm)
+    assertEquals("Pas de neige en vue d’ici six jours.", sentence(listOf(day("2026-12-21", 0.0), day("2026-12-22", 0.0))))
+    assertEquals("", sentence(listOf(day("2026-12-21", 9.0), day("2026-12-22", 0.0))))
+    assertEquals("De la neige en vue${nb}: 23${nb}cm mardi en haut.", sentence(listOf(day("2026-12-21", 9.0), day("2026-12-22", 23.0))))
+  }
+
+  @Test
+  fun `a code of snow without any snow is overcast, as the drawing says it`() {
+    val dry = hours.filter { it.topCode == 71 && it.topMm == 0.0 }
+    assertTrue(dry.isNotEmpty())
+    dry.forEach { assertTrue(SkiCover.weather(it, top, foot, true).sky!!.startsWith("Couvert")) }
+  }
+
+  @Test
+  fun `an overcast top over a clear village says both skies`() {
+    val h = hours[2].copy(topMm = 0.0, footMm = 0.0, topCode = 3, day = true)
+    assertEquals(listOf("−8°", "Couvert en haut", "en bas 0°, ciel clair"), said(SkiCover.weather(h.copy(footCode = 0), top, foot, true)))
+    assertEquals(listOf("−8°", "Couvert", "en bas 0°"), said(SkiCover.weather(h.copy(footCode = 3), top, foot, true)))
+  }
+
+  @Test
+  fun `a storm is told before the snow it brings, and snow is not said of the top alone where the foot is not known`() {
+    val h = hours[2]
+    assertEquals("Orage", SkiCover.weather(h.copy(topCode = 95), top, foot, true).sky)
+    assertEquals("Neige", SkiCover.weather(h.copy(footMm = null), top, foot, true).sky)
+  }
+
+  @Test
+  fun `the danger is left to the answer only when it says all of it, for today`() {
+    val level = NearbyBoard.areaLevel(area, bulletin)!!
+    val whole = bulletin.copy(maxLevel = level)
+    val no = GoAnswer.No(GoAnswer.Why.Avalanche, level)
+    assertTrue(SkiCover.saysDanger(no, false, area, whole))
+    assertFalse(SkiCover.saysDanger(no, true, area, whole))
+    assertFalse(SkiCover.saysDanger(no, false, area, bulletin.copy(maxLevel = level + 1)))
+    assertFalse(SkiCover.saysDanger(no, false, area, null))
+    assertFalse(SkiCover.saysDanger(GoAnswer.Dry, false, area, whole))
+  }
+
+  @Test
+  fun `at another hour the cover keeps the danger without the answer`() {
+    val words = GoWords.of(GoAnswer.No(GoAnswer.Why.Avalanche, 3), offset)
+    val danger = CoverGo(words, "", saysDanger = true).danger()!!
+    assertEquals(GoWords("", "Avalanches${nb}: 3 sur 5", "Surtout hors des pistes"), danger.words)
+    assertNull(CoverGo(words, "", saysDanger = false).danger())
+  }
+
+  @Test
+  fun `the answer of a place at a beach is not that of a spot of its page farther along the coast`() {
+    val hossegor = Place("Hossegor", 43.666, -1.441)
+    assertTrue(GoOrNot.sameShore(hossegor, 43.664, -1.443))
+    assertFalse(GoOrNot.sameShore(hossegor, 43.93, -1.37))
+    assertFalse(GoOrNot.sameShore(hossegor, null, null))
+  }
+
+  @Test
+  fun `the clock of the phone has the ink of the last page opened, whichever leaves first`() {
+    val cover = StatusInks.Ink(false)
+    val map = StatusInks.Ink(true)
+    assertTrue(StatusInks.dark(light = true))
+    StatusInks.add(cover)
+    assertFalse(StatusInks.dark(light = true))
+    StatusInks.add(map)
+    StatusInks.remove(cover)
+    assertTrue(StatusInks.dark(light = false))
+    StatusInks.remove(map)
+    assertFalse(StatusInks.dark(light = false))
+  }
+
+  @Test
+  fun `the cover speaks English`() {
+    LangRes.english()
+    assertEquals(listOf("−8°", "Snow up high", "at the base 0° and snow"), said(SkiCover.weather(hours[0], top, foot, false)))
+    assertEquals(listOf("Onshore wind", "High tide"), SeaCover.figures(beach, seaNow, offset).drop(1).map { it.key })
   }
 }

@@ -40,7 +40,13 @@ import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.ScenePicture
 
 /** The answer of « J'y vais ou pas ? » on a cover: its [words], and the same in one sentence; [saysDanger]: they tell the danger of avalanche. */
-internal class CoverGo(val words: GoWords, val spoken: String, val saysDanger: Boolean = false)
+internal class CoverGo(val words: GoWords, val spoken: String, val saysDanger: Boolean = false) {
+  /** The danger alone, « Avalanches : 3 sur 5, surtout hors des pistes », without the answer; null where it tells none. */
+  fun danger(): CoverGo? {
+    val said = words.line?.takeIf { saysDanger } ?: return null
+    return CoverGo(GoWords("", said, words.more), listOfNotNull(said, words.more).joinToString(". ") + ".", true)
+  }
+}
 
 /**
  * The Sea page under its cover: the drawing of the beach shown ([place]) at the top of the page, with the [head] of the page over it (given the

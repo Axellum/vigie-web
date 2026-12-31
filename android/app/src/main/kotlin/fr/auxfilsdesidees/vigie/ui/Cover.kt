@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -48,9 +49,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -65,7 +67,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.ui.board.BeachStar
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
@@ -75,9 +76,9 @@ import fr.auxfilsdesidees.vigie.ui.board.toneOf
 import fr.auxfilsdesidees.vigie.ui.scene.Room
 import fr.auxfilsdesidees.vigie.ui.scene.SceneAsk
 import fr.auxfilsdesidees.vigie.ui.scene.momentOf
+import fr.auxfilsdesidees.vigie.ui.theme.StatusBarInk
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
-import fr.auxfilsdesidees.vigie.ui.theme.findActivity
 
 /*
  * The cover of a page (chosen by the author on 31/12/2026, « le léger »): the landscape of the beach or of the ski area at the top of its
@@ -208,12 +209,7 @@ internal fun CoverPage(
     val past by remember(scroll, density, size) { derivedStateOf { scroll != null && scroll.value > with(density) { (h - Cover.CORNER - size.bar / 2).dp.toPx() } } }
     SideEffect { slot.past = past }
     // The clock and the icons of the phone are white over the picture, as its words; those of the theme again over the card.
-    val view = LocalView.current
-    DisposableEffect(past, view) {
-      val bars = view.context.findActivity()?.window?.let { WindowCompat.getInsetsController(it, view) }
-      bars?.isAppearanceLightStatusBars = past && VigieColors.light
-      onDispose { bars?.isAppearanceLightStatusBars = VigieColors.light }
-    }
+    StatusBarInk(dark = past && VigieColors.light)
   }
   Box(Modifier.fillMaxWidth()) {
     picture(h)
@@ -237,7 +233,9 @@ internal fun CoverPage(
         ) {
           Column(Modifier.onSizeChanged { worded = it.height.toFloat() }.padding(top = (maxOf(size.bar, 24f) + 2).dp, start = 14.dp, end = 14.dp)) { words() }
           if (answer != null) Box(Modifier.padding(horizontal = 14.dp)) { answer() }
-          Spacer(Modifier.weight(1f).heightIn(min = 60.dp))
+          // Some of the drawing is always free, however large the words are.
+          Spacer(Modifier.height(60.dp))
+          Spacer(Modifier.weight(1f))
           Box(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)) { figures() }
         }
       }
@@ -268,15 +266,22 @@ internal fun BoxScope.CoverPlates(slot: CoverSlot) {
   Box(Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = maxOf(y, 0.dp)).size(88.dp, 26.dp).then(shown).background(ground, RoundedCornerShape(50)))
 }
 
-/** The beaches or the ski areas of the page, one chip each on one row that slides; the one shown carries its [star]. */
+/** The beaches or the ski areas of the page, one chip each on one row that slides; the one shown carries its [star], and is brought in sight: nothing else names it. */
 @Composable
 internal fun CoverChips(tabs: List<String>, selected: Int, star: BeachStar?, onSelect: (Int) -> Unit) {
   val shape = RoundedCornerShape(50)
-  Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+  val slide = rememberScrollState()
+  var chosen by remember { mutableStateOf<IntRange?>(null) }
+  LaunchedEffect(chosen, slide.viewportSize) {
+    val at = chosen ?: return@LaunchedEffect
+    val seen = slide.viewportSize
+    if (seen > 0) if (at.first < slide.value || at.last - at.first > seen) slide.scrollTo(at.first) else if (at.last > slide.value + seen) slide.scrollTo(at.last - seen)
+  }
+  Row(Modifier.horizontalScroll(slide), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     tabs.forEachIndexed { i, label ->
       val on = i == selected
       Row(
-        Modifier.height(33.dp).clip(shape).background(if (on) CoverInk.Chosen else CoverInk.Button).border(1.dp, if (on) CoverInk.ChosenEdge else CoverInk.Edge, shape),
+        Modifier.then(if (on) Modifier.onPlaced { val x = it.positionInParent().x.toInt(); chosen = x..x + it.size.width } else Modifier).height(33.dp).clip(shape).background(if (on) CoverInk.Chosen else CoverInk.Button).border(1.dp, if (on) CoverInk.ChosenEdge else CoverInk.Edge, shape),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         val starred = star?.takeIf { on }
@@ -342,7 +347,7 @@ internal fun CoverAnswer(words: GoWords, spoken: String) {
     Text(
       buildAnnotatedString {
         append(words.head)
-        if (rest.isNotEmpty()) withStyle(SpanStyle(fontSize = fs(13.5f), fontWeight = FontWeight.Medium)) { append("  $rest") }
+        if (rest.isNotEmpty()) withStyle(SpanStyle(fontSize = fs(13.5f), fontWeight = FontWeight.Medium)) { append(if (words.head.isEmpty()) rest else "  $rest") }
       },
       fontSize = fs(18f),
       lineHeight = fs(21f),
