@@ -27,12 +27,22 @@ class IconCertaintyTest {
   }
 
   @Test
+  fun `the days of the home page carry it`() {
+    val p =
+      VigieParser.point(
+        """{"daily":[{"date":"2026-10-20","code":61,"tmin":5,"tmax":9,"icon_certainty":"low"},{"date":"2026-10-21","code":61,"tmin":5,"tmax":9,"icon_certainty":"high"}]}"""
+      )
+    val now = java.time.Instant.parse("2026-10-20T10:00:00Z").epochSecond
+    assertEquals(listOf(Unsure.Low, null), HomeBoard.days(p, now, 14).map { it.unsure })
+  }
+
+  @Test
   fun `a screen reader says it once the setting is on`() {
     val d = days("\"low\"", "\"high\"")
     val low = { Words.dayCell(20_000, d[0]) }
     assertFalse("sûre" in low())
     IconCertainty.shown = true
-    assertTrue(low().endsWith("icône pas sûre\u00A0: dans ce cas, elle a raison 1 fois sur 3"))
+    assertTrue(low().endsWith("icône pas sûre\u00A0: dans ce cas, elle a raison environ 1 fois sur 3"))
     assertFalse("sûre" in Words.dayCell(20_000, d[1]))
   }
 

@@ -457,8 +457,9 @@ object RainRate {
 }
 
 /**
- * How little the scenarios of the European model back the icon of a day (`icon_certainty`, `low` or `medium`): in such a case it proved
- * right [times] out of three on past days. An icon they back has none, nor one of which nothing is said.
+ * How little the scenarios of the European model back the icon of a day (`icon_certainty`, `low` or `medium`): in such a case an icon
+ * made from the single forecast of that model was right about [times] out of three over 47 days of one autumn (ADR 0151 of vigie-api).
+ * An icon they back has none, nor one of which nothing is said.
  */
 enum class Unsure(val key: String, val times: Int) {
   Low("low", 1),

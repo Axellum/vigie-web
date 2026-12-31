@@ -751,7 +751,7 @@
     <string name="look_details_full_hint">When off, one card says what comes in the next hours and one drawing shows the rain close by. When on, all of it stays: the rain until noon, the hour by 5 minutes, the quarter hours and the sunshine of the days.</string>
     <string name="look_certainty_title">On trial</string>
     <string name="look_certainty">Say when an icon is not certain</string>
-    <string name="look_certainty_hint">From the fourth day on, a small grey disc in the corner of the icon when few of the scenarios of the European model agree with it. In mainland France only, for now.</string>
+    <string name="look_certainty_hint">From four to thirteen days ahead, a small grey disc in the corner of the icon when fewer than three out of four scenarios of the European model agree with it. The “1 out of 3” and “2 out of 3” are rough figures, measured over a single autumn. In mainland France only.</string>
     <string name="look_sea_title">Sea page</string>
     <string name="look_sea_table">Table hour by hour</string>
     <string name="look_sea_table_hint">On the Beach and Wind tabs, each hour in figures: the wind, the gusts, the waves and the tide, with the air and the rain on Beach, the direction of the wind on Wind. It follows the hour chosen on the ribbon.</string>

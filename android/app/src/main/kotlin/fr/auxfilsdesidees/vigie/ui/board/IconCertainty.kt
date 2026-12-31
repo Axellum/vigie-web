@@ -30,8 +30,8 @@ import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /*
- * The icon of a day that is not sure: a small grey disc cut into its corner, a third or two thirds full, as on the site
- * (`iconCertainty.ts`). The icon keeps its colours, and neither the icon nor its cell moves. On trial: off until it is turned on in the
+ * The icon of a day that is not sure: a small grey disc cut into its corner, a third or two thirds full.
+ * The icon keeps its colours, and neither the icon nor its cell moves. On trial: off until it is turned on in the
  * settings, and nothing to show while the API gives no `icon_certainty`.
  */
 internal object IconCertainty {

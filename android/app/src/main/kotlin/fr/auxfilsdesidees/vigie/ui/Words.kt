@@ -661,9 +661,9 @@ object Words {
       d?.iconUnsure?.takeIf { IconCertainty.shown }?.let(::iconUnsure),
     ).joinToString(", ")
 
-  /** « icône pas sûre\u00A0: dans ce cas, elle a raison 1 fois sur 3 », the words of the site. */
+  /** « icône pas sûre\u00A0: dans ce cas, elle a raison environ 1 fois sur 3 ». */
   fun iconUnsure(u: Unsure): String =
-    Lang.pick("icône pas sûre\u00A0: dans ce cas, elle a raison ${u.times} fois sur 3", "icon not certain: in such a case, it is right ${u.times} out of 3 times")
+    Lang.pick("icône pas sûre\u00A0: dans ce cas, elle a raison environ ${u.times} fois sur 3", "icon not certain: in such a case, it is right about ${u.times} out of 3 times")
 
   private fun String.lowercaseFirst(): String = replaceFirstChar { it.lowercase() }
 
