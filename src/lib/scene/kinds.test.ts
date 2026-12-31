@@ -7,8 +7,17 @@ import { BEACH_KIND_STYLES } from './beachKindStyles';
 import { readBeach } from './beachPaint';
 import { BEACH_STYLES } from './beachStyles';
 import { HORIZON, lookAt } from './coast';
-import { MOUNTAIN_KINDS, mountainItself, mountainKindOf, snowOnKind } from './mountainKinds';
+import { snowAbove, weatherOf } from './light';
+import {
+	MOUNTAIN_KINDS,
+	mountainItself,
+	mountainKindOf,
+	snowOnKind,
+	snowOnView,
+	weatherOnView
+} from './mountainKinds';
 import { readMountain } from './relief';
+import { SCENES } from './scenes';
 
 const DATA = new URL('./kinds/', import.meta.url);
 const file = (name: string) => {
@@ -163,7 +172,9 @@ describe('the mountain a ski area is given', () => {
 		['gentle', 'Le Revard', 45.674, 6.005, false],
 		['jura', 'Lélex', 46.295, 5.954, true],
 		['jura', 'Les Moussières', 46.314, 5.899, false],
-		['forest', 'Saint-Pierre-de-Chartreuse', 45.356, 5.838, true]
+		['high', 'Pralognan-la-Vanoise', 45.377, 6.728, true],
+		// Its runs are behind the eye.
+		['forest', 'Saint-Pierre-de-Chartreuse', 45.356, 5.838, false]
 	] as const)('%s is another mountain but at the one it was taken at: %s', (kind, _, lat, lon, itself) => {
 		expect(mountainItself({ kind, lat, lon })).toBe(itself);
 	});
@@ -184,5 +195,30 @@ describe('the mountain a ski area is given', () => {
 		expect(snowOnKind('high', real, 2500)).toBe(topM);
 		expect(snowOnKind('high', real, 1500)).toBeLessThan(footM);
 		expect(snowOnKind('gentle', { footM: null, topM: 2500 }, 2000)).toBeNull();
+	});
+	it('has its snow at the real altitude on a view of its own, and on a landscape drawn for it', () => {
+		const pralognan = { footM: 1406, topM: 2356 },
+			own = { kind: 'high', lat: 45.377, lon: 6.728 } as const;
+		expect(snowOnView(own, pralognan, 1700)).toBe(1700);
+		expect(snowOnView(SCENES[0], pralognan, 1700)).toBe(1700);
+		expect(snowOnView({ ...own, lat: 46.16, lon: 6.67 }, pralognan, 1700)).toBe(
+			snowOnKind('high', pralognan, 1700)
+		);
+	});
+	it('has the snow that falls turn to rain above its village, however low the area is', () => {
+		const morillon = { footM: 688, topM: 2483 },
+			another = { kind: 'high', lat: 46.05, lon: 6.7 } as const,
+			weather = { ...weatherOf({ code: 61, mm: 2, windKmh: null }), snowAbove: snowAbove(2, 1300) };
+		const shown = weatherOnView(another, morillon, weather);
+		expect(shown.snowAbove).toEqual({
+			...weather.snowAbove,
+			fromM: snowOnKind('high', morillon, 1300)
+		});
+		expect(shown.snowAbove!.fromM).toBeGreaterThan(MOUNTAIN_KINDS.high.footM + 300);
+		// Nothing else of the weather changes, nor any of it on a view of its own.
+		expect({ ...shown, snowAbove: weather.snowAbove }).toEqual(weather);
+		expect(weatherOnView({ kind: 'high', lat: 45.377, lon: 6.728 }, morillon, weather)).toEqual(weather);
+		const dry = weatherOf({ code: 0, mm: 0, windKmh: null });
+		expect(weatherOnView(another, morillon, dry)).toBe(dry);
 	});
 });
