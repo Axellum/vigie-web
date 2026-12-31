@@ -59,6 +59,7 @@ class SettingsPlacesTest {
         "wind" to units.sets("copy(wind ="),
         "temp" to units.sets("copy(temp ="),
         "height" to units.sets("copy(height ="),
+        "iconCertainty" to ("ui/HomeLookScreen.kt" to "HomeLookScreen").sets("copy(iconCertainty ="),
       ),
     )
     changed(AppColors::class.java, mapOf("theme" to look.sets("copy(theme ="), "mode" to look.sets("copy(mode =")))

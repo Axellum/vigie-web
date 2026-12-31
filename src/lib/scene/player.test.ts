@@ -3,11 +3,11 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BEACHES } from './beaches';
-import { playBeach, type BeachAsk } from './beachStage';
-import { playMountain, type MountainAsk } from './mountainStage';
+import { playBeach, playMountain, type BeachAsk, type MountainAsk } from './play';
 import { SCENES } from './scenes';
 
-const FILE = readFileSync(new URL('./data/la-clusaz.bin', import.meta.url));
+const read = (path: string) => readFileSync(new URL(path, import.meta.url));
+const FILE = read('./place/views/la-clusaz.bin');
 const scene = SCENES.find((s) => s.file === 'la-clusaz')!;
 
 let clock = 0;
@@ -209,16 +209,16 @@ describe('a scene on the screen', () => {
 });
 
 describe('a beach on the screen', () => {
-	const COAST = readFileSync(new URL('./coasts/biarritz.bin', import.meta.url));
 	const biarritz = BEACHES.find((b) => b.file === 'biarritz')!;
 	const beachAsk = (hour: number, waveM: number | null = 1.5): BeachAsk => {
 		const { t, offsetS, weather } = ask(hour);
 		return { t, offsetS, weather, waveM, periodS: waveM == null ? null : 10 };
 	};
-	const openBeach = async (still: boolean) => {
-		vi.stubGlobal('fetch', async () => new Response(new Uint8Array(COAST)));
+	const openBeach = async (still: boolean, beach: Parameters<typeof playBeach>[1], path: string) => {
+		const file = read(path);
+		vi.stubGlobal('fetch', async () => new Response(new Uint8Array(file)));
 		const failed = vi.fn();
-		const player = await playBeach(canvas(), biarritz, still, { painted: () => {}, failed });
+		const player = await playBeach(canvas(), beach, still, { painted: () => {}, failed });
 		return {
 			player,
 			async show(wanted: BeachAsk) {
@@ -229,16 +229,22 @@ describe('a beach on the screen', () => {
 			}
 		};
 	};
+	const brittany = { kind: 'bretagne', lat: 47.6, lon: -3 } as const,
+		plain = { kind: 'sand', lat: 49.3, lon: -1.65 } as const;
 
-	it('lays its land, then what stands on its sand', async () => {
-		const { show } = await openBeach(true);
+	it.each([
+		['its own view', biarritz, './place/views/biarritz.bin'],
+		['that of its coast', brittany, './place/views/bretagne.bin'],
+		['a made-up one', plain, './kinds/sand.bin']
+	])('lays its land, then what stands on its sand: %s', async (_, beach, path) => {
+		const { show } = await openBeach(true, beach, path);
 		await show(beachAsk(0));
 		expect(mountains()).toHaveLength(2);
 		expect(mountains().every(({ share }) => share === 1)).toBe(true);
 	});
 
 	it('is drawn too when its waves are not known, and gives every picture back', async () => {
-		const { player, show } = await openBeach(false);
+		const { player, show } = await openBeach(false, biarritz, './place/views/biarritz.bin');
 		await show(beachAsk(0, null));
 		frame(33);
 		expect(mountains()).toHaveLength(2);
@@ -247,6 +253,28 @@ describe('a beach on the screen', () => {
 			frame(100);
 			frame(400);
 		}
+		player.close();
+		expect(pictures.filter((p) => p.open)).toEqual([]);
+	});
+});
+
+describe('a mountain nobody drew', () => {
+	it.each([
+		['of its range', 'vosges', './place/views/vosges.bin', 1],
+		['made up', 'gentle', './kinds/gentle.bin', 1]
+	] as const)('has another one, %s', async (_, kind, path, layers) => {
+		const file = read(path);
+		vi.stubGlobal('fetch', async () => new Response(new Uint8Array(file)));
+		const failed = vi.fn();
+		const player = await playMountain(canvas(), { kind, lat: 48, lon: 7 }, true, {
+			painted: () => {},
+			failed
+		});
+		player.show(ask(0));
+		await new Promise((done) => setTimeout(done));
+		expect(failed).not.toHaveBeenCalled();
+		// The front of a made-up one is a picture of its own, lower than the drawing.
+		expect(mountains()).toHaveLength(layers);
 		player.close();
 		expect(pictures.filter((p) => p.open)).toEqual([]);
 	});

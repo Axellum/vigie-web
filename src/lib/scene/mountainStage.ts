@@ -1,11 +1,13 @@
-// A mountain on the screen: its relief lit in a worker, its runs and its landmarks, its village, and the smoke of its chimneys.
+// A made-up mountain on the screen, for the ski areas of a range without a view of its own: its relief lit in a worker, and what stands
+// in front of it.
 import { MOUNTAIN, coloursAt, type Moment, type MountainColour, type MountainColours } from './light';
 import type { Position } from './light';
 import { drawFront } from './foreground';
 import { Helper } from './helper';
-import { MOUNTAIN_KINDS, type MountainOfKind } from './mountainKinds';
+import { MADE_UP_MOUNTAINS, type MadeUpMountain, type MountainOfKind } from './mountainKinds';
 import { HEIGHT, clamp, lerp, paintLayer, turnFrom, type Layer } from './paint';
-import { ScenePlayer, readFile, type Hour, type HourAsk, type Stage } from './player';
+import type { MountainAsk } from './play';
+import { ScenePlayer, readFile, type Hour, type Stage } from './player';
 import type { Shown, Told } from './player';
 import {
 	EYE_Y,
@@ -19,12 +21,9 @@ import {
 	type Shape
 } from './relief';
 import type { ReliefAnswer, ReliefRequest } from './reliefWorker';
-import { drawRuns } from './runs';
-import type { SceneOf } from './scenes';
 import { TURN, drawFog, type View } from './sky';
-import { drawCableCar, drawLandmarks, drawSmoke, drawVillage } from './village';
 
-const FILES = import.meta.glob<string>(['./data/*.bin', './kinds/*.bin'], {
+const FILES = import.meta.glob<string>('./kinds/{high,forest,gentle}.bin', {
 	query: '?url&no-inline',
 	import: 'default'
 });
@@ -33,11 +32,6 @@ const FILES = import.meta.glob<string>(['./data/*.bin', './kinds/*.bin'], {
 export const VILLAGE_TOP = 240;
 /** The lowest height of the drawing snow turns to rain at: its last flakes stop where the village starts. */
 export const TURN_LOWEST = VILLAGE_TOP - TURN;
-
-export interface MountainAsk extends HourAsk {
-	/** The altitude the snow starts from; null when it is not known or when there is none: none is drawn. */
-	snowFromM: number | null;
-}
 
 /** The light keeps its real side; when the sun faces the eye it is drawn aside, so that the faces can still be told apart. */
 function lampOf(m: Mountain, moment: Moment): Position {
@@ -66,26 +60,28 @@ export function lightingOf(
 	};
 }
 
+type MadeUp = MountainOfKind & { kind: MadeUpMountain };
+
 class MountainStage implements Stage<MountainAsk, MountainColour> {
 	readonly view: View;
 	readonly seed: number;
 	readonly #mountain: Mountain;
-	readonly #scene: SceneOf | MountainOfKind;
+	readonly #scene: MadeUp;
 	readonly #helper: Helper<Omit<Extract<ReliefRequest, { kind: 'light' }>, 'id'>, ReliefAnswer>;
 	/** Where its altitudes are seen, worked out the first time it snows on its summits alone. */
 	#seen: ReturnType<typeof altitudesSeen> | null = null;
 	/** Worked out on the page only where there is no worker. */
 	#shape: Shape | null = null;
 
-	constructor(scene: SceneOf | MountainOfKind, file: ArrayBuffer) {
+	constructor(scene: MadeUp, file: ArrayBuffer) {
 		const m = readMountain(file);
 		this.#mountain = m;
 		this.#scene = scene;
-		this.seed = 'kind' in scene ? MOUNTAIN_KINDS[scene.kind].seed : scene.seed;
+		this.seed = MADE_UP_MOUNTAINS[scene.kind].seed;
 		this.view = {
-			// A mountain made up is under the sky of the place it stands for.
-			lat: 'kind' in scene ? scene.lat : m.lat,
-			lon: 'kind' in scene ? scene.lon : m.lon,
+			// It is under the sky of the place it stands for.
+			lat: scene.lat,
+			lon: scene.lon,
 			azimuth: m.azimuth,
 			pxPerDeg: m.pxPerDeg,
 			horizon: EYE_Y - 20,
@@ -105,21 +101,16 @@ class MountainStage implements Stage<MountainAsk, MountainColour> {
 
 	async paint(o: Hour<MountainAsk, MountainColour>): Promise<Layer[]> {
 		const { W, scale, width, height, moment, sky, colours: hills, ask } = o,
-			m = this.#mountain,
-			scene = this.#scene,
-			{ night } = moment.light;
+			m = this.#mountain;
 		const lighting = lightingOf(m, moment, hills, ask.snowFromM);
 		const pixels = new ImageData(await this.#light(width, height, lighting), width, height);
 		const mountain = paintLayer(scale, { x: 0, y: 0, w: W, h: HEIGHT }, (g) => {
 			g.putImageData(pixels, 0, 0);
-			drawRuns(g, W, m, hills, night, ask.snowFromM);
-			drawLandmarks(g, W, m, hills, night);
-			if (!('kind' in scene)) drawCableCar(g, W, m, scene.village, hills);
 			if (moment.weather.fog) drawFog(g, W, hills.mist, 1);
 		});
 		const date = new Date((moment.t + ask.offsetS) * 1000),
 			season = date.getUTCMonth() * 100 + date.getUTCDate();
-		const village = paintLayer(scale, { x: 0, y: VILLAGE_TOP, w: W, h: HEIGHT - VILLAGE_TOP }, (g) => {
+		const front = paintLayer(scale, { x: 0, y: VILLAGE_TOP, w: W, h: HEIGHT - VILLAGE_TOP }, (g) => {
 			const hour = {
 				sky,
 				hills,
@@ -127,13 +118,14 @@ class MountainStage implements Stage<MountainAsk, MountainColour> {
 				side: turnFrom(m.azimuth, lampOf(m, moment).azimuth) > 0 ? (1 as const) : (-1 as const),
 				leaves: season >= 315 && season < 1001
 			};
-			if ('kind' in scene) {
-				const { front, footM } = MOUNTAIN_KINDS[scene.kind];
-				drawFront(g, W, front, { ...hour, white: ask.snowFromM != null && ask.snowFromM <= footM + 80 });
-			} else drawVillage(g, W, scene.village, { ...hour, snowFromM: ask.snowFromM });
+			const own = MADE_UP_MOUNTAINS[this.#scene.kind];
+			drawFront(g, W, own.front, {
+				...hour,
+				white: ask.snowFromM != null && ask.snowFromM <= own.footM + 80
+			});
 			if (moment.weather.fog) drawFog(g, W, hills.mist, 0.35, true);
 		});
-		return [mountain, village];
+		return [mountain, front];
 	}
 	async #light(width: number, height: number, lighting: Lighting) {
 		const answer = await this.#helper.ask({ kind: 'light', width, height, lighting });
@@ -143,10 +135,9 @@ class MountainStage implements Stage<MountainAsk, MountainColour> {
 		return colourShape(this.#mountain, this.#shape, lighting);
 	}
 
-	draw({ frame, colours, lay }: Shown<MountainAsk, MountainColour>) {
+	draw({ lay }: Shown<MountainAsk, MountainColour>) {
 		lay(0);
 		lay(1);
-		if (!('kind' in this.#scene)) drawSmoke(frame, this.#scene.village, colours);
 	}
 
 	close() {
@@ -155,14 +146,13 @@ class MountainStage implements Stage<MountainAsk, MountainColour> {
 	}
 }
 
-/** Loads the mountain of a scene and shows it on a canvas. `still`: nothing moves, an hour chosen shows at once. */
-export async function playMountain(
+/** Loads a made-up mountain and shows it on a canvas. `still`: nothing moves, an hour chosen shows at once. */
+export async function playMadeUpMountain(
 	canvas: HTMLCanvasElement,
-	scene: SceneOf | MountainOfKind,
+	scene: MadeUp,
 	still: boolean,
 	on: Told
 ): Promise<ScenePlayer<MountainAsk, MountainColour>> {
-	const path = 'kind' in scene ? `./kinds/${scene.kind}.bin` : `./data/${scene.file}.bin`;
-	const file = await readFile(FILES[path]);
+	const file = await readFile(FILES[`./kinds/${scene.kind}.bin`]);
 	return new ScenePlayer(canvas, new MountainStage(scene, file), still, on);
 }

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.BlockFamily
 import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
@@ -51,7 +52,7 @@ internal class HomeLinks(val spots: () -> Unit, val strip: (days: Boolean) -> Un
 /**
  * « Accueil », in the settings and under the Accueil itself: the place shown, drawn small over its settings ([LookPreview]) and
  * following them at once. Its blocks first ([BlocksChoice]): those that have settings of their own open them, how the hours and the days are
- * drawn ([StripScreen]) and the lines of « Jour et heures » ([LinesScreen]). Then what it says of yesterday and of the beaches far away.
+ * drawn ([StripScreen]) and the lines of « Jour et heures » ([LinesScreen]). Then what it says of yesterday and of the beaches far away, and what is on trial.
  */
 @Composable
 internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, open: HomeLinks, onBack: () -> Unit) {
@@ -70,6 +71,14 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby:
         }
       }
       home.choices.currentPlace?.let { FarBeaches(it, home.choices, nearby) }
+
+      BlockTitle(stringResource(R.string.look_certainty_title))
+      LineList {
+        val appStore = AppSettingsStore.of(LocalContext.current)
+        val app by appStore.settings.collectAsStateWithLifecycle()
+        SwitchRow(stringResource(R.string.look_certainty), app.iconCertainty) { appStore.set(app.copy(iconCertainty = it)) }
+      }
+      SettingHint(R.string.look_certainty_hint)
       SettingHint(R.string.look_hint)
     }
   }

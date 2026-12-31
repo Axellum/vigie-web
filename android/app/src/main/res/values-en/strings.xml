@@ -554,6 +554,9 @@
     <string name="look_block_days">Days</string>
     <string name="look_yesterday">Compare with yesterday</string>
     <string name="look_yesterday_hint">Warmer or cooler than yesterday, said under the temperature of now: only when the difference can be felt, and until 20:00.</string>
+    <string name="look_certainty_title">On trial</string>
+    <string name="look_certainty">Say when an icon is not certain</string>
+    <string name="look_certainty_hint">From four to thirteen days ahead, a small grey disc in the corner of the icon when fewer than three out of four scenarios of the European model agree with it. The “1 out of 3” and “2 out of 3” are rough figures, measured over a single autumn. In mainland France only.</string>
     <string name="look_far_title">Followed beaches and ski areas far away</string>
     <string name="look_far_hint">Over 60 km from the place shown, a followed beach or ski area is not in “Shall I go or not?”. Switch on those to keep there, wherever you are: the nearest one shows. Their alerts and their pages do not change.</string>
     <string name="look_styles_hint">Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain and the wind at its foot.</string>

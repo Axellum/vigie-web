@@ -456,6 +456,20 @@ object RainRate {
   fun level(mmH: Double): Level = if (mmH >= HEAVY) Level.Heavy else if (mmH >= MODERATE) Level.Moderate else Level.Light
 }
 
+/**
+ * How little the scenarios of the European model back the icon of a day (`icon_certainty`, `low` or `medium`): in such a case an icon
+ * made from the single forecast of that model was right about [times] out of three over 47 days of one autumn (ADR 0151 of vigie-api).
+ * An icon they back has none, nor one of which nothing is said.
+ */
+enum class Unsure(val key: String, val times: Int) {
+  Low("low", 1),
+  Medium("medium", 2);
+
+  companion object {
+    fun of(key: String?): Unsure? = entries.firstOrNull { it.key == key }
+  }
+}
+
 data class Day(
   val date: String,
   val code: Int?,
@@ -486,6 +500,8 @@ data class Day(
    */
   val nightLow: TimedTemperature? = null,
   val dayHigh: TimedTemperature? = null,
+  /** Its icon is not sure ([Unsure]); null when the API says nothing of it. */
+  val iconUnsure: Unsure? = null,
 ) {
   /**
    * The low and the high of the day written on its own: those of its night and its daylight, which the curve writes too; those of

@@ -1,4 +1,6 @@
-# The coasts drawn on the pages of a few beaches
+# The coasts the Android app draws on the pages of a few beaches
+
+The site no longer shows them: it has the views of `../place/views/`. They stay here because the app copies them and is checked against them (`../reference.test.ts`).
 
 One file per beach, gzip-compressed JSON: what is seen from one point of its sand, a little above the eyes of who stands there. `coast.ts` reads them. Each holds the outlines of the land by direction, near to far, with what covers them (sand, rock, wood, houses), the line of the shore, the lighthouses and the mean colour of the sand. Nothing in them gives back the maps they come from.
 

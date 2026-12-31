@@ -1,21 +1,23 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BEACH_KINDS, beachKindOf, facing } from './beachKinds';
-import { MOUNTAIN_KINDS, mountainKindOf, snowOnKind, type MountainKind } from './mountainKinds';
+import { MADE_UP_BEACHES, beachKindOn, facing } from './beachKinds';
+import { MADE_UP_MOUNTAINS, mountainKindOf, snowOnKind, type MadeUpMountain } from './mountainKinds';
 
 /*
  * Which made-up drawing a place is given, checked on the cases the Android app is held to as well (`SceneKindsTest.kt`): a rule, a kind
  * or a figure changed here fails there until it is written there too, and the other way round. The cases are written by hand.
+ * The site first looks for the coast or the range of the place, which has a real view (`place/`): the app has none of these, so the
+ * cases are those of a place on no coast told apart and in the northern Alps. `kinds.test.ts` holds the coasts and the ranges.
  */
 type Town = { lat: number; lon: number; population: number | null };
 type Altitudes = { footM: number | null; topM: number | null };
 interface Cases {
 	beachKinds: string[];
-	mountainKinds: Record<MountainKind, unknown>;
+	mountainKinds: Record<MadeUpMountain, unknown>;
 	beaches: { name: string | null; lat: number; lon: number; towns: Town[]; kind: string; facing: number }[];
-	mountains: (Altitudes & { country: string | null; kind: MountainKind | null })[];
-	snow: (Altitudes & { kind: MountainKind; fromM: number; at: number | null })[];
+	mountains: (Altitudes & { country: string | null; kind: MadeUpMountain | null })[];
+	snow: (Altitudes & { kind: MadeUpMountain; fromM: number; at: number | null })[];
 }
 const cases: Cases = JSON.parse(
 	readFileSync(new URL('../../../e2e/fixtures/scene-kinds.json', import.meta.url), 'utf8')
@@ -23,13 +25,14 @@ const cases: Cases = JSON.parse(
 
 describe('the made-up places, as the app has them', () => {
 	it('has the same kinds, with the same figures', () => {
-		expect(BEACH_KINDS).toEqual(cases.beachKinds);
-		expect(MOUNTAIN_KINDS).toEqual(cases.mountainKinds);
+		// The beach of the tropics is made up in the app alone: the site has a real one.
+		expect([...MADE_UP_BEACHES, 'tropical']).toEqual(cases.beachKinds);
+		expect(MADE_UP_MOUNTAINS).toEqual(cases.mountainKinds);
 	});
 	it('gives a beach the same one, looking the same way', () => {
 		for (const { towns, kind, facing: way, ...site } of cases.beaches) {
 			const said = `${site.name} ${site.lat} ${site.lon} ${JSON.stringify(towns)}`;
-			expect(beachKindOf(site, towns as Parameters<typeof beachKindOf>[1]), said).toBe(kind);
+			expect(beachKindOn(undefined, site, towns), said).toBe(kind);
 			expect(facing(site), said).toBe(way);
 		}
 	});

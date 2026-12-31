@@ -7,6 +7,7 @@ import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainRate
+import fr.auxfilsdesidees.vigie.data.Unsure
 import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.DayRain as SeenRain
 import fr.auxfilsdesidees.vigie.ui.Units
@@ -839,6 +840,8 @@ object HomeBoard {
     val snowCm: Double? = null,
     /** Its wettest hour in mm ([dayRainPeaks], [dayRate]), whose class colours its rain; null when nothing of its rain is known. */
     val rainPeak: Double? = null,
+    /** Its icon is not sure ([Unsure]); null when it is, or when nothing is said of it. */
+    val unsure: Unsure? = null,
   )
 
   /** The hours of daylight of a local [day] (days since 1970 at the place), counted by 10 minutes; null without the place. */
@@ -911,6 +914,7 @@ object HomeBoard {
         date = d.date,
         snowCm = d.snowfallCm,
         rainPeak = dayRate(d.rainMm, peaks[day]),
+        unsure = d.iconUnsure,
       )
     }
   }

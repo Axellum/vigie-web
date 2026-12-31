@@ -2,12 +2,18 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { BEACH_KINDS, beachKindOf, facing } from './beachKinds';
+import { MADE_UP_BEACHES, beachKindOf, facing } from './beachKinds';
 import { BEACH_KIND_STYLES } from './beachKindStyles';
 import { readBeach } from './beachPaint';
 import { BEACH_STYLES } from './beachStyles';
 import { HORIZON, lookAt } from './coast';
-import { MOUNTAIN_KINDS, mountainKindOf, snowOnKind, type MountainKind } from './mountainKinds';
+import {
+	MADE_UP_MOUNTAINS,
+	MOUNTAIN_KINDS,
+	mountainKindOf,
+	snowOnKind,
+	type MadeUpMountain
+} from './mountainKinds';
 import { readMountain } from './relief';
 
 const DATA = new URL('./kinds/', import.meta.url);
@@ -15,26 +21,71 @@ const file = (name: string) => {
 	const raw = gunzipSync(readFileSync(new URL(`${name}.bin`, DATA)));
 	return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
 };
-const MOUNTAINS = Object.keys(MOUNTAIN_KINDS) as MountainKind[];
+const MOUNTAINS = Object.keys(MADE_UP_MOUNTAINS) as MadeUpMountain[];
+/** The app still has a made-up beach for the tropics. */
+const BEACHES = [...MADE_UP_BEACHES, 'tropical'] as const;
 
-it('there is one file for each kind, and no other', () => {
+it('there is one file for each made-up kind, and no other', () => {
 	expect(readdirSync(DATA).filter((f) => f.endsWith('.bin'))).toEqual(
-		[...BEACH_KINDS, ...MOUNTAINS].map((k) => `${k}.bin`).sort()
+		[...BEACHES, ...MOUNTAINS].map((k) => `${k}.bin`).sort()
 	);
 	for (const kind of Object.keys(BEACH_KIND_STYLES)) expect(BEACH_STYLES[kind]).toBeUndefined();
 });
 
 describe('the beach a bathing site is given', () => {
-	const at = { lat: 46.5, lon: -1.8 };
-	const town = (population: number, km: number) => ({ lat: at.lat + km / 111.2, lon: at.lon, population });
+	// The west of the Cotentin: none of the coasts told apart.
+	const at = { lat: 49.3, lon: -1.65 };
+	const town = (population: number, km: number, from = at) => ({
+		lat: from.lat + km / 111.2,
+		lon: from.lon,
+		population
+	});
 
-	it('follows its latitude, then its own name, then the town beside it', () => {
+	it.each([
+		['landes', 'Lacanau', 45.0, -1.2],
+		['landes', 'Capbreton', 43.65, -1.45],
+		['basque', 'Hendaye', 43.374, -1.774],
+		['basque', 'Anglet', 43.51, -1.54],
+		['charente', 'Royan', 45.62, -1.03],
+		['charente', 'Noirmoutier', 47.02, -2.3],
+		['bretagne', 'Carnac', 47.57, -3.07],
+		['bretagne', 'Crozon', 48.23, -4.5],
+		['granit', 'Roscoff', 48.72, -3.98],
+		['granit', 'Dinard', 48.64, -2.06],
+		['fleurie', 'Cabourg', 49.29, -0.12],
+		['fleurie', 'Honfleur', 49.42, 0.22],
+		['cliff', 'Fécamp', 49.76, 0.37],
+		['opale', 'Le Touquet', 50.52, 1.58],
+		['opale', 'Bray-Dunes', 51.08, 2.52],
+		['languedoc', 'Le Barcarès', 42.79, 3.04],
+		['languedoc', 'Les Saintes-Maries', 43.45, 4.43],
+		['cove', 'Banyuls', 42.48, 3.13],
+		['cove', 'Bandol', 43.13, 5.75],
+		['azur', 'Le Lavandou', 43.14, 6.37],
+		['azur', 'Menton', 43.77, 7.5],
+		['corse', 'Porticcio', 41.88, 8.78],
+		['tropical', 'Le Gosier', 16.2, -61.5],
+		['reunion', 'Saint-Pierre', -21.34, 55.47],
+		// The neighbours keep the plain drawings.
+		['sand', 'San Sebastián', 43.32, -1.98],
+		['sand', 'De Panne', 51.1, 2.59],
+		['sand', 'Ventimiglia', 43.79, 7.6],
+		['sand', 'Santa Teresa', 41.24, 9.18],
+		['sand', 'Jersey', 49.19, -2.1],
+		['sand', 'Deal', 51.22, 1.4]
+	] as const)('%s: %s', (kind, name, lat, lon) => {
+		expect(beachKindOf({ lat, lon, name }, [])).toBe(kind);
+	});
+	it('follows its own name where the coast allows it', () => {
 		expect(beachKindOf({ ...at, name: 'Plage du Rey' }, [])).toBe('sand');
 		expect(beachKindOf({ ...at, name: null }, [])).toBe('sand');
 		expect(beachKindOf({ ...at, name: 'Calanque de Morgiou' }, [])).toBe('cove');
 		expect(beachKindOf({ ...at, name: 'PLAGE DES GALETS' }, [])).toBe('cliff');
 		expect(beachKindOf({ ...at, name: 'Les Dunes' }, [town(60_000, 1)])).toBe('sand');
 		expect(beachKindOf({ lat: 16.2, lon: -61.5, name: 'Calanque' }, [])).toBe('tropical');
+		expect(beachKindOf({ lat: 43.28, lon: 3.51, name: 'Crique du Cap' }, [])).toBe('cove');
+		// White limestone would be wrong there.
+		expect(beachKindOf({ lat: 41.8, lon: 8.75, name: 'Cala Rossa' }, [])).toBe('corse');
 		// A word inside another one says nothing.
 		expect(beachKindOf({ ...at, name: 'Les Calandres' }, [])).toBe('sand');
 	});
@@ -45,6 +96,10 @@ describe('the beach a bathing site is given', () => {
 		expect(kind(town(60_000, 2.5))).toBe('town');
 		expect(kind(town(60_000, 4), town(5_000, 0.2))).toBe('sand');
 		expect(kind({ ...town(0, 0), population: null } as never)).toBe('sand');
+		const marseille = { lat: 43.26, lon: 5.37 },
+			dunkerque = { lat: 51.05, lon: 2.4 };
+		expect(beachKindOf({ ...marseille, name: 'Prado' }, [town(800_000, 2, marseille)])).toBe('town');
+		expect(beachKindOf({ ...dunkerque, name: 'Malo' }, [town(80_000, 1, dunkerque)])).toBe('opale');
 	});
 	it('looks at its own sea', () => {
 		expect(facing({ lat: 43.1, lon: 3.1 })).toBe(160);
@@ -52,7 +107,7 @@ describe('the beach a bathing site is given', () => {
 		expect(facing({ lat: 44, lon: -1.3 })).toBe(280);
 		expect(facing({ lat: 50.7, lon: 1.6 })).toBe(280);
 	});
-	it.each(BEACH_KINDS)('%s: the sand comes to the eye, the sea to the horizon', (kind) => {
+	it.each(BEACHES)('%s: the sand comes to the eye, the sea to the horizon', (kind) => {
 		const { coast, style } = readBeach(file(kind), kind);
 		expect(style).toBe(BEACH_KIND_STYLES[kind]);
 		for (const W of [640, 700]) {
@@ -71,9 +126,9 @@ describe('the beach a bathing site is given', () => {
 
 describe('the mountain a ski area is given', () => {
 	const area = (footM: number | null, topM: number | null, country = 'FR') =>
-		mountainKindOf({ country, footM, topM, lat: 45, lon: 6 })?.kind;
+		mountainKindOf({ country, footM, topM, lat: 45.5, lon: 6.5 })?.kind;
 
-	it('follows its altitudes, in France only', () => {
+	it('follows its altitudes in the northern Alps, and in France only', () => {
 		expect(area(1550, 2399)).toBe('high');
 		expect(area(1000, 1900)).toBe('forest');
 		expect(area(2100, 2380)).toBe('forest');
@@ -82,6 +137,26 @@ describe('the mountain a ski area is given', () => {
 		expect(area(null, 2800)).toBe('gentle');
 		// The model gives no snow there: it would be green all winter.
 		expect(area(1550, 2399, 'CH')).toBeUndefined();
+	});
+	it.each([
+		['south', 'Les Orres', 44.5, 6.55],
+		['south', 'Montgenèvre', 44.93, 6.72],
+		['south', 'Mont Ventoux', 44.18, 5.26],
+		['high', 'Les 2 Alpes', 45.01, 6.12],
+		['high', 'Valloire', 45.17, 6.43],
+		['high', 'La Clusaz', 45.9, 6.42],
+		['high', 'Les Gets', 46.16, 6.67],
+		['pyrenees', 'Font-Romeu', 42.51, 2.04],
+		['pyrenees', 'La Pierre Saint-Martin', 42.98, -0.75],
+		['auvergne', 'Super-Besse', 45.51, 2.86],
+		['auvergne', 'Mont Aigoual', 44.12, 3.58],
+		['jura', 'Les Rousses', 46.48, 6.06],
+		['jura', 'Métabief', 46.77, 6.35],
+		['jura', 'Crozet', 46.28, 6],
+		['vosges', 'La Bresse', 48.04, 6.96],
+		['needles', 'Ghisoni', 42.08, 9.16]
+	] as const)('%s: %s', (kind, _, lat, lon) => {
+		expect(mountainKindOf({ country: 'FR', footM: 1500, topM: 2500, lat, lon })?.kind).toBe(kind);
 	});
 	it.each(MOUNTAINS)('%s: its file is read, and holds the altitudes its snow is brought to', (kind) => {
 		const m = readMountain(file(kind)),
