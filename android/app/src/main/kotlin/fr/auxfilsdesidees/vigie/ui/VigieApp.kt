@@ -501,7 +501,7 @@ private fun PlaceContent(state: HomeState, tab: Tab, pull: PagePull, content: @C
 @Composable
 private fun Centered(content: @Composable () -> Unit) {
   Column(
-    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+    Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).verticalScroll(rememberScrollState())
       .padding(horizontal = evenSide()).padding(24.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -521,7 +521,10 @@ internal fun evenSide(): Dp {
   return with(density) { maxOf(insets.getLeft(density, direction), insets.getRight(density, direction)).toDp() }
 }
 
-/** The page that scrolls: the system bars are space inside it (the card goes under them as it scrolls), not a frame around. */
+/**
+ * The page that scrolls, between the system bars as [SkyPage]: only the sky goes under them. Inside the scroll, their room moved
+ * away with it, and the figures of the card passed under the clock and the buttons of the phone.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit, content: @Composable () -> Unit) {
@@ -541,7 +544,7 @@ private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit,
     },
   ) {
     Column(
-      Modifier.fillMaxSize().verticalScroll(scroll).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+      Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).verticalScroll(scroll)
         .padding(horizontal = evenSide() + gapSide(), vertical = 6.dp),
       verticalArrangement = Arrangement.spacedBy(gapDp(14)),
     ) {
