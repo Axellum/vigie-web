@@ -98,12 +98,14 @@ private const val CLOUD_SCALE = 0.4
 /** Past the edges of the drawing, for the clouds to drift (points). */
 private const val CLOUD_MARGIN = 40.0
 
-/** Paints an hour in a picture of [width] × [height] pixels. Long: never on the thread of the screen. */
-internal fun Stage.paintHour(ask: SceneAsk, width: Int, height: Int, room: Room = Room.NONE): Painted {
+/** Paints an hour in a picture of [width] × [height] pixels. Long: never on the thread of the screen. [wanted] throws once nobody waits for it any more. */
+internal fun Stage.paintHour(ask: SceneAsk, width: Int, height: Int, room: Room = Room.NONE, wanted: () -> Unit = {}): Painted {
+  wanted()
   val moment = momentOf(view.lat, view.lon, ask.t, ask.offsetS, ask.weather)
   val sky = SkyColours(coloursAt(SKY, moment))
   val hour = Hour(ask, moment, sky, colours(moment), width, height, room)
   val layers = paint(hour)
+  wanted()
   val clouds =
     List(CLOUD_LAYERS) { k ->
       paintLayer(hour.scale * CLOUD_SCALE, -CLOUD_MARGIN, room.top - CLOUD_MARGIN, hour.w + 2 * CLOUD_MARGIN, room.sky + view.horizon + 100) { g ->

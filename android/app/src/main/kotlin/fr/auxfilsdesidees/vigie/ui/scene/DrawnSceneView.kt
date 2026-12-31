@@ -51,6 +51,7 @@ import fr.auxfilsdesidees.vigie.ui.board.sceneClock
 import java.util.zip.GZIPInputStream
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -102,7 +103,10 @@ internal fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Fl
   val (width, height) = DrawnScenes.pixels(w, LocalDensity.current.density, h)
   val player =
     remember(stage, width, height, cover) {
-      ScenePlayer<SceneAsk, Painted>(now = { System.nanoTime() / 1_000_000 }) { withContext(Dispatchers.Default) { stage.value.paintHour(it, width, height, cover ?: Room.NONE) } }
+      ScenePlayer<SceneAsk, Painted>(now = { System.nanoTime() / 1_000_000 }) {
+        // A picture of another size has taken its place: the rest is not painted for nothing.
+        withContext(Dispatchers.Default) { stage.value.paintHour(it, width, height, cover ?: Room.NONE, wanted = { ensureActive() }) }
+      }
     }
 
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -131,9 +135,12 @@ internal fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Fl
       failed()
     }
   }
+  // The words over it need more room than at first: the picture painted for the lower page stays until that of this one is there.
+  var last by remember(stage) { mutableStateOf<Painted?>(null) }
   LaunchedEffect(player, come, runs) {
     if (!runs) player.settle()
     showing = player.showing()
+    showing?.let { last = it.to }
     while (showing.let { it != null && it.share < 1 }) withFrameNanos { showing = player.showing() }
   }
   val falls = ask?.weather?.let { it.rain + it.snow + (it.snowAbove?.mm ?: 0.0) } ?: 0.0
@@ -158,7 +165,7 @@ internal fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Fl
       .clip(shape)
       .background(pal.text.copy(alpha = 0.05f))
       .drawBehind {
-        val now = showing ?: return@drawBehind
+        val now = showing ?: last?.let { ScenePlayer.Showing(it, it, 1.0) } ?: return@drawBehind
         val seconds = clock().toDouble()
         drawIntoCanvas {
           val canvas = it.nativeCanvas
