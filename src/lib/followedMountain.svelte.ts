@@ -83,7 +83,7 @@ export class FollowedMountain {
 		this.at ? zoneOffset('Europe/Paris', this.answer ? noonOf(this.answer.dayStart) : this.#input().now) : 0
 	);
 	readonly ends = $derived(this.#own?.ends ?? null);
-	/** Its mountain, a real one or a made-up one; undefined until the area is read, null when it cannot be. */
+	/** Its mountain, or another one that stands for it; undefined until the area is read, null when it cannot be. */
 	readonly scene = $derived.by((): SceneOf | MountainOfKind | null | undefined => {
 		if (!this.at) return null;
 		if (this.#own) return sceneOf(this.#own.area.id) ?? mountainKindOf(this.#own.area) ?? null;

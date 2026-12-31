@@ -4,9 +4,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { BEACHES } from '../beaches';
-import { BEACH_KINDS, beachMadeUp, type BeachKind } from '../beachKinds';
+import { distanceKm } from '../../near';
+import { BEACH_KINDS, BEACH_SEEN } from '../beachKinds';
 import { MOUNTAIN, SKY, coloursAt, momentOf, weatherOf } from '../light';
-import { MOUNTAIN_KINDS, mountainMadeUp, type MountainKind } from '../mountainKinds';
+import { MOUNTAIN_KINDS, type MountainKind } from '../mountainKinds';
+import { turnFrom } from '../paint';
 import { SCENES } from '../scenes';
 import { forestOf } from './forest';
 import { colourGround, groundOf, type Lighting } from './ground';
@@ -20,12 +22,8 @@ const read = (name: string): Panorama => {
 	const raw = gunzipSync(readFileSync(new URL(`${name}.bin`, DATA)));
 	return readPanorama(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
 };
-const at = { lat: 0, lon: 0 };
-const COASTS = BEACH_KINDS.filter((kind) => !beachMadeUp({ kind, ...at }));
-const RANGES = (Object.keys(MOUNTAIN_KINDS) as MountainKind[]).filter(
-	(kind) => !mountainMadeUp({ kind, ...at })
-);
-const SEA = [...BEACHES.map((b) => b.file), ...COASTS],
+const RANGES = Object.keys(MOUNTAIN_KINDS) as MountainKind[];
+const SEA = [...BEACHES.map((b) => b.file), ...BEACH_KINDS],
 	LAND = [...SCENES.map((s) => s.file), ...RANGES];
 
 it('there is a view and a style for each place shown, and none left over', () => {
@@ -93,6 +91,27 @@ describe('a beach', () => {
 	});
 });
 
+it('the views that stand for others were taken where it is said', () => {
+	// The beach is before the eye; the village of a mountain, a little farther.
+	for (const kind of BEACH_KINDS) {
+		const m = read(kind),
+			seen = BEACH_SEEN[kind];
+		expect(distanceKm(m, seen), kind).toBeLessThan(0.7);
+		expect(aside(m, seen), kind).toBeLessThan(20);
+	}
+	for (const kind of RANGES) {
+		const m = read(kind),
+			seen = MOUNTAIN_KINDS[kind];
+		expect(distanceKm(m, seen), kind).toBeLessThan(2.5);
+		expect(aside(m, seen), kind).toBeLessThan(60);
+	}
+});
+/** How far a place is from the middle of a view, in degrees. */
+function aside(m: Panorama, at: { lat: number; lon: number }): number {
+	const east = (at.lon - m.lon) * Math.cos((m.lat * Math.PI) / 180);
+	return Math.abs(turnFrom(m.azimuth, (Math.atan2(east, at.lat - m.lat) * 180) / Math.PI));
+}
+
 it.each(['boucan', 'tignes'])(
 	'%s: a ridge that only grazes a pixel leaves no black dot in the sky',
 	(name) => {
@@ -113,7 +132,8 @@ describe('a mountain', () => {
 		const m = read(name);
 		whole(name, m);
 		expect(m.sea).toBe(false);
-		expect(m.highM).toBeGreaterThan(m.lowM + 300);
+		// The gentle one stands for areas that climb less than 250 m.
+		expect(m.highM).toBeGreaterThan(m.lowM + (name === 'gentle' ? 250 : 300));
 		// The higher, the higher in the drawing.
 		for (let z = m.lowM; z < m.highM; z += 50)
 			expect(seenAt(m, z + 50)).toBeLessThanOrEqual(seenAt(m, z) + 1e-3);
@@ -140,14 +160,5 @@ describe('a mountain', () => {
 		// Snow at the top of the area only still whitens something.
 		expect(own.topM).toBeLessThan(m.highM);
 		expect(own.topM).toBeGreaterThan(m.highM - 150);
-	});
-});
-
-describe('the coasts and the ranges', () => {
-	it('have no view for what is made up', () => {
-		const made = [...BEACH_KINDS.filter((k) => !COASTS.includes(k)), 'high', 'forest', 'gentle'];
-		expect(made).toEqual(['sand', 'cliff', 'cove', 'town', 'high', 'forest', 'gentle'] satisfies (
-			BeachKind | MountainKind
-		)[]);
 	});
 });

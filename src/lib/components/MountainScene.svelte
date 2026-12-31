@@ -1,13 +1,13 @@
 <script lang="ts">
 	// The mountain of a ski area, drawn as its village sees it at the hour chosen: the real relief, the snow down to the altitude
 	// the model gives, the sky of the forecast. What the drawing cannot know is said in words beside it: an unknown snow is not
-	// drawn. An area nobody drew has another mountain of its range, or a made-up one, both called an illustration.
+	// drawn. An area nobody drew has another mountain of its range, called an illustration.
 	import { onMount, type ComponentProps } from 'svelte';
 	import SceneBoard from '#lib/components/SceneBoard.svelte';
 	import { currentStands } from '#lib/dayPage.js';
 	import { translator } from '#lib/i18n.js';
 	import { mountainFall, type MountainEnds, type RadarNow } from '#lib/mountainEnds.js';
-	import { mountainMadeUp, snowOnKind, type MountainOfKind } from '#lib/scene/mountainKinds.js';
+	import { mountainItself, snowOnKind, type MountainOfKind } from '#lib/scene/mountainKinds.js';
 	import type { MountainAsk } from '#lib/scene/play.js';
 	import { snowDrawn, subjectOf, type SceneOf } from '#lib/scene/scenes.js';
 	import type { SnowLevel } from '#lib/snowMeasures.js';
@@ -97,9 +97,10 @@
 	askOf={(at): MountainAsk => ({ ...at, snowFromM: drawnFromM })}
 	line={snowLine}
 >
-	{#snippet credit()}{'kind' in scene && mountainMadeUp(scene)
-			? tr('mountain.scene.madeUp')
-			: ['kind' in scene ? tr('mountain.scene.another') : null, tr('mountain.scene.by')]
-					.filter((x) => x != null)
-					.join(' · ')}{/snippet}
+	{#snippet credit()}{[
+			'kind' in scene && !mountainItself(scene) ? tr('mountain.scene.another') : null,
+			tr('mountain.scene.by')
+		]
+			.filter((x) => x != null)
+			.join(' · ')}{/snippet}
 </SceneBoard>
