@@ -95,14 +95,14 @@ internal class CoverSlot {
 internal val LocalCoverSlot = staticCompositionLocalOf<CoverSlot?> { null }
 
 internal object CoverInk {
-  /** The side of the round buttons of the head. */
-  const val BUTTON = 38
-
   /** Under the buttons of the head and the chips; under the figures and the answer. */
   val Button = Color(0xFF0A1C3A).copy(alpha = 0.5f)
   val Chosen = Color(0xFF0C5A45).copy(alpha = 0.85f)
   val ChosenEdge = Color(0xFF5FF0B0)
   val Edge = Color.White.copy(alpha = 0.3f)
+
+  /** Under the bar of the pages. */
+  val Track = Color(0xFF0A1C3A).copy(alpha = 0.66f)
   val Plate = Color(0xFF0A1A36)
   val Quiet = Color(0xFFE3EBF5)
   val Veil = Color(0xFF06142E)
@@ -229,8 +229,8 @@ internal fun CoverPage(
             }
             .heightIn(min = (size.h - Cover.CORNER).dp)
         ) {
-          Column(Modifier.onSizeChanged { worded = it.height.toFloat() }.padding(top = (maxOf(size.bar, 24f) + 2).dp, start = 14.dp, end = 14.dp)) { words() }
-          if (answer != null) Box(Modifier.padding(horizontal = 14.dp)) { answer() }
+          Column(Modifier.onSizeChanged { worded = it.height.toFloat() }.padding(top = headTop(size.bar).dp, start = gapSide(), end = gapSide())) { words() }
+          if (answer != null) Box(Modifier.padding(horizontal = gapSide())) { answer() }
           // Some of the drawing is always free, however large the words are.
           Spacer(Modifier.height(60.dp))
           Spacer(Modifier.weight(1f))

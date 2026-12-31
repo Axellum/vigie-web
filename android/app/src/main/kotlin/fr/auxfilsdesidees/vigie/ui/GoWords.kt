@@ -60,6 +60,7 @@ internal data class GoWords(val head: String, val line: String? = null, val more
               GoAnswer.Unread.Gusts -> Lang.pick("Vent non lu", "Wind not read")
               GoAnswer.Unread.Hail -> Lang.pick("Grêle non lue", "Hail not read")
               GoAnswer.Unread.Bulletin -> Lang.pick("Bulletin d’avalanche pas lu", "Avalanche bulletin not read")
+              GoAnswer.Unread.BulletinTomorrow -> Lang.pick("Bulletin d’avalanche de demain pas encore connu", "Tomorrow’s avalanche bulletin not known yet")
               GoAnswer.Unread.NoBulletin -> Lang.pick("Pas de bulletin d’avalanche", "No avalanche bulletin")
               GoAnswer.Unread.Top -> Lang.pick("Météo du sommet non lue", "Weather at the top not read")
               GoAnswer.Unread.Sky -> Lang.pick("Ciel du sommet non lu", "Sky at the top not read")

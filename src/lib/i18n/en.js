@@ -2128,6 +2128,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'go.unread.gusts': 'Wind not read',
 	'go.unread.hail': 'Hail not read',
 	'go.unread.bulletin': 'Avalanche bulletin not read',
+	'go.unread.bulletinTomorrow': 'Tomorrow’s avalanche bulletin not known yet',
 	'go.unread.noBulletin': 'No avalanche bulletin',
 	'go.unread.top': 'Weather at the top not read',
 	'go.unread.sky': 'Sky at the top not read',

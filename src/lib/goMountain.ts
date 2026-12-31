@@ -187,7 +187,13 @@ export function mountainAnswer(
 	if (dangers === 'none') return unknown('noBulletin');
 	// One that ends before the hours told, or does not say when, says nothing of all of them; nor does one without its danger.
 	const covers = (d: Danger) => (d.from ?? -Infinity) <= start && d.until !== null && d.until >= end;
-	if (!inForce.some(covers) || inForce.some((d) => d.level === null)) return unknown('bulletin');
+	if (!inForce.some(covers) || inForce.some((d) => d.level === null)) {
+		// The one of today was read and still holds: only that of the day after is wanting, as every afternoon until it comes out.
+		const today =
+			Array.isArray(dangers) &&
+			dangers.some((d) => (d.from ?? -Infinity) <= now && d.until !== null && d.until > now);
+		return unknown(tomorrow && today && !inForce.length ? 'bulletinTomorrow' : 'bulletin');
+	}
 
 	if (old) return unknown('top');
 	const hours: Hour[] = [];

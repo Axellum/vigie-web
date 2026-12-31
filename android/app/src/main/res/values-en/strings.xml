@@ -83,7 +83,6 @@
     <string name="credits_places">Places: GeoNames (www.geonames.org), CC BY 4.0, via the Vigie site search and a short list in the app.</string>
     <string name="credits_ski_areas">Ski areas: © OpenStreetMap contributors (ODbL) and IGN (BD TOPO, RGE ALTI, Open Licence).</string>
     <string name="hours_no_spot">No spot followed here: the timeline shows weather only.</string>
-    <string name="sea_none_followed">No spot followed %1$s.</string>
     <string name="sea_choose">Choose spots</string>
     <string name="sea_loading">Loading…</string>
     <string name="sea_unread">Vigie data is not responding at the moment.</string>

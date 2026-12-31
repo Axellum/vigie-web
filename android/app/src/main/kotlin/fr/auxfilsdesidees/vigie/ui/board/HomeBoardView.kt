@@ -213,51 +213,6 @@ internal fun toneColour(pal: BoardPalette, key: String): Color =
     else -> pal.windStep(key) ?: pal.tone(key)
   }
 
-// ---------------------------------------------------------------------------------------------------------------- clock
-
-/**
- * The head of the home page (the card's `clockTop`): the time of the place, which ticks at each minute, and the day under it,
- * « Mardi » over « 1er décembre ». [offsetS]: the place's offset from UTC. [at]: the hour the page shows in place of now, in green,
- * with the button that goes back to now ([onNow]).
- */
-@Composable
-internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier, at: Long? = null, onNow: () -> Unit = {}) {
-  val pal = BoardPalette.current
-  val now by
-    produceState(System.currentTimeMillis() / 1000) {
-      while (true) {
-        val ms = System.currentTimeMillis()
-        delay(60_000 - ms % 60_000 + 50)
-        value = System.currentTimeMillis() / 1000
-      }
-    }
-  val c = HomeBoard.clock(at ?: now, offsetS)
-  val sup = fs(14f * 0.62f)
-  // « 1er décembre », « December 1 » (the card's `clockTop`).
-  val words = HomeBoard.clockDate(c)
-  val date = buildAnnotatedString {
-    append(words.day)
-    if (words.raised.isNotEmpty()) withStyle(SpanStyle(fontSize = sup, baselineShift = BaselineShift(0.5f))) { append(words.raised) }
-    append(words.rest)
-  }
-  Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    Text(
-      c.time,
-      color = if (at != null) pal.accent else pal.text,
-      style = TextStyle(fontSize = fs(40f), fontWeight = FontWeight.Bold, letterSpacing = fs(-1f), lineHeight = 1.em, fontFeatureSettings = "tnum"),
-      maxLines = 1,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-      Text(c.weekday, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.15.em)
-      Text(date, color = pal.t2, fontSize = fs(13f), maxLines = 1, lineHeight = 1.15.em)
-    }
-    if (at != null) {
-      Spacer(Modifier.weight(1f))
-      BackToNow(onNow)
-    }
-  }
-}
-
 // ---------------------------------------------------------------------------------------------------------------- now
 
 /**

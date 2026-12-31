@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,7 +37,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -78,8 +76,7 @@ import kotlin.math.min
 
 /*
  * The « Lieu » tab in the card of the head (sketch A chosen by the author on 01/12/2026): a chip per view that has something to
- * show (Analyse, Eau, Risques, then Sargasses in Martinique and Éclipse while one is due), a swipe to the next or the previous
- * one, then the view. The words are [PlaceBoard]'s; the sizes are the card's px in dp, the texts keep their size whatever the
+ * show (Analyse, Eau, Risques, then Sargasses in Martinique and Éclipse while one is due), then the view. The words are [PlaceBoard]'s; the sizes are the card's px in dp, the texts keep their size whatever the
  * phone's font scale (as the other boards).
  */
 
@@ -168,19 +165,7 @@ fun PlaceBoardView(
   Column(verticalArrangement = Arrangement.spacedBy(gapDp(12))) {
     NearbyChips(views.map { NearbyChip(it.label) }, at) { onChoose(views[it].name) }
     ReadNotesLines(notes, pal)
-    // A swipe left or right shows the next or the previous view, as the card's « glisser ».
-    val swipe = Modifier.pointerInput(views, at) {
-      var dx = 0f
-      detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = {
-        val step = 56.dp.toPx()
-        if (dx < -step && at < views.size - 1) onChoose(views[at + 1].name)
-        else if (dx > step && at > 0) onChoose(views[at - 1].name)
-      }) { change, amount ->
-        dx += amount
-        change.consume()
-      }
-    }
-    BoxWithConstraints(swipe.fillMaxWidth()) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
       val w = maxWidth.value
       when (shown) {
         PlaceBoard.View.Analysis ->

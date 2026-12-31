@@ -88,7 +88,6 @@
     <string name="credits_ski_areas">Domaines skiables : © contributeurs OpenStreetMap (ODbL) et IGN (BD TOPO, RGE ALTI, Licence Ouverte).</string>
     <string name="hours_no_spot">Aucun spot suivi ici : la frise montre seulement la météo.</string>
     <!-- %1$s = « près d'Ajaccio » / « près de Brest » (Words.near) -->
-    <string name="sea_none_followed">Aucun spot suivi %1$s.</string>
     <string name="sea_choose">Choisir des spots</string>
     <string name="sea_loading">Chargement…</string>
     <string name="sea_unread">Les données de Vigie ne répondent pas pour le moment.</string>

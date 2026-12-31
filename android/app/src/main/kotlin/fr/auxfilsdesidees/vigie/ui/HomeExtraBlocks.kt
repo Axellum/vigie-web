@@ -372,7 +372,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
   val openSea = opens?.fourth?.takeIf { spot != null }
   val go = if (HomeBlock.Go in look.drawn) goCards(state, place, choices, now, nearby, look.farBeaches) else GoShown(emptyList())
   // The Pistes page is the fourth one of a place near an area where no beach is followed.
-  val openSki = opens?.fourth?.takeIf { fourthOf(place.place, place.spots.isNotEmpty(), nearby) == NearbyBoard.Fourth.Ski }
+  val openSki = opens?.fourth?.takeIf { fourthOf(place.place, place.spots.isNotEmpty(), nearby).page == NearbyBoard.Fourth.Ski }
 
   val extras =
     HomeExtras(

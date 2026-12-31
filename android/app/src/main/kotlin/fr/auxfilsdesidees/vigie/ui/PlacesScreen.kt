@@ -669,9 +669,9 @@ private fun BoxScope.BackInSight(scroll: ScrollState, onBack: () -> Unit) {
 
 /** The small dots under the place name on the Accueil: one per followed place, the shown one in green. */
 @Composable
-internal fun PageDots(page: Int, count: Int, modifier: Modifier = Modifier) {
+internal fun PageDots(page: Int, count: Int, modifier: Modifier = Modifier, onPicture: Boolean = false) {
   Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    repeat(count) { i -> Box(Modifier.size(7.dp).background(if (i == page) chosenEdge else VigieColors.Text3.copy(alpha = 0.5f), CircleShape)) }
+    repeat(count) { i -> Box(Modifier.size(7.dp).background(if (onPicture) (if (i == page) CoverInk.ChosenEdge else Color.White.copy(alpha = 0.55f)) else if (i == page) chosenEdge else VigieColors.Text3.copy(alpha = 0.5f), CircleShape)) }
   }
 }
 

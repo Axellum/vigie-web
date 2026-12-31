@@ -1032,6 +1032,10 @@ object HomeBoard {
   fun clockDate(c: Clock): ClockDate =
     if (Lang.en) ClockDate("${c.month}$NBSP${c.day}", "", "") else ClockDate(c.day.toString(), if (c.day == 1) "er" else "", "$NBSP${c.month}")
 
+  /** « Jeudi 31 décembre », « Vendredi 1er janvier »; « Thursday, December 31 »: the day of [now] at the place, in the head of its pages. */
+  fun today(now: Long, offsetS: Int): String =
+    clock(now, offsetS).let { c -> clockDate(c).let { c.weekday + (if (Lang.en) ", " else " ") + it.day + it.raised + it.rest } }
+
   /** « ressenti 10° », « feels like 10° ». */
   fun feelsLike(t: Double): String = "${Lang.pick("ressenti", "feels like")} ${Units.deg(t)}"
 

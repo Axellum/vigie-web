@@ -124,13 +124,13 @@ object Welcome {
 
   /**
    * What there is around, for the fourth tab of the place: « 24 plages à moins de 14 km », « 1 domaine skiable à 8,2 km »
-   * (« 24 beaches within 14 km », « 1 ski area 8.2 km away »); null when the tab is « Mer » or the catalogue was not read.
+   * (« 24 beaches within 14 km », « 1 ski area 8.2 km away »); null when the tab is « Mer », when there is none, or when the catalogue was not read.
    */
-  fun near(fourth: NearbyBoard.Fourth, beaches: List<NearBeach>?, areas: List<SkiArea>?): String? =
+  fun near(fourth: NearbyBoard.Fourth?, beaches: List<NearBeach>?, areas: List<SkiArea>?): String? =
     when (fourth) {
       NearbyBoard.Fourth.Beaches -> count(beaches?.map { it.distanceKm }, Lang.pick("plage", "beach"), Lang.pick("plages", "beaches"))
       NearbyBoard.Fourth.Ski -> count(areas?.map { it.distanceKm }, Lang.pick("domaine skiable", "ski area"), Lang.pick("domaines skiables", "ski areas"))
-      NearbyBoard.Fourth.Sea -> null
+      NearbyBoard.Fourth.Sea, null -> null
     }
 
   private fun count(km: List<Double>?, one: String, many: String): String? {

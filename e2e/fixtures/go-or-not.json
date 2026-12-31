@@ -1038,15 +1038,23 @@
 			"name": "the bulletin of tomorrow is not out yet",
 			"now": "15:00",
 			"tomorrow": true,
-			"answer": {"kind": "unknown", "what": "bulletin"},
-			"fr": ["On ne sait pas", "Bulletin d’avalanche pas lu", null],
-			"en": ["We don’t know", "Avalanche bulletin not read", null]
+			"answer": {"kind": "unknown", "what": "bulletinTomorrow"},
+			"fr": ["On ne sait pas", "Bulletin d’avalanche de demain pas encore connu", null],
+			"en": ["We don’t know", "Tomorrow’s avalanche bulletin not known yet", null]
 		},
 		{
 			"name": "nor is a danger of 3 of today that of tomorrow",
 			"now": "15:00",
 			"tomorrow": true,
 			"bulletins": [{"level": 3, "from": -8, "until": 18}],
+			"answer": {"kind": "unknown", "what": "bulletinTomorrow"},
+			"fr": ["On ne sait pas", "Bulletin d’avalanche de demain pas encore connu", null],
+			"en": ["We don’t know", "Tomorrow’s avalanche bulletin not known yet", null]
+		},
+		{
+			"name": "in the evening, the bulletin of today is over and that of tomorrow was not read",
+			"now": "19:00",
+			"tomorrow": true,
 			"answer": {"kind": "unknown", "what": "bulletin"},
 			"fr": ["On ne sait pas", "Bulletin d’avalanche pas lu", null],
 			"en": ["We don’t know", "Avalanche bulletin not read", null]
