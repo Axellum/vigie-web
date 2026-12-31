@@ -347,7 +347,7 @@ object DetailsBoard {
         tile == null -> null
         old -> tile.sub
         tile.how != null -> listOfNotNull(mixed(p, now), tile.how, toldShower(p, now, tile, end)?.let { HomeBoard.mmText(it.mm) }).filter { it.isNotEmpty() }.joinToString(" · ") + end?.let { " ${it.text}" }.orEmpty()
-        sky != null -> if (tile.dry) null else "${tile.head} · ${tile.sub}"
+        sky != null -> if (tile.dry) null else listOf(tile.head, tile.sub).filter { it.isNotEmpty() }.joinToString(" · ")
         tile.dry && likely != null -> likelyWords(p, now, now + 12 * 3600, likely, runs.getOrNull(1)?.takeIf { it.wet && it.from == dryTo })
         else -> tile.sub
       }
@@ -370,7 +370,7 @@ object DetailsBoard {
   /** The kind of a rain under way or announced that its tile calls rain: « pluie et neige »; null for a rain, and for what the title or a line apart says. */
   private fun mixed(p: PointNow, now: Long): String? {
     val kind = HomeBoard.kindAt(p, now, HomeBoard.rainSaid(p, now)?.at ?: now)
-    return if (kind in HomeBoard.SNOWY || kind in setOf("rain", "drizzle", "freezing", "hail")) null else kindWord(kind).lowercase(Lang.pick(Locale.FRENCH, Locale.ENGLISH))
+    return if (kind !in KIND || kind in HomeBoard.SNOWY || kind in setOf("rain", "drizzle", "freezing", "hail")) null else kindWord(kind).lowercase(Lang.pick(Locale.FRENCH, Locale.ENGLISH))
   }
 
   /** « Pluie possible (77 %) de 17 h à 20 h »: the hours where rain is likely without an amount. */
@@ -383,7 +383,10 @@ object DetailsBoard {
   private fun stormLine(p: PointNow, now: Long): String? {
     HomeBoard.stormSaid(p, now)?.let { return it.head }
     val hours = HomeBoard.stormByHour(p, now).filterKeys { it < now + 24 * 3600 }.ifEmpty { return null }
-    return HomeBoard.stormHead(p, now, hours.values.max(), hours.keys.min(), hours.keys.max() + 3600)
+    // The first storm: the next one, hours later, is another.
+    val from = hours.keys.min()
+    val to = generateSequence(from) { it + 3600 }.first { it !in hours }
+    return HomeBoard.stormHead(p, now, hours.filterKeys { it < to }.values.max(), from, to)
   }
 
   /** « Grêle possible »: the hail of AROME-PI, by its level or by the kind of a quarter hour to come; null without. */
@@ -419,12 +422,15 @@ object DetailsBoard {
    */
   private fun rainEnd(p: PointNow, now: Long): End? {
     val until = now + 12 * 3600
-    val at = HomeBoard.rainSaid(p, now)?.at ?: now
+    val said = HomeBoard.rainSaid(p, now)
+    val at = said?.at ?: now
     // The radar may give its first step of 5 minutes from the next one.
     val run = runsOf(p, now, until).firstOrNull { it.wet && it.from <= at + 300 && it.to > at } ?: return null
     val to = minOf(run.to, knownTo(p, now, run.from))
     if (to >= until) return End(null, Lang.pick("ces 12 prochaines heures", "for the next 12 hours"))
     if (HomeBoard.rainSlots(p, now).none { it.from == to && !it.wet }) return null
+    // A short rain announced: it may not have started by then.
+    if (said != null && to <= said.to) return null
     val day = HomeBoard.dayWord(to, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }
     return End(to, Lang.pick("jusqu’à $day${HomeBoard.hm(to, p.utcOffsetS)}", "until $day${HomeBoard.hm(to, p.utcOffsetS)}"))
   }
@@ -449,7 +455,7 @@ object DetailsBoard {
     val fineTo = fine.lastOrNull()?.let { it.timeUtc + m } ?: now
     val measured = p.gustKmh?.takeIf { !HomeBoard.nowcastStale(p, now) }
     val near = listOfNotNull(measured?.let { now to it }) + fine.map { it.timeUtc to it.gustKmh!! }
-    val top = near.maxOfOrNull { it.second } ?: 0.0
+    val top = fine.maxOfOrNull { it.gustKmh!! } ?: 0.0
     val hours =
       HomeBoard.currentHours(p, now).filter { it.gustKmh != null && it.timeUtc < until }.mapNotNull {
         val v = it.gustKmh!!
@@ -510,9 +516,22 @@ object DetailsBoard {
         end == null || !seen -> ""
         else -> HomeBoard.hm(end, p.utcOffsetS).let { Lang.pick("radar jusqu’à $it, puis prévision", "radar until $it, then forecast") }
       }
-    // The amount the card gives is not written again: over the bars, it would read as that of the forecast alone.
+    // An amount is that of the bars under it: past the radar, of its quarter hours alone. The one the card gives is not written again: over
+    // the bars, it would read as that of the forecast alone.
     val told = if (end == null) null else toldShower(p, now)
-    return Near(q.title.substringBefore(" · "), source, q, radarTo, bars, q.amounts.filter { told == null || it.x + 2 >= x(told.to) })
+    val falls = ArrayList<Fall>()
+    var wetTo = 0L
+    for (s in steps) {
+      val from = maxOf(s.timeUtc, end ?: s.timeUtc)
+      val to = s.timeUtc + m
+      if (to <= from || !HomeBoard.rainsAt(s) || (told != null && from < told.to)) continue
+      val mm = (s.rainMm ?: 0.0) * (to - from) / m
+      val rate = (s.rainMm ?: 0.0) * 3600 / m
+      val last = falls.lastOrNull()?.takeIf { wetTo == from }
+      if (last == null) falls += Fall(x(from) + 1.5f, s.precipitation?.takeIf { it != "none" }, mm, rate) else falls[falls.size - 1] = last.copy(mm = last.mm + mm, rate = maxOf(last.rate, rate))
+      wetTo = to
+    }
+    return Near(q.title.substringBefore(" · "), source, q, radarTo, bars, amountLabels(falls, w))
   }
 
   /** What opens at a touch under the 48 hours of a place that is not calm: the rain by periods, the sunshine of the days. */
@@ -719,21 +738,9 @@ object DetailsBoard {
           val h = if (wet) quarterBarHeight(v) else 2f
           QuarterBar(i * cw + 1.5f, maxOf(1f, cw - 3), 74 - h, h, if (wet) v * 3600 / m else null)
         }
-    val amounts = ArrayList<AmountLabel>()
-    if (withAmounts) {
-      var end = Float.NEGATIVE_INFINITY
-      for (r in acc) {
-        if (!r.wet) continue
-        val amount = if (r.mm >= 0.05) "${HomeBoard.fmt(r.mm, if (r.mm < 10) 1 else 0)} mm" else ""
-        val kind = kindWord(r.kind ?: "rain").lowercase(Lang.pick(Locale.FRENCH, Locale.ENGLISH))
-        val text = if (r.kind != null && r.kind != "rain" && amount.isNotEmpty()) "$kind · $amount" else amount.ifEmpty { kind }
-        val tw = text.length * 6f
-        val x = (r.i0 * cw + 1.5f).coerceIn(0f, maxOf(0f, w - tw))
-        if (x < end) continue
-        amounts += AmountLabel(x, text, bars.subList(r.i0, r.i0 + r.n).maxOf { it.rate ?: 0.0 })
-        end = x + tw + 6
-      }
-    }
+    val amounts =
+      if (!withAmounts) emptyList()
+      else amountLabels(acc.filter { it.wet }.map { r -> Fall(r.i0 * cw + 1.5f, r.kind, r.mm, bars.subList(r.i0, r.i0 + r.n).maxOf { it.rate ?: 0.0 }) }, w)
     // The hours: the first step and the full hours, three steps apart at least.
     val marks = ArrayList<Int>()
     steps.forEachIndexed { i, s ->
@@ -752,6 +759,26 @@ object DetailsBoard {
       bars = bars,
       amounts = amounts,
     )
+  }
+
+  /** A rain of the quarter hours to label: where its first bar stands (card px), its kind, its amount in mm and its strongest rate in mm/h. */
+  private data class Fall(val left: Float, val kind: String?, val mm: Double, val rate: Double)
+
+  /** The amount of each rain over its first bar, its kind before it when it is no rain; one that would touch the one before is left out. */
+  private fun amountLabels(falls: List<Fall>, w: Float): List<AmountLabel> {
+    val out = ArrayList<AmountLabel>()
+    var end = Float.NEGATIVE_INFINITY
+    for (r in falls) {
+      val amount = if (r.mm >= 0.05) "${HomeBoard.fmt(r.mm, if (r.mm < 10) 1 else 0)} mm" else ""
+      val kind = kindWord(r.kind ?: "rain").lowercase(Lang.pick(Locale.FRENCH, Locale.ENGLISH))
+      val text = if (r.kind != null && r.kind != "rain" && amount.isNotEmpty()) "$kind · $amount" else amount.ifEmpty { kind }
+      val tw = text.length * 6f
+      val x = r.left.coerceIn(0f, maxOf(0f, w - tw))
+      if (x < end) continue
+      out += AmountLabel(x, text, r.rate)
+      end = x + tw + 6
+    }
+    return out
   }
 
   /** The height of the bar of a wet quarter hour (its amount in mm): 3 to 16, the root of the amount up to 2 mm. */

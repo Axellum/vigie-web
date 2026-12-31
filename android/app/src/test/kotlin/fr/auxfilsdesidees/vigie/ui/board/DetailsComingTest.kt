@@ -197,8 +197,8 @@ class DetailsComingTest {
     // The radar is dry in ten minutes, the quarter hours rain until 14 h 30.
     val p = point(radar { if (it < 2) 3.0 else 0.0 }, quarters { if (it < 9) 0.6 else 0.0 })
     assertEquals("Modérée jusqu’à 12${nb}h${nb}30", DetailsBoard.coming(p, now)!!.lines[0])
-    // The amount the card does not give is over the bars.
-    assertEquals(listOf("5,4 mm"), DetailsBoard.near(p, now, w)!!.amounts.map { it.text })
+    // Over the bars, the amount of the quarter hours past the radar alone: 13 h 20 to 14 h 30, two thirds of the first and four more.
+    assertEquals(listOf("2,8 mm"), DetailsBoard.near(p, now, w)!!.amounts.map { it.text })
     // Twelve hours of it.
     val on = wet.copy(shortTerm = null, hours = hours(rain = { 1.0 }))
     assertEquals("Modérée ces 12 prochaines heures", DetailsBoard.coming(on, now)!!.lines[0])
@@ -210,6 +210,41 @@ class DetailsComingTest {
     val c = DetailsBoard.coming(point(radar { if (it == 1) 0.3 else if (it >= 9) 3.0 else 0.0 }, quarters { if (it in 3..6) 0.6 else 0.0 }), now)!!
     assertEquals("Pluie dans environ 45${nb}min", c.title)
     assertTrue(c.lines[0], c.lines[0].startsWith("Probable de") && c.lines[0].endsWith("jusqu’à 14${nb}h"))
+  }
+
+  @Test
+  fun `no amount stands over dry bars`() {
+    // The radar is dry for its hour, the quarter hours rain in it only: nothing past it.
+    val dry = DetailsBoard.near(point(short = quarters { if (it < 3) 0.3 else 0.0 }), now, w)!!
+    assertTrue(dry.bars.none { it.wet })
+    assertTrue(dry.amounts.toString(), dry.amounts.isEmpty())
+    // Over its first bar, past the radar.
+    val n = DetailsBoard.near(point(radar { if (it < 3) 3.0 else 0.0 }, quarters { if (it < 9) 0.6 else 0.0 }), now, w)!!
+    assertEquals(n.radarTo!! + 1.5f, n.amounts.single().x, 0.01f)
+  }
+
+  @Test
+  fun `a short rain announced has no end before the time it may start by`() {
+    val c = DetailsBoard.coming(point(radar { if (it in 9..10) 3.0 else 0.0 }), now)!!
+    assertTrue(c.title, c.title.startsWith("Pluie dans environ"))
+    assertTrue(c.lines[0], c.lines[0].startsWith("Probable de") && "jusqu" !in c.lines[0])
+  }
+
+  @Test
+  fun `the wind of now hides no stronger gust to come`() {
+    val p = point(gust = 55.0, short = quarters { 0.0 }.let { s -> s.copy(steps = s.steps.map { it.copy(gustKmh = 30.0) }) }, hours = hours(gust = { if (it == 3) 62.0 else 20.0 }))
+    assertEquals("Rafales de 62$kmh vers 15${nb}h", DetailsBoard.coming(p, now)!!.title)
+  }
+
+  @Test
+  fun `two storms of the weather codes are not one, and a kind without a word is not said`() {
+    val codes = wet.copy(hours = hours().map { if (it.timeUtc == hour + 5 * 3600 || it.timeUtc == hour + 22 * 3600) it.copy(weatherCode = 95) else it })
+    assertTrue(DetailsBoard.coming(codes, now)!!.lines.any { it == "Orage probable de 17${nb}h à 18${nb}h" })
+    val unknown = DetailsBoard.coming(wet.copy(shortTerm = quarters(kind = { "unknown" }) { if (it < 7) 0.6 else 0.0 }), now)!!
+    assertTrue(unknown.lines[0], unknown.lines[0].startsWith("Modérée"))
+    // A shower without an amount after a snow the radar misses: no point left alone.
+    val then = DetailsBoard.coming(point(short = quarters { 0.0 }.let { s -> s.copy(steps = s.steps.mapIndexed { i, x -> if (i in 12..14) x.copy(precipitation = "rain") else x }) }).copy(weatherCode = 73), now)!!
+    assertEquals("Pluie à 15${nb}h${nb}15", then.lines[0])
   }
 
   @Test
