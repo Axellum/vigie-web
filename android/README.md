@@ -206,7 +206,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   one of the site's eight landscapes of no place in particular, five beaches and three mountains, under its own sky, and the line of
   the credit says it is an illustration. Outside France nothing changes. Which one is given is held to the cases of the site
   (`e2e/fixtures/scene-kinds.json`, read by `src/lib/scene/kindCases.test.ts` and `SceneKindsTest.kt`), so that a rule, a kind or a
-  file changed on one side only fails on the other. Two things are not as on the site: the app has no list of the towns with their
+  file changed on one side only fails on the other. Three things are not as on the site: the site first gives a place the real view of
+  another one of its coast or its range (`src/lib/scene/place/`), which the app does not have yet; the app has no list of the towns with their
   people, so the sea front of a town is drawn but never chosen, the plain beach of sand is; and it asks nothing more of the
   network, so the waves of a made-up beach are those read now, kept for the other hours and said to be. « J'y vais ou pas ? » on the home page
   has real places only. One more kind is its file in `assets/scene/kinds/`, an entry of `BeachKind` with its style in

@@ -12,7 +12,7 @@
 	import { beachSubject, type BeachOf } from '#lib/scene/beaches.js';
 	import { canShow } from '#lib/scene/canShow.js';
 	import { weatherOf } from '#lib/scene/light.js';
-	import type { BeachAsk } from '#lib/scene/beachStage.js';
+	import type { BeachAsk } from '#lib/scene/play.js';
 	import type { PointWeather, WarningSummary } from '#lib/types.js';
 
 	interface Props {
@@ -68,7 +68,7 @@
 		let gone = false;
 		dialog?.showModal();
 		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		import('#lib/scene/beachStage.js')
+		import('#lib/scene/play.js')
 			.then(async ({ playBeach }) => {
 				if (!canShow() || !canvas) throw new Error('no scene here');
 				const opened = await playBeach(canvas, beach, still, {

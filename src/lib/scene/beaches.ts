@@ -1,24 +1,22 @@
-// The beaches Vigie draws, by the bathing sites whose page shows them, and what each is called. How each is drawn is in
-// `beachStyles.ts`, its land in `coasts/`.
+// The beaches Vigie draws, by the bathing sites whose page shows them, and what each is called. The site shows
+// the real place (`place/`); the Android app still draws the first sixteen from `coasts/` and `beachStyles.ts` (`reference.test.ts`).
 import { inLang, type Lang } from '../i18n';
 
 export interface BeachOf {
 	/** The bathing sites whose page shows it (ids of the API's catalogue). */
 	places: readonly string[];
-	/** Drawn by hand: no relief in it, so none is credited. */
-	composed?: boolean;
 	/**
 	 * The beaches beside it, by their ids in the API's lists of the beaches and of the bathing sites, for a place that is at one of them:
 	 * on the `same` sand, which this drawing shows too, or on an `other` shore, which it does not though it is near. Their own pages do
 	 * not change.
 	 */
 	beside?: { same?: readonly string[]; other?: readonly string[] };
-	/** Its file in `coasts/`, and its style. */
+	/** Its view in `place/views/`. */
 	file: string;
 	subject: { fr: string; en: string };
 }
 
-export const BEACHES: readonly BeachOf[] = [
+export const APP_BEACHES: readonly BeachOf[] = [
 	{
 		places: ['bathing-plage-centrale-sud-27f1'],
 		// One beach along the ocean, with the sea on the same side.
@@ -111,7 +109,6 @@ export const BEACHES: readonly BeachOf[] = [
 	{
 		places: ['bathing-grande-mer-4876', 'bathing-bestouan-58ad'],
 		file: 'cassis',
-		composed: true,
 		subject: { fr: 'Le cap Canaille, à Cassis', en: 'Cap Canaille, at Cassis' }
 	},
 	{
@@ -133,6 +130,88 @@ export const BEACHES: readonly BeachOf[] = [
 		],
 		file: 'nice',
 		subject: { fr: 'La baie des Anges, à Nice', en: 'The Baie des Anges, in Nice' }
+	}
+];
+export const BEACHES: readonly BeachOf[] = [
+	...APP_BEACHES,
+	{
+		places: [
+			'bathing-face-av-du-gal-de-gaulle-c741',
+			'bathing-plage-benoit-fb09',
+			'bathing-face-av-de-la-grande-dune-edca'
+		],
+		file: 'baule',
+		subject: { fr: 'La baie de La Baule', en: 'The bay of La Baule' }
+	},
+	{
+		places: ['bathing-jetee-thiers-12d2'],
+		file: 'arcachon',
+		subject: { fr: 'La jetée Thiers, à Arcachon', en: 'The Thiers pier, in Arcachon' }
+	},
+	{
+		places: [
+			'bathing-carlton-d385',
+			'bathing-mandorian-a364',
+			'bathing-gabres-21ca',
+			'bathing-nouveau-palais-7bb5'
+		],
+		file: 'cannes',
+		subject: { fr: 'La Croisette, à Cannes', en: 'La Croisette, in Cannes' }
+	},
+	{
+		places: [
+			'bathing-plage-pampelonne-tamaris-0449',
+			'bathing-plage-pampelonne-patch-ee83',
+			'bathing-plage-pampelonne-le-pinet-05bc',
+			'bathing-plage-pampelonne-gros-vallat-adc3'
+		],
+		file: 'pampelonne',
+		subject: { fr: 'La plage de Pampelonne', en: 'Pampelonne beach' }
+	},
+	{
+		places: [
+			'bathing-plage-centre-les-pins-d07d',
+			'bathing-plage-sud-argeles-a93e',
+			'bathing-plage-de-la-marenda-tamariguier-a068'
+		],
+		file: 'argeles',
+		subject: { fr: 'Les Albères, vues d’Argelès', en: 'The Albères, seen from Argelès' }
+	},
+	{
+		places: ['bathing-l-ecluse-c0b4'],
+		beside: { other: ['beach-anse-du-bec-de-la-vallee-b577', 'beach-plage-de-port-salut-1a90'] },
+		file: 'dinard',
+		subject: { fr: 'La plage de l’Écluse, à Dinard', en: 'The Plage de l’Écluse, in Dinard' }
+	},
+	{
+		places: ['bathing-le-touquet-centre-plage-773f'],
+		file: 'touquet',
+		subject: { fr: 'La plage du Touquet', en: 'The beach of Le Touquet' }
+	},
+	{
+		places: [
+			'bathing-gde-anse-salines-face-local-tourisme-01b6',
+			'bathing-salines-milieu-table-du-diable-4d15'
+		],
+		beside: { other: ['beach-plage-de-la-grande-terre-des-salines-095c'] },
+		file: 'salines',
+		subject: { fr: 'La Grande Anse des Salines', en: 'The Grande Anse des Salines' }
+	},
+	{
+		places: ['bathing-plage-de-boucan-canot-297f'],
+		beside: { other: ['beach-ti-boucan-3c2c'] },
+		file: 'boucan',
+		subject: { fr: 'Boucan Canot', en: 'Boucan Canot' }
+	},
+	{
+		places: [
+			'bathing-le-blockos-b5b6',
+			'bathing-padule-bd52',
+			'bathing-sun-beach-2a53',
+			'bathing-club-olympique-cd5f'
+		],
+		file: 'calvi',
+		subject: { fr: 'La citadelle de Calvi', en: 'The citadel of Calvi' }
 	}
 ];
 

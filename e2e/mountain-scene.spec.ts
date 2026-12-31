@@ -305,18 +305,21 @@ test('on a phone, the finger on the hours still sees the whole mountain', async 
 	expect((await canvas(page).boundingBox())!.y).toBeGreaterThan(header.y + header.height);
 });
 
-test('an area nobody drew has a made-up mountain, with the snow of the area', async ({ page }) => {
+test('an area nobody drew has a mountain of its range, or a made-up one, with the snow of the area', async ({
+	page
+}) => {
 	const asked: string[] = [];
 	page.on('request', (r) => asked.push(new URL(r.url()).pathname));
 	await serve(page, () => 1);
 	await page.goto('/mountain/ski-cauterets-e610?lang=fr');
 	await expect(canvas(page)).toHaveClass(/shown/);
 	await expect(scene(page).getByRole('heading')).toHaveText('La montagne, heure par heure');
-	await expect(page.getByTestId('scene-credit')).toHaveText(
-		'Illustration : une montagne inventée, pas celle-ci.'
-	);
+	const credit = page.getByTestId('scene-credit');
+	await expect(credit).toHaveText('Illustration : une autre montagne, pas celle-ci · Relief : IGN');
 	await expect(scene(page)).toContainText(/Neige à partir de 1\s644\sm/);
-	expect(asked.filter((path) => path.endsWith('.bin'))).toEqual([expect.stringMatching(/\/high\.[^/]*bin$/)]);
+	expect(asked.filter((path) => path.endsWith('.bin'))).toEqual([
+		expect.stringMatching(/\/pyrenees\.[^/]*bin$/)
+	]);
 	/** How white the meadow at the foot of the drawing is, 0 to 255. */
 	const meadow = () =>
 		canvas(page).evaluate((c: HTMLCanvasElement) => {
@@ -329,6 +332,7 @@ test('an area nobody drew has a made-up mountain, with the snow of the area', as
 	const green = await meadow();
 	await page.goto('/mountain/ski-les-grands-montets-2b69?lang=fr');
 	await expect(canvas(page)).toHaveClass(/shown/);
+	await expect(credit).toHaveText('Illustration : une montagne inventée, pas celle-ci.');
 	await expect.poll(meadow).toBeGreaterThan(green + 40);
 });
 
@@ -352,7 +356,8 @@ test('« Our sources » says what is real in the drawings, and whose they are', 
 	await page.getByTestId('sources-all').locator('summary').click();
 	const words = page.getByTestId('sources-mountains');
 	await expect(words).toBeVisible();
-	await expect(words).toContainText('le village est composé');
-	await expect(words).toContainText('rien ne dit qu’elles sont ouvertes');
-	await expect(words).toContainText('© les contributeurs d’OpenStreetMap (ODbL)');
+	await expect(words).toContainText('rien ne dit que les pistes ou les remontées sont ouvertes');
+	await expect(words).toContainText('IGN (RGE ALTI, CoSIA, BD TOPO et LiDAR HD, Licence Ouverte 2.0)');
+	// No run is drawn any more.
+	await expect(words).not.toContainText('OpenStreetMap');
 });

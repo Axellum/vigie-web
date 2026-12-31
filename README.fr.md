@@ -96,5 +96,6 @@ lieux de la recherche par nom viennent de [GeoNames](https://www.geonames.org/) 
 les localités et les stations de France, du service de complétion de l'IGN (Licence Ouverte 2.0, interrogé par le
 serveur) ; les frontières viennent de Natural Earth (domaine public), sauf les frontières terrestres de la France et de la
 Guyane : les départements ADMIN EXPRESS COG CARTO de l'IGN (Licence Ouverte 2.0, `scripts/build-countries.mjs`). Les
-montagnes dessinées sur les pages de quelques domaines skiables viennent de l'IGN et, pour leurs pistes, d'OpenStreetMap
-(ODbL) : `src/lib/scene/data/NOTICE.md` ; les plages dessinées, de l'IGN et de SRTM : `src/lib/scene/coasts/NOTICE.md`.
+lieux dessinés sur les pages des plages et des domaines skiables viennent de l'IGN (Licence Ouverte 2.0) :
+`src/lib/scene/place/views/NOTICE.md`. L'appli Android en dessine de plus anciens, tirés de l'IGN, d'OpenStreetMap (ODbL) et de
+SRTM : `src/lib/scene/data/NOTICE.md`, `src/lib/scene/coasts/NOTICE.md`.

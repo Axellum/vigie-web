@@ -5,7 +5,7 @@
 	import type { BeachOf } from '#lib/scene/beaches.js';
 	import type { BeachOfKind } from '#lib/scene/beachKinds.js';
 	import type { MountainOfKind } from '#lib/scene/mountainKinds.js';
-	import type { MountainAsk } from '#lib/scene/mountainStage.js';
+	import type { MountainAsk } from '#lib/scene/play.js';
 	import type { HourAsk } from '#lib/scene/player.js';
 	import type { SceneOf } from '#lib/scene/scenes.js';
 	import { canShow } from '#lib/scene/canShow.js';
@@ -69,9 +69,7 @@
 		const draw = async () => {
 			try {
 				const [peak, shore] = untrack(() => [mountain, scene]);
-				const stage = peak
-					? await import('#lib/scene/mountainStage.js')
-					: await import('#lib/scene/beachStage.js');
+				const { playBeach, playMountain } = await import('#lib/scene/play.js');
 				if (gone) return;
 				const on = document.createElement('canvas');
 				on.className = 'easel';
@@ -91,13 +89,13 @@
 					}
 				};
 				const hour = untrack(() => ask)!;
-				if ('playMountain' in stage) {
-					const player = await stage.playMountain(on, peak!, true, told);
+				if (peak) {
+					const player = await playMountain(on, peak, true, told);
 					close = () => player.close();
 					if (gone) return end();
 					player.show({ snowFromM: null, ...hour });
 				} else {
-					const player = await stage.playBeach(on, shore!, true, told);
+					const player = await playBeach(on, shore!, true, told);
 					close = () => player.close();
 					if (gone) return end();
 					player.show({ ...hour, waveM: null, periodS: null });

@@ -16,7 +16,7 @@
 	import type { BeachOf } from '#lib/scene/beaches.js';
 	import type { BeachOfKind } from '#lib/scene/beachKinds.js';
 	import type { MountainOfKind } from '#lib/scene/mountainKinds.js';
-	import type { MountainAsk } from '#lib/scene/mountainStage.js';
+	import type { MountainAsk } from '#lib/scene/play.js';
 	import type { HourAsk } from '#lib/scene/player.js';
 	import type { SceneOf } from '#lib/scene/scenes.js';
 

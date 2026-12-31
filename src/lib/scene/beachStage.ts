@@ -1,4 +1,4 @@
-// A beach on the screen: the sea that comes in and breaks, painted again in each frame; the land and what stands on the sand,
+// A made-up beach on the screen, for the sites of a coast without a view of its own: the sea that comes in and breaks, painted again in each frame; the land and what stands on the sand,
 // painted once an hour; the grass, the gulls, the flash of the lighthouses over them.
 import { paintBeach, readBeach, spotOf, type Beach } from './beachPaint';
 import {
@@ -18,22 +18,17 @@ import type { CoastAnswer, CoastRequest } from './coastWorker';
 import { Helper } from './helper';
 import { COAST, coloursAt, type CoastColours, type Moment } from './light';
 import { HEIGHT, alpha, clamp, fall, lerp, mix, smooth, type Layer } from './paint';
+import type { BeachAsk } from './play';
 import { ScenePlayer, readFile, type Hour, type HourAsk, type Shown, type Stage, type Told } from './player';
 import { drawBackwash, drawShine, drawSwell, drawWater, type SeaHour } from './sea';
 import { moonShown, moonlight, wave, xOf, type View } from './sky';
-import type { BeachOf } from './beaches';
-import { facing, type BeachOfKind } from './beachKinds';
+import { facing, type BeachOfKind, type MadeUpBeach } from './beachKinds';
 
-const FILES = import.meta.glob<string>(['./coasts/*.bin', './kinds/*.bin'], {
+const FILES = import.meta.glob<string>('./kinds/{sand,cliff,cove,town}.bin', {
 	query: '?url&no-inline',
 	import: 'default'
 });
 
-export interface BeachAsk extends HourAsk {
-	/** The height (m) and the period (s) of the waves of the hour; null when they are not known: the sea is then drawn calm. */
-	waveM: number | null;
-	periodS: number | null;
-}
 /** The sea where nothing says how it is: a ripple. The page says so. */
 const CALM = { waveM: 0.3, periodS: 7 };
 
@@ -52,13 +47,12 @@ class BeachStage implements Stage<BeachAsk, Colour> {
 	#turn = 0.35;
 	#last = 0;
 
-	/** `under`: the place whose sky is over a beach made up, and where its sea is. */
-	constructor(name: string, file: ArrayBuffer, under?: Pick<View, 'lat' | 'lon' | 'azimuth'>) {
+	/** `under`: the place whose sky is over it, and where its sea is. */
+	constructor(name: string, file: ArrayBuffer, under: Pick<View, 'lat' | 'lon' | 'azimuth'>) {
 		this.#beach = readBeach(file, name);
-		const c = this.#beach.coast;
 		this.seed = [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
 		this.view = {
-			...(under ?? { lat: c.lat, lon: c.lon, azimuth: c.azimuth }),
+			...under,
 			pxPerDeg: PX_PER_DEG,
 			horizon: HORIZON,
 			// The sky over a beach is higher than the drawing: the sun goes up fast near the horizon, and never out of it.
@@ -183,16 +177,14 @@ class BeachStage implements Stage<BeachAsk, Colour> {
 	}
 }
 
-/** Loads the land of a beach and shows it on a canvas. `still`: nothing moves, an hour chosen shows at once. */
-export async function playBeach(
+/** Loads a made-up beach and shows it on a canvas. `still`: nothing moves, an hour chosen shows at once. */
+export async function playMadeUpBeach(
 	canvas: HTMLCanvasElement,
-	beach: BeachOf | BeachOfKind,
+	{ kind, lat, lon }: BeachOfKind & { kind: MadeUpBeach },
 	still: boolean,
 	on: Told
 ): Promise<ScenePlayer<BeachAsk, Colour>> {
-	const made = 'kind' in beach,
-		name = made ? beach.kind : beach.file;
-	const file = await readFile(FILES[`./${made ? 'kinds' : 'coasts'}/${name}.bin`]);
-	const under = made ? { lat: beach.lat, lon: beach.lon, azimuth: facing(beach) } : undefined;
-	return new ScenePlayer(canvas, new BeachStage(name, file, under), still, on);
+	const file = await readFile(FILES[`./kinds/${kind}.bin`]);
+	const under = { lat, lon, azimuth: facing({ lat, lon }) };
+	return new ScenePlayer(canvas, new BeachStage(kind, file, under), still, on);
 }
