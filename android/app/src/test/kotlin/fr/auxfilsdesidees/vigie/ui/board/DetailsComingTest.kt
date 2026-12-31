@@ -167,9 +167,10 @@ class DetailsComingTest {
     // The hours have a strong gust within the quarter hours, which have 40: it is what keeps the place from being calm.
     assertEquals("Rafales de 85$kmh vers 15${nb}h", gusts(wet.copy(hours = hours(gust = { if (it == 3) 85.0 else 20.0 }))))
     assertEquals("Rafales de 60$kmh vers 15${nb}h", gusts(point(hours = hours(gust = { if (it == 3) 60.0 else 20.0 }))))
-    // A few km/h more than the curve of the quarter hours, just under the card: one gust, theirs.
-    val close = wet.copy(hours = hours(gust = { if (it == 3) 62.0 else 20.0 }), shortTerm = wet.shortTerm!!.let { st -> st.copy(steps = st.steps.mapIndexed { i, x -> if (i == 8) x.copy(gustKmh = 58.0) else x }) })
-    assertEquals("Rafales de 58$kmh vers 14${nb}h${nb}15", gusts(close))
+    // A few km/h more than the curve of the quarter hours, just under the card: one gust, theirs. An hour later, it is the same wind that lasts.
+    fun close(at: Int) = wet.copy(hours = hours(gust = { if (it == at) 62.0 else 20.0 }), shortTerm = wet.shortTerm!!.let { st -> st.copy(steps = st.steps.mapIndexed { i, x -> if (i == 8) x.copy(gustKmh = 58.0) else x }) })
+    assertEquals("Rafales de 58$kmh vers 14${nb}h${nb}15", gusts(close(2)))
+    assertEquals("Rafales fortes de 14${nb}h${nb}15 à 16${nb}h · 62$kmh${nb}vers${nb}15${nb}h", gusts(close(3)))
     // 20 now, 40 forecast for the quarter hour under way: nobody measured the 40.
     assertEquals("Rafales de 40$kmh prévues", gusts(wet.copy(hours = hours(gust = { 20.0 }))))
     assertEquals("Rafales de 45$kmh maintenant", gusts(wet.copy(gustKmh = 45.0)))
@@ -266,6 +267,45 @@ class DetailsComingTest {
   }
 
   @Test
+  fun `the strongest gust of a span is that of the hours it is made of, and a gust to come does not blow yet`() {
+    fun with(quarter: Map<Int, Double>, gust: (Int) -> Double) =
+      DetailsBoard.coming(point(short = quarters { 0.0 }.let { s -> s.copy(steps = s.steps.mapIndexed { i, x -> x.copy(gustKmh = quarter[i] ?: 30.0) }) }, hours = hours(gust = gust)), now)!!
+    fun said(c: DetailsBoard.Coming) = listOf(c.title, c.lines.last())
+    // 58 km/h at 14 h 15 by the quarter hours, 62 at 15 h by the hours, strong to 17 h: never « 58 » for the strongest.
+    assertEquals(listOf("Rafales fortes de 14${nb}h${nb}15 à 17${nb}h", "Au plus fort$nb: 62$kmh vers 15${nb}h"), said(with(mapOf(8 to 58.0)) { if (it == 3) 62.0 else if (it == 4) 60.0 else 20.0 }))
+    // The quarter hours start it or end it at their own time, with their strongest gust.
+    val two = { i: Int -> if (i in 3..4) 62.0 else 20.0 }
+    assertEquals(listOf("Rafales fortes de 14${nb}h${nb}45 à 17${nb}h", "Au plus fort$nb: 70$kmh vers 14${nb}h${nb}45"), said(with(mapOf(10 to 70.0), two)))
+    assertEquals(listOf("Rafales fortes de 15${nb}h à 17${nb}h${nb}15", "Au plus fort$nb: 75$kmh vers 17${nb}h"), said(with(mapOf(19 to 75.0), two)))
+    // Half an hour of it, from 12 h 45: neither « jusqu'à 14 h », as if it blew now, nor the whole hour.
+    assertEquals("Rafales de 52$kmh vers 12${nb}h${nb}45", with(mapOf(2 to 52.0, 3 to 52.0)) { 30.0 }.title)
+    // A gust alone hides nothing of the storm of the night after it.
+    val night = with(mapOf(1 to 52.0)) { if (it == 10) 84.0 else if (it == 17) 110.0 else if (it in 8..21) 60.0 else 20.0 }
+    assertEquals(listOf("Rafales fortes entre 12${nb}h${nb}30 et demain 10${nb}h", "Au plus fort$nb: 110$kmh demain vers 5${nb}h"), said(night))
+  }
+
+  @Test
+  fun `whatever the wind, the card gives its strongest gust`() {
+    val random = java.util.Random(31)
+    repeat(2000) {
+      // Winds that rise and fall, by two sources that do not agree.
+      fun wave(): (Int) -> Double { val base = random.nextInt(40); val top = random.nextInt(80); val at = random.nextInt(24); val wide = 1 + random.nextInt(8); return { i -> (base + maxOf(0, top - top * kotlin.math.abs(i - at) / wide)).toDouble() } }
+      val byHour = wave()
+      val byQuarter = wave()
+      val measured = random.nextInt(90).toDouble()
+      val p = point(short = quarters { 0.0 }.let { s -> s.copy(steps = s.steps.mapIndexed { i, x -> x.copy(gustKmh = byQuarter(i)) }) }, hours = hours(gust = byHour), gust = measured)
+      val c = DetailsBoard.coming(p, now)
+      val all = listOf(measured) + (0 until 20).map(byQuarter) + (0..11).map(byHour)
+      if (all.max() >= 50) {
+        val said = (listOf(c!!.title) + c.lines).filter { "afales" in it || "plus fort" in it }
+        val figure = said.firstNotNullOf { Regex("(\\d+)${nb}km").find(it) }.groupValues[1].toDouble()
+        // Two figures for the same hour, a few km/h apart: that of the curve under the card.
+        assertTrue("$said $all", if (said.any { "fortes" in it }) figure >= all.max() else figure > all.max() - 10)
+      }
+    }
+  }
+
+  @Test
   fun `a wind that lasts past the 12 hours has its strongest gust, even the day after`() {
     // From 15 h to 8 h the day after: 84 km/h at 18 h, 110 at 3 h.
     val storm = hours(gust = { if (it == 6) 84.0 else if (it == 15) 110.0 else if (it in 3..19) 60.0 else 30.0 })
@@ -297,7 +337,9 @@ class DetailsComingTest {
   @Test
   fun `the wind of now hides no stronger gust to come`() {
     val p = point(gust = 55.0, short = quarters { 0.0 }.let { s -> s.copy(steps = s.steps.map { it.copy(gustKmh = 30.0) }) }, hours = hours(gust = { if (it == 3) 62.0 else 20.0 }))
-    assertEquals("Rafales de 62$kmh vers 15${nb}h", DetailsBoard.coming(p, now)!!.title)
+    val c = DetailsBoard.coming(p, now)!!
+    assertEquals("Rafales fortes par moments jusqu'à 16${nb}h", c.title)
+    assertEquals("Au plus fort$nb: 62$kmh vers 15${nb}h", c.lines.last())
   }
 
   @Test

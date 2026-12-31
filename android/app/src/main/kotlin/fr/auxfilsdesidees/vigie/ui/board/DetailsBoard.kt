@@ -445,35 +445,23 @@ object DetailsBoard {
 
   /**
    * « Rafales de 78 km/h vers 17 h »: the strongest gust from now to 12 hours on, by the quarter hours and by the hours; « maintenant » for the wind of now alone.
-   * Strong for more than an hour, from when to when goes first ([Words.strongGusts]): the hour of the strongest one alone would read as the only one.
-   * That span has the strong gusts of now and of the quarter hours too, and the strongest one is looked for to its end, past the 12 hours if need be.
-   * An hour the quarter hours cover counts where it has a strong gust they do not have: their curve is just under the card, and a few km/h
-   * apart would read as two gusts. Null without gusts.
+   * Strong for more than an hour, from when to when goes first ([gustSpell]), then the strongest of that span to its end, past the 12 hours if need
+   * be: the hour of the strongest one alone would read as the only one. Else an hour the quarter hours cover counts where it has a strong gust they do
+   * not have in it: their curve is just under the card, and a few km/h apart would read as two gusts. Null without gusts.
    */
   private fun gustLine(p: PointNow, now: Long): Gust? {
-    val st = p.shortTerm
-    val m = (st?.intervalMinutes ?: 15) * 60L
-    val fine = st?.steps.orEmpty().filter { it.gustKmh != null && it.timeUtc + m > now }
-    val fineTo = fine.lastOrNull()?.let { it.timeUtc + m } ?: now
+    val fine = fineGusts(p, now)
+    val fineTo = fine.lastOrNull()?.let { it.first + stepS(p) } ?: now
     val measured = p.gustKmh?.takeIf { !HomeBoard.nowcastStale(p, now) }
-    val near = listOfNotNull(measured?.let { now to it }) + fine.map { it.timeUtc to it.gustKmh!! }
-    val top = fine.maxOfOrNull { it.gustKmh!! } ?: 0.0
-    val all = HomeBoard.currentHours(p, now)
-    val strongNear = near.filter { it.second >= Words.STRONG_GUST_KMH }
-    val whole = all.map { h -> strongNear.filter { it.first in h.timeUtc until h.timeUtc + 3600 }.maxOfOrNull { it.second }?.takeIf { it > (h.gustKmh ?: 0.0) }?.let { h.copy(gustKmh = it) } ?: h }
-    val strong = Words.strongHours(whole, now)
-    // A single hour to come is that of the strongest, and the wind of now alone is only that of now.
-    val lasts = strong.size > 1 || strong.any { all[it].timeUtc <= now && (all[it].gustKmh ?: 0.0) >= Words.STRONG_GUST_KMH }
-    val spell =
-      Words.strongGusts(whole, now, p.utcOffsetS).removePrefix(", ").replaceFirstChar { it.uppercase() }.takeIf { said ->
-        lasts && said.any(Char::isDigit) && strongNear.all { (at, _) -> whole.any { at in it.timeUtc until it.timeUtc + 3600 } }
-      }
-    val until = maxOf(now + 12 * 3600, if (spell == null) 0L else whole[strong.last()].timeUtc + 3600)
+    val near = listOfNotNull(measured?.let { now to it }) + fine
+    val spell = gustSpell(p, now, fine, measured)
+    val until = spell?.second ?: (now + 12 * 3600)
     val hours =
-      all.filter { it.gustKmh != null && it.timeUtc < until }.mapNotNull {
-        val v = it.gustKmh!!
-        if (it.timeUtc + 3600 > fineTo) maxOf(it.timeUtc, fineTo) to v
-        else if (v >= Words.STRONG_GUST_KMH && (top < Words.STRONG_GUST_KMH || v >= top + 10)) maxOf(it.timeUtc, now) to v
+      HomeBoard.currentHours(p, now).filter { it.gustKmh != null && it.timeUtc < until }.mapNotNull { h ->
+        val v = h.gustKmh!!
+        val drawn = fine.filter { it.first in h.timeUtc until h.timeUtc + 3600 }.maxOfOrNull { it.second } ?: 0.0
+        if (h.timeUtc + 3600 > fineTo) maxOf(h.timeUtc, fineTo) to v
+        else if (v >= Words.STRONG_GUST_KMH && (spell != null || drawn < Words.STRONG_GUST_KMH || v >= drawn + 10)) maxOf(h.timeUtc, now) to v
         else null
       }
     val peak = (near + hours).maxByOrNull { it.second } ?: return null
@@ -482,7 +470,26 @@ object DetailsBoard {
     if (spell == null) return Gust(Lang.pick("Rafales de $speed ${at ?: "prévues"}", "Gusts of $speed ${at ?: "expected"}"), peak.second >= Words.STRONG_GUST_KMH)
     val most = listOfNotNull(speed, at).joinToString(" ")
     // In one piece: the line breaks before it.
-    return Gust("$spell · ${most.replace(' ', NBSP)}", true, spell, Lang.pick("Au plus fort$NBSP: $most", "At the strongest: $most"))
+    return Gust("${spell.first} · ${most.replace(' ', NBSP)}", true, spell.first, Lang.pick("Au plus fort$NBSP: $most", "At the strongest: $most"))
+  }
+
+  private fun stepS(p: PointNow): Long = (p.shortTerm?.intervalMinutes ?: 15) * 60L
+
+  /** The gusts of the quarter hours not past, with their time. */
+  private fun fineGusts(p: PointNow, now: Long): List<Pair<Long, Double>> =
+    p.shortTerm?.steps.orEmpty().filter { it.gustKmh != null && it.timeUtc + stepS(p) > now }.map { it.timeUtc to it.gustKmh!! }
+
+  /**
+   * « Rafales fortes de 14 h à 23 h », and until when the strongest one is looked for: from the first strong gust to the last, those of the hours, of the
+   * quarter hours ([fine]) and of the wind [measured] now all together. Null for an hour or less, but for an hour under way.
+   */
+  private fun gustSpell(p: PointNow, now: Long, fine: List<Pair<Long, Double>>, measured: Double?): Pair<String, Long>? {
+    val hours = HomeBoard.currentHours(p, now)
+    val more = (fine + listOfNotNull(measured?.let { now to it })).filter { it.second >= Words.STRONG_GUST_KMH }.map { it.first to it.first + stepS(p) }
+    val wind = Words.strongWind(hours, now, more) ?: return null
+    if (wind.to - wind.from <= 3600 && hours.none { it.timeUtc <= now && (it.gustKmh ?: 0.0) >= Words.STRONG_GUST_KMH }) return null
+    val said = Words.strongGusts(wind, now, p.utcOffsetS).removePrefix(", ").replaceFirstChar { it.uppercase() }
+    return if (said.any(Char::isDigit)) said to maxOf(wind.to, now + 12 * 3600) else null
   }
 
   /** A bar of [near]: its left edge and its width (card px), whether it rains then, and its rate in mm/h (0 when only the kind is given). */
