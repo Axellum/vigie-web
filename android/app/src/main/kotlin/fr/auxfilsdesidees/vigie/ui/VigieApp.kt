@@ -1016,6 +1016,36 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
         HomeBoardView(p, now, onRain = onRain, rainAlert = pill, look = look, onDay = onDay, place = place.place, extras = more?.first, then = then, onTemperature = onTemperature, covered = covered)
       }
   }
+  // What ends the page: in the card under a picture, whose margin the page itself has not.
+  val foot: @Composable () -> Unit = {
+    if (board) {
+      val open = LocalOpenHomeLook.current
+      Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Text(
+          stringResource(R.string.home_customise),
+          color = VigieColors.Text2,
+          style = MaterialTheme.typography.labelLarge,
+          modifier =
+            Modifier.clip(RoundedCornerShape(50))
+              .border(1.5.dp, VigieColors.GlassBorder, RoundedCornerShape(50))
+              .clickable(role = Role.Button) {
+                onSelect()
+                open()
+              }
+              .heightIn(min = 48.dp)
+              .wrapContentHeight()
+              .padding(horizontal = 18.dp),
+        )
+      }
+    }
+    // The foot of the Détails names them already, with the models.
+    if (p.provider != null && (board || !DetailsBoard.namesWeather(p))) Credits(stringResource(R.string.credits_weather, p.provider))
+    DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
+    more?.second?.forEach { Credits(it) }
+    if (seen != null && drawn != null && picturedPlace(drawn)) Credits(DrawnScenes.reliefCredit(drawn))
+    val shownVigils = listOfNotNull(warnings.official, warnings.beach).flatMap(Vigil::credited)
+    if (shownVigils.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(shownVigils)))
+  }
   if (picture != null) {
     val card = more?.first?.covered?.takeIf { then == null }
     HomeCoverPage(
@@ -1040,35 +1070,12 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
       head = { PageHead(top, onPicture = true, hour = then?.let { Words.readoutTitle(it.at, p.utcOffsetS) }, onNow = onNow, bannerUnder = warnings.place != null || warnings.beach != null) },
     ) {
       page()
+      foot()
     }
-  } else CardHead(top, then = then?.at, onNow = onNow) { page() }
-  if (board) {
-    val open = LocalOpenHomeLook.current
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-      Text(
-        stringResource(R.string.home_customise),
-        color = VigieColors.Text2,
-        style = MaterialTheme.typography.labelLarge,
-        modifier =
-          Modifier.clip(RoundedCornerShape(50))
-            .border(1.5.dp, VigieColors.GlassBorder, RoundedCornerShape(50))
-            .clickable(role = Role.Button) {
-              onSelect()
-              open()
-            }
-            .heightIn(min = 48.dp)
-            .wrapContentHeight()
-            .padding(horizontal = 18.dp),
-      )
-    }
+  } else {
+    CardHead(top, then = then?.at, onNow = onNow) { page() }
+    foot()
   }
-  // The foot of the Détails names them already, with the models.
-  if (p.provider != null && (board || !DetailsBoard.namesWeather(p))) Credits(stringResource(R.string.credits_weather, p.provider))
-  DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
-  more?.second?.forEach { Credits(it) }
-  if (seen != null && drawn != null && picturedPlace(drawn)) Credits(DrawnScenes.reliefCredit(drawn))
-  val shownVigils = listOfNotNull(warnings.official, warnings.beach).flatMap(Vigil::credited)
-  if (shownVigils.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(shownVigils)))
 }
 
 /**

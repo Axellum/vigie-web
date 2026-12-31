@@ -324,6 +324,9 @@ internal fun SmallCover(place: DrawnPlace?, picture: HomePicture) {
 /** Under this much width for each, two warnings stand one under the other. */
 private const val PAIR = 150
 
+/** « sam. 0 h » is not cut between its day and its hour. */
+private val LAST_SPACE = Regex(" (?=[^ ]*$)")
+
 /** The words on the colour of a level. */
 private val OnLevel = Color(0xFF161006)
 
@@ -382,7 +385,7 @@ private fun WarningPlate(report: Vigil.Report, where: String?, nowUtc: Long, off
     Vigil.Status.Warnings,
     Vigil.Status.LastKnownWarnings -> Unit
   }
-  val until = Vigil.momentShort(view, nowUtc, offsetS) ?: stringResource(R.string.vigil_no_end)
+  val until = Vigil.momentShort(view, nowUtc, offsetS)?.replace(LAST_SPACE, "\u00A0") ?: stringResource(R.string.vigil_no_end)
   val known = if (report.status == Vigil.Status.Warnings) null else if (readTime != null) stringResource(R.string.vigil_last_known, readTime) else stringResource(R.string.vigil_last_known_short)
   Plate(
     CoverInk.level(view.level),
