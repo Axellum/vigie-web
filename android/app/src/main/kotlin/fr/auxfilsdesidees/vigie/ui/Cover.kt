@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,6 +66,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import fr.auxfilsdesidees.vigie.ui.board.StripEdge
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.onClick
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.ui.board.BeachStar
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
@@ -79,7 +86,7 @@ import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /*
- * The cover of a page (chosen by the author on 31/12/2026, « le léger »): the landscape of the beach or of the ski area at the top of its
+ * The cover of a page (chosen by the author on 31/12/2026, « le léger »): the landscape of the place, of the beach or of the ski area at the top of its
  * page, under the bars of the phone, with the head of the page, the weather, the answer of « J'y vais ou pas ? » and three figures laid
  * on it; then the rest of the page, over the foot of the picture. Everything on the picture is white on a dark veil, whatever the theme.
  */
@@ -107,13 +114,15 @@ internal object CoverInk {
   val Quiet = Color(0xFFE3EBF5)
   val Veil = Color(0xFF06142E)
 
+  /** The colour of a warning, that of the dark theme whatever the theme is. */
+  fun level(level: String?): Color = when (level) { "RED" -> BoardPalette.Dark.red; "ORANGE" -> BoardPalette.Dark.orange; "YELLOW" -> BoardPalette.Dark.yellow; else -> Color.White }
+
   /** The mark of the warnings on its button, dark whatever the theme. */
   fun mark(status: Vigil.Status, level: String?): Color =
     when (status) {
       Vigil.Status.None -> BoardPalette.Dark.green
       Vigil.Status.Warnings,
-      Vigil.Status.LastKnownWarnings ->
-        when (level) { "RED" -> BoardPalette.Dark.red; "ORANGE" -> BoardPalette.Dark.orange; "YELLOW" -> BoardPalette.Dark.yellow; else -> Color.White }
+      Vigil.Status.LastKnownWarnings -> level(level)
       else -> Color.White
     }
 
@@ -125,10 +134,23 @@ internal object CoverInk {
 private const val PLATE = 0.86f
 private const val ANSWER_PLATE = 0.72f
 
-/** The size of a cover in dp, the picture's [room] beyond its drawing, and the height ([bar]) the status bar of the phone takes of it. */
-internal class CoverSize(val w: Float, val h: Float, val bar: Float, private val room: Room) {
-  /** The room of a picture [high] dp high: one that had to grow for its words has as much more sky. */
-  fun roomFor(high: Float): Room = if (high <= h) room else room.copy(sky = room.sky + (high - h) * room.height / h)
+/**
+ * The size of a cover in dp, and the height ([bar]) the status bar of the phone takes of it. [scale]: the dp of a point of its drawing, which has [foot]
+ * points of ground under it; [beside]: its words are in two columns, on a phone laid flat.
+ */
+internal class CoverSize(val w: Float, val h: Float, val bar: Float, private val scale: Float, private val foot: Float, val beside: Boolean = false) {
+  /** The room of a picture [high] dp high beyond its drawing: one that had to grow for its words has as much more sky. */
+  fun roomFor(high: Float): Room {
+    val more = high / scale - Cover.DRAWING
+    val under = foot.coerceAtMost(maxOf(0f, more))
+    return Room(maxOf(0f, more - under).toDouble(), under.toDouble())
+  }
+
+  /** How high the picture is painted (dp): past the [high] it shows where the page is so wide that its drawing would not reach both sides. */
+  fun painted(high: Float): Float = maxOf(high, Cover.DRAWING * scale)
+
+  /** How much of what is painted is cut off over what is shown (dp), the rest under it. */
+  fun cut(high: Float): Float = (painted(high) - high) * Cover.CUT
 }
 
 internal object Cover {
@@ -140,9 +162,20 @@ internal object Cover {
   /** The sketch had this much of the status bar in it: a higher one, for its camera, gives as much more sky. */
   private const val BAR = 34f
 
-  /** Wider, or lower, than this a page keeps its drawing in the card: a tablet, a phone laid flat, a small half of a split screen. */
-  private const val WIDEST = 600f
+  /** In a window lower than this, a phone laid flat or half of a screen, the picture leaves room for the page under it. */
   private const val LOWEST = 560f
+  private const val LOW_SHARE = 0.72f
+  private val LOW = 230f..320f
+
+  /** There, words from this width on stand in two columns. */
+  private const val BESIDE = 560f
+
+  /** The points of a drawing: its height, and the width past which its land would end inside the picture. */
+  const val DRAWING = 400f
+  private const val WIDEST = 700f
+
+  /** Of a drawing cut to a lower picture, how much goes over it: the sky more than the ground. */
+  const val CUT = 0.6f
 
   /** Points of ground under the drawing of a mountain, whose village is at its very foot: the figures stand there. */
   private const val FOOT = 50f
@@ -153,16 +186,12 @@ internal object Cover {
   /** The corner of the card over the foot of the picture. */
   const val CORNER = 18f
 
-  fun size(w: Float, window: Float, bar: Float, mountain: Boolean): CoverSize? {
-    if (w >= WIDEST || window < LOWEST) return null
-    val base = (window * SHARE).coerceIn(LEAST, HEIGHT)
-    val more = maxOf(0f, bar - BAR)
+  fun size(w: Float, window: Float, bar: Float, mountain: Boolean): CoverSize {
     val foot = if (mountain) FOOT else 0f
-    val points = HEIGHT - DRAWING - foot + more / (base / HEIGHT)
-    return CoverSize(w, base + more, bar, Room(points.toDouble(), foot.toDouble()))
+    val low = window < LOWEST
+    val base = if (low) (window * LOW_SHARE).coerceIn(LOW) else (window * SHARE).coerceIn(LEAST, HEIGHT)
+    return CoverSize(w, if (low) base else base + maxOf(0f, bar - BAR), bar, maxOf(base / HEIGHT, w / WIDEST), foot, beside = low && w >= BESIDE)
   }
-
-  private const val DRAWING = 400f
 
   /** How dark the veil under the words is, by the light of the scene: the most in full sun, next to nothing at night. */
   fun veil(ask: SceneAsk, lat: Double, lon: Double, mountain: Boolean): Float {
@@ -174,9 +203,9 @@ internal object Cover {
   }
 }
 
-/** The size of the cover of this page; null where there is no room for one. */
+/** The size of the cover of this page. */
 @Composable
-internal fun rememberCoverSize(mountain: Boolean): CoverSize? {
+internal fun rememberCoverSize(mountain: Boolean): CoverSize {
   val density = LocalDensity.current
   val window = LocalWindowInfo.current.containerSize
   val bar = with(density) { WindowInsets.statusBars.getTop(this).toDp().value }
@@ -184,23 +213,27 @@ internal fun rememberCoverSize(mountain: Boolean): CoverSize? {
 }
 
 /**
- * A page with its cover: [picture] in the size it is given, a veil of [veil] under the [words] at its top, the [figures] at its foot, then the [card],
- * whose top covers the last points of the picture. The words that need more room than the sketch has make the picture higher, never cut.
+ * A page with its cover: [picture] in the size it is given, a veil of [veil] under the [words] and the [weather] at its top, the [figures] at its foot, then the [card],
+ * whose top covers the last points of the picture. The words that need more room than the sketch has make the picture higher, never cut. [alerts]: the
+ * warnings in force, over the weather. On a phone laid flat the weather and its [answer] are on the left, the warnings and the figures beside them.
  */
 @Composable
 internal fun CoverPage(
   size: CoverSize,
   veil: Float,
-  picture: @Composable (h: Float) -> Unit,
+  picture: @Composable (h: Float, room: Room) -> Unit,
   words: @Composable ColumnScope.() -> Unit,
+  weather: @Composable () -> Unit,
   answer: (@Composable () -> Unit)?,
   figures: @Composable () -> Unit,
+  alerts: (@Composable () -> Unit)? = null,
   card: @Composable ColumnScope.() -> Unit,
 ) {
   val density = LocalDensity.current
   val slot = LocalCoverSlot.current
   val scroll = LocalPageScroll.current
-  var h by remember(size.h, density) { mutableFloatStateOf(size.h) }
+  val side = evenSide() + gapSide()
+  var h by remember(size.w, size.h, density) { mutableFloatStateOf(size.h) }
   if (slot != null) {
     SideEffect { slot.on = true }
     DisposableEffect(slot) { onDispose { slot.on = false } }
@@ -210,13 +243,17 @@ internal fun CoverPage(
     StatusBarInk(dark = past && VigieColors.light)
   }
   Box(Modifier.fillMaxWidth()) {
-    picture(h)
+    Box(Modifier.fillMaxWidth().height(h.dp).clipToBounds()) {
+      Box(Modifier.offset(y = -size.cut(h).dp).wrapContentHeight(Alignment.Top, unbounded = true)) { picture(size.painted(h), size.roomFor(h)) }
+    }
     var worded by remember { mutableFloatStateOf(0f) }
     val shade = remember { with(density) { 84.dp.toPx() } }
     Box(
       Modifier.fillMaxWidth().height(h.dp).drawBehind {
         val ink = CoverInk.Veil.copy(alpha = veil)
         drawRect(Brush.verticalGradient(listOf(ink, ink.copy(alpha = 0f)), startY = worded, endY = worded + shade))
+        // Beside the figures the weather goes down to the foot of the picture, on its left half.
+        if (size.beside) drawRect(Brush.horizontalGradient(listOf(ink, ink.copy(alpha = 0f)), endX = this.size.width * 0.6f), Offset(0f, worded))
       }
     )
     Column {
@@ -229,12 +266,32 @@ internal fun CoverPage(
             }
             .heightIn(min = (size.h - Cover.CORNER).dp)
         ) {
-          Column(Modifier.onSizeChanged { worded = it.height.toFloat() }.padding(top = headTop(size.bar).dp, start = gapSide(), end = gapSide())) { words() }
-          if (answer != null) Box(Modifier.padding(horizontal = gapSide())) { answer() }
-          // Some of the drawing is always free, however large the words are.
-          Spacer(Modifier.height(60.dp))
-          Spacer(Modifier.weight(1f))
-          Box(Modifier.padding(start = gapSide(), end = gapSide(), bottom = 8.dp)) { figures() }
+          Column(Modifier.onSizeChanged { worded = it.height.toFloat() }.padding(top = headTop(size.bar).dp, start = side, end = side)) {
+            words()
+            if (!size.beside) {
+              if (alerts != null) Box(Modifier.padding(top = 8.dp)) { alerts() }
+              weather()
+            }
+          }
+          if (size.beside) {
+            Row(Modifier.fillMaxWidth().padding(start = side, end = side, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+              Column(Modifier.weight(1f)) {
+                weather()
+                answer?.invoke()
+              }
+              Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                alerts?.invoke()
+                figures()
+              }
+            }
+            Spacer(Modifier.height(8.dp))
+          } else {
+            if (answer != null) Box(Modifier.padding(horizontal = side)) { answer() }
+            // Some of the drawing is always free, however large the words are.
+            Spacer(Modifier.height(60.dp))
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.padding(start = side, end = side, bottom = 8.dp)) { figures() }
+          }
         }
       }
       val shape = RoundedCornerShape(topStart = Cover.CORNER.dp, topEnd = Cover.CORNER.dp)
@@ -242,7 +299,7 @@ internal fun CoverPage(
         Modifier.fillMaxWidth()
           .clip(shape)
           .background(Brush.verticalGradient(VigieColors.palette.grounds))
-          .padding(start = gapSide(), end = gapSide(), top = 10.dp, bottom = 16.dp),
+          .padding(start = side, end = side, top = 10.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = card,
       )
@@ -261,7 +318,9 @@ internal fun CoverChips(tabs: List<String>, selected: Int, star: BeachStar?, onS
     val seen = slide.viewportSize
     if (seen > 0) if (at.first < slide.value || at.last - at.first > seen) slide.scrollTo(at.first) else if (at.last > slide.value + seen) slide.scrollTo(at.last - seen)
   }
-  Row(Modifier.horizontalScroll(slide), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+  // At its end the row keeps what is left of the gesture, as the strips do: one more swipe on it does not change the place.
+  val edge = remember(slide) { StripEdge { slide.maxValue > 0 } }
+  Row(Modifier.nestedScroll(edge).horizontalScroll(slide), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     tabs.forEachIndexed { i, label ->
       val on = i == selected
       Row(
@@ -293,12 +352,14 @@ internal fun CoverChips(tabs: List<String>, selected: Int, star: BeachStar?, onS
   }
 }
 
-/** The weather in large on a cover: « 11° », the icon and the words of the sky, then [under], where a part may be bold. */
-internal data class CoverWeather(val temp: String?, val kind: String?, val sky: String?, val under: List<Pair<String, Boolean>>)
+/** The weather in large on a cover: « 11° », the icon and the words of the sky, then [under], where a part may be bold; [spoken]: those for a screen reader, where they have signs in them. */
+internal data class CoverWeather(val temp: String?, val kind: String?, val sky: String?, val under: List<Pair<String, Boolean>>, val spoken: String? = null)
 
+/** [onOpen]: what a touch on it opens, said [openLabel] to a screen reader; nothing when null. */
 @Composable
-internal fun CoverWeatherView(weather: CoverWeather) {
-  Row(Modifier.padding(top = 4.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+internal fun CoverWeatherView(weather: CoverWeather, openLabel: String? = null, onOpen: (() -> Unit)? = null) {
+  val touched = if (onOpen == null) Modifier else Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen)
+  Row(Modifier.padding(top = 4.dp).then(touched).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     if (weather.temp != null) Text(weather.temp, fontSize = fs(72f), lineHeight = fs(78f), letterSpacing = fs(-3f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
       if (weather.sky != null)
@@ -313,30 +374,36 @@ internal fun CoverWeatherView(weather: CoverWeather) {
           lineHeight = fs(19f),
           fontWeight = FontWeight.Medium,
           maxLines = 2,
+          modifier = weather.spoken?.let { said -> Modifier.clearAndSetSemantics { contentDescription = said } } ?: Modifier,
         )
     }
   }
 }
 
-/** The answer of « J'y vais ou pas ? » on a cover: « Plutôt non  Orages prévus ». [spoken]: the same in one sentence, for a screen reader. */
+/** The answer of « J'y vais ou pas ? » on a cover: « Plutôt non  Orages prévus ». [spoken]: the same in one sentence, for a screen reader; [onOpen]: what a touch opens. */
 @Composable
-internal fun CoverAnswer(words: GoWords, spoken: String) {
+internal fun CoverAnswer(words: GoWords, spoken: String, onOpen: (() -> Unit)? = null) {
+  val shape = RoundedCornerShape(12.dp)
   Box(
     Modifier.padding(top = 4.dp)
-      .background(CoverInk.Plate.copy(alpha = ANSWER_PLATE), RoundedCornerShape(12.dp))
+      .clip(shape)
+      .background(CoverInk.Plate.copy(alpha = ANSWER_PLATE))
+      .then(if (onOpen == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onOpen))
       .padding(horizontal = 12.dp, vertical = 7.dp)
-      .clearAndSetSemantics { contentDescription = spoken }
+      .clearAndSetSemantics {
+        contentDescription = spoken
+        if (onOpen != null) {
+          role = Role.Button
+          onClick { onOpen(); true }
+        }
+      }
   ) {
     val rest = listOfNotNull(words.line, words.more?.replaceFirstChar { it.lowercase() }).joinToString(", ")
-    Text(
-      buildAnnotatedString {
-        append(words.head)
-        if (rest.isNotEmpty()) withStyle(SpanStyle(fontSize = fs(13.5f), fontWeight = FontWeight.Medium)) { append(if (words.head.isEmpty()) rest else "  $rest") }
-      },
-      fontSize = fs(18f),
-      lineHeight = fs(21f),
-      fontWeight = FontWeight.Bold,
-    )
+    // The reason beside the answer, or whole under it.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+      if (words.head.isNotEmpty()) Text(words.head, fontSize = fs(18f), lineHeight = fs(21f), fontWeight = FontWeight.Bold)
+      if (rest.isNotEmpty()) Text(rest, fontSize = fs(13.5f), lineHeight = fs(17f), fontWeight = FontWeight.Medium)
+    }
   }
 }
 

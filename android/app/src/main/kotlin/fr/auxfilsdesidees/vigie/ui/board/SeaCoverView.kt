@@ -92,7 +92,7 @@ internal fun SeaCoverPage(
   CoverPage(
     size,
     veil = Cover.veil(ask, lat, lon, mountain = false),
-    picture = { h -> ScenePicture(place, ask, DrawnScenes.aria(place, label), size.w, h, pal, RectangleShape, onFailed, size.roomFor(h)) },
+    picture = { h, room -> ScenePicture(place, ask, DrawnScenes.aria(place, label), size.w, h, pal, RectangleShape, onFailed, room) },
     words = {
       head(label.takeIf { future })
       if (note != null) Text(note, fontSize = fs(13f), fontWeight = FontWeight.Medium)
@@ -100,8 +100,8 @@ internal fun SeaCoverPage(
         Spacer(Modifier.height(8.dp))
         CoverChips(tabs, selected, star, onSelect)
       }
-      CoverWeatherView(weather)
     },
+    weather = { CoverWeatherView(weather) },
     answer = go?.takeIf { !future }?.let { { CoverAnswer(it.words, it.spoken) } },
     figures = { CoverFigures(figures) },
   ) {

@@ -536,8 +536,11 @@ internal object DrawnScenes {
   private const val WAVES_KM = 8.0
 
   /** The surf spot whose waves are those of [beach]: the nearest one, when it is near enough. */
-  fun spotOfWaves(spots: List<CatalogueSpot>, beach: DrawnBeach): CatalogueSpot? =
-    spots.map { it to beach.sites.first().kmTo(it.lat, it.lon) }.minByOrNull { it.second }?.takeIf { it.second <= WAVES_KM }?.first
+  fun spotOfWaves(spots: List<CatalogueSpot>, beach: DrawnBeach): CatalogueSpot? = beach.sites.first().let { spotOfWaves(spots, it.lat, it.lon) }
+
+  /** The same for a shore at this point. */
+  fun spotOfWaves(spots: List<CatalogueSpot>, lat: Double, lon: Double): CatalogueSpot? =
+    spots.map { it to Geo.km(lat, lon, it.lat, it.lon) }.minByOrNull { it.second }?.takeIf { it.second <= WAVES_KM }?.first
 
   /**
    * The waves drawn at the hour of [ts], so that the sea is never calm under words that say it rough: for the hour under way, those
@@ -569,7 +572,10 @@ internal object DrawnScenes {
   private fun calm(why: String) = Lang.pick("mer : $why, dessinée calme", "sea: $why, drawn calm")
 
   /** What the drawing of a surf spot says that its page does not: that no wave of the hour is known. */
-  fun spotLine(ask: SceneAsk): String? = if (ask.waveM != null) null else calm(whyNone(SpotWaves.None)).replaceFirstChar { it.uppercaseChar() }
+  fun spotLine(ask: SceneAsk): String? = if (ask.waveM != null) null else calmLine(SpotWaves.None)
+
+  /** The same of a beach whose waves are those of [spot], where none of the hour is known. */
+  fun calmLine(spot: SpotWaves): String = calm(whyNone(spot)).replaceFirstChar { it.uppercaseChar() }
 
   // -------------------------------------------------------------------------------------------------------------- the words
 

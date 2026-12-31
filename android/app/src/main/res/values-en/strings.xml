@@ -547,7 +547,7 @@
     <string name="look_blocks">What the home page shows</string>
     <string name="look_block_go">Shall I go or not? (beach, mountain, trip)</string>
     <string name="look_block_go_name">Shall I go or not?</string>
-    <string name="look_block_now">Now and its gauges</string>
+    <string name="look_block_now">The gauges of now</string>
     <string name="look_block_sky_band">Sun and moon</string>
     <string name="look_block_rain_hour">Rain of the hour (or storm)</string>
     <string name="look_block_season">Line of the season</string>

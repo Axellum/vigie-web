@@ -122,6 +122,7 @@ import fr.auxfilsdesidees.vigie.ui.board.BoardPages
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoardView
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+import fr.auxfilsdesidees.vigie.ui.board.HomeCover
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.LocalOpenWords
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
@@ -917,6 +918,8 @@ internal fun Credits(text: String) {
  * tile (D1), on the card of a calm place in the Détails and under their rain (D2); its gusts and its hail have their bells in the block by quarter hour
  * of the Détails (G2). The blocks are those chosen for the place, or for every place ([lookAt]); [onSelect] makes it the place shown before
  * a page that follows it opens.
+ * The Accueil has the landscape of its place over it, wide and high as on the beach and in the mountain ([HomeCoverPage]); without one, abroad, it keeps the top of
+ * the other pages and its weather in large.
  */
 @Composable
 private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: SeaViewModel, nearby: NearbyViewModel, journey: (@Composable () -> Unit)?, onTemperature: (() -> Unit)?, onSelect: () -> Unit) {
@@ -959,7 +962,11 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
       else -> null
     }
   val board = !(hasDetails && tab == Tab.Details)
-  val look = lookAt(place)
+  val drawing = if (board) rememberHomeDrawing(place, sea, nearby) else HomeCover.Drawing.None
+  val seen = drawing as? HomeCover.Drawing.Of
+  val (drawn, undraw) = rememberDrawn(seen?.place)
+  val covered = drawing == HomeCover.Drawing.Reading || drawn != null
+  val look = lookAt(place).let { if (covered) it else it.uncovered }
   val chosen = rememberHomeHour(place.key)
   // Only the block « Jour et heures » chooses an hour: without it the whole page is now.
   val then = if (board && HomeBlock.DayHours in look.drawn) homeThen(state, chosen) else null
@@ -973,8 +980,9 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
       beach = LocalOpenBeach.current,
       area = LocalOpenArea.current,
     )
-  val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, choices, then?.at) else null
-  CardHead(top, then = then?.at, onNow = { chosen.choose(null, null) }) {
+  val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, choices, then?.at, if (covered) drawing else HomeCover.Drawing.None) else null
+  val onNow = { chosen.choose(null, null) }
+  val page: @Composable () -> Unit = {
     journey?.invoke()
     GoBlock.small(more?.first?.toldTrip, comingRoutes)?.let { (saved, sched) ->
       val dir = sched?.direction ?: RouteDirection.OUTBOUND
@@ -1004,9 +1012,30 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
     if (!board) DetailsBoardView(p, now, rainAlert = button, rainPill = pill, gustBells = gusts, full = settings.detailsFull)
     else
       CompositionLocalProvider(LocalOpenWords provides if (settings.tapStrip == Tap.Details && hasDetails) R.string.details_open else R.string.day_open) {
-        HomeBoardView(p, now, onRain = onRain, rainAlert = pill, look = look, onDay = onDay, place = place.place, extras = more?.first, then = then, onTemperature = onTemperature)
+        HomeBoardView(p, now, onRain = onRain, rainAlert = pill, look = look, onDay = onDay, place = place.place, extras = more?.first, then = then, onTemperature = onTemperature, covered = covered)
       }
   }
+  if (covered) {
+    val picture = homePicture(drawing, place, p, now, then, look.againstYesterday, sea, nearby)
+    val card = more?.first?.covered?.takeIf { then == null }
+    HomeCoverPage(
+      rememberCoverSize(mountain = seen?.area != null),
+      drawn,
+      undraw,
+      picture,
+      place.place.lat,
+      place.place.lon,
+      go = card?.let { HomeCover.answer(it, it.offsetS ?: p.utcOffsetS) },
+      onGo = card?.let { c -> more.first.open?.let { open -> { open(c) } } },
+      onTemperature = onTemperature,
+      alerts =
+        if (warnings.place == null && warnings.beach == null && warnings.hazards == null) null
+        else { { CoverWarnings(if (seen?.shore?.spot == null) warnings else warnings.copy(beach = warnings.beach?.let { Vigil.unnamed(it, snap.favourite) }), vigilNow, p.utcOffsetS, Vigil.readUtc(snap, vigilNow), snap.favourite?.generatedUtc ?: 0L, then != null, top.onWarnings, top.onBeachWarning) } },
+      head = { PageHead(top, onPicture = true, hour = then?.let { Words.readoutTitle(it.at, p.utcOffsetS) }, onNow = onNow, bannerUnder = warnings.place != null || warnings.beach != null) },
+    ) {
+      page()
+    }
+  } else CardHead(top, then = then?.at, onNow = onNow) { page() }
   if (board) {
     val open = LocalOpenHomeLook.current
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -1031,6 +1060,7 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
   if (p.provider != null && (board || !DetailsBoard.namesWeather(p))) Credits(stringResource(R.string.credits_weather, p.provider))
   DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
   more?.second?.forEach { Credits(it) }
+  if (seen != null && drawn != null && picturedPlace(drawn)) Credits(DrawnScenes.reliefCredit(drawn))
   val shownVigils = listOfNotNull(warnings.official, warnings.beach).flatMap(Vigil::credited)
   if (shownVigils.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(shownVigils)))
 }
@@ -1086,10 +1116,10 @@ private fun SeaTab(top: PageTop, place: FollowedPlace, followed: Set<String>, se
   val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
   val chips = names.mapIndexed { j, n -> SeaBoard.shortName(n) ?: SeaBoard.beachN(j) }
   val onHours = if (settings.shows(AppPage.Hours)) ({ top.onTab(Tab.Hours) }) else null
-  // A beach the app has a drawing for opens on it; the others, and a screen with no room for it, keep their page.
+  // A beach the app has a drawing for opens on it; the others keep their page.
   val size = rememberCoverSize(mountain = false)
   val (drawn, undraw) = rememberDrawn(b.beach?.spot?.let { DrawnScenes.beachOf(it) ?: BeachKinds.of(it) })
-  if (size != null && drawn != null && b.beach != null) {
+  if (drawn != null && b.beach != null) {
     SeaCoverPage(
       size,
       drawn,

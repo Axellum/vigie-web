@@ -159,6 +159,18 @@ class VigilTest {
   }
 
   @Test
+  fun `on a small plate the day of the week stands for the date, within the week`() {
+    fun said(w: Vigilance) = Vigil.momentShort(Vigil.view(fixture("vigilances_ajaccio.json").copy(items = listOf(w)), now), now, off)
+    val tuesday = 1795543200L // the 24th at 19 h
+    assertEquals("jusqu'à mar. 19${nb}h", said(warning("YELLOW", null, tuesday)))
+    assertEquals("dès mar. 19${nb}h", said(warning("YELLOW", tuesday, null)))
+    // Tomorrow is a word shorter than its day; in a week, « dim. » would be today.
+    assertEquals("jusqu'à demain 16${nb}h", said(warning("YELLOW", null, 1795446000L)))
+    assertEquals("jusqu'au dim. 29 nov., 19${nb}h", said(warning("YELLOW", null, tuesday + 5 * 86_400))?.replace("29${nb}nov.", "29 nov."))
+    assertNull(said(warning("YELLOW", null, null)))
+  }
+
+  @Test
   fun `the frise draws each warning over its hours, cut to the window`() {
     val live = Vigil.view(fixture("vigilances_ajaccio.json"), now).live
     val t0 = 1795370400L // 19 h

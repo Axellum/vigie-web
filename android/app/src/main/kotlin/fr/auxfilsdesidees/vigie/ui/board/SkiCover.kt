@@ -56,6 +56,9 @@ internal object SkiCover {
   fun figures(h: MountainSection.Hour, top: PointNow, snow: SnowDepth?, now: Long, offsetS: Int): List<CoverFigure> =
     listOfNotNull(ground(snow, now, offsetS), tomorrow(top, now, offsetS), wind(h), freezing(h)).take(3)
 
+  /** Of those figures, the two of its snow. */
+  fun snowFigures(top: PointNow, snow: SnowDepth?, now: Long, offsetS: Int): List<CoverFigure> = listOfNotNull(ground(snow, now, offsetS), tomorrow(top, now, offsetS))
+
   private fun ground(snow: SnowDepth?, now: Long, offsetS: Int): CoverFigure? {
     val high = snow?.levels?.maxByOrNull { it.elevationM } ?: return null
     return CoverFigure(

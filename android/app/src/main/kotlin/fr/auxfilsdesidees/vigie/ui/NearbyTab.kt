@@ -208,12 +208,16 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
  * be read again says its age, by the rule of that tab ([DrawnScenes.oldSince]). [placeReadUtc]: when the place of the page was read ([AskAgain]).
  */
 @Composable
-internal fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, placeReadUtc: Long, now: Long): SpotWaves {
+internal fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, placeReadUtc: Long, now: Long): SpotWaves = beach.sites.first().let { wavesOf(it.lat, it.lon, nearby, placeReadUtc, now) }
+
+/** The same for a shore at this point. */
+@Composable
+internal fun wavesOf(lat: Double, lon: Double, nearby: NearbyViewModel, placeReadUtc: Long, now: Long): SpotWaves {
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val spotsAsk = NearbyReader.spots(nearby.baseUrl)
   AskAgain(spotsAsk.first, placeReadUtc, nearby) { nearby.ask(spotsAsk, 24 * 60 * MIN, VigieParser::catalogue) }
   val spots = reads[spotsAsk.first]
-  val spot = spots.of<List<CatalogueSpot>>()?.let { DrawnScenes.spotOfWaves(it, beach) }
+  val spot = spots.of<List<CatalogueSpot>>()?.let { DrawnScenes.spotOfWaves(it, lat, lon) }
   val ask = spot?.let { NearbyReader.spotHours(nearby.baseUrl, it.id) }
   AskAgain(ask?.first, placeReadUtc, nearby) { pulled -> ask?.let { nearby.ask(it, 10 * MIN, BeachParser::spotHours, pulled) } }
   val read = if (ask == null) spots else reads[ask.first]
@@ -309,13 +313,13 @@ private fun SkiPage(
           val notes = skiNotes(reads[topAsk.first], footAsk?.let { reads[it.first] }, reads[avAsk.first], snowAsk?.let { reads[it.first] }, now, (top ?: foot)?.utcOffsetS ?: 0)
           val onBulletin: (String) -> Unit = { url -> openHttpsUri(uri, url) }
           val snowAlert = link?.let { snowButton(it, a) }
-          // An area the app has a drawing for opens on it, once its top is read; the others, and a screen with no room for it, keep their page.
+          // An area the app has a drawing for opens on it, once its top is read; the others keep their page.
           val size = rememberCoverSize(mountain = true)
           val (drawn, undraw) = rememberDrawn(DrawnScenes.mountainOf(a.id) ?: MountainKinds.of(a))
           val hours = remember(top, foot, now) { MountainSection.hours(top, foot, now) }
           val footM = a.footM
           val topM = a.topM
-          if (size != null && drawn != null && top != null && footM != null && topM != null && MountainSection.draws(hours, footM, topM)) {
+          if (drawn != null && top != null && footM != null && topM != null && MountainSection.draws(hours, footM, topM)) {
             SkiCoverPage(
               size,
               drawn,

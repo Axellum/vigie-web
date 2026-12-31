@@ -75,6 +75,7 @@ import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
+import fr.auxfilsdesidees.vigie.ui.board.HomeCover
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlin.math.roundToInt
 
@@ -397,12 +398,22 @@ internal fun LookPreview(viewModel: HomeViewModel, sea: SeaViewModel, nearby: Ne
     Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp), contentAlignment = Alignment.Center) { BlockTitle(title) }
     // Drawn afresh when a unit changes: the blocks keep the words they have written.
     val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
-    val look = lookAt(place)
-    val (extras, _) = homeExtras(state, place, look, now, remember { HomeHour() }, sea, nearby, opens = null, choices = app.choices)
+    val drawing = rememberHomeDrawing(place, sea, nearby)
+    val drawn = (drawing as? HomeCover.Drawing.Of)?.place
+    val covered = drawing != HomeCover.Drawing.None
+    val look = lookAt(place).let { if (covered) it else it.uncovered }
+    val (extras, _) = homeExtras(state, place, look, now, remember { HomeHour() }, sea, nearby, opens = null, choices = app.choices, drawing = drawing)
+    val picture = if (covered) homePicture(drawing, place, snap.point, now, null, look.againstYesterday, sea, nearby) else null
     val height = previewHeight(LocalConfiguration.current.screenHeightDp)
     Layout(
       // The small drawing has its own edges: its strips stop at them.
-      content = { CompositionLocalProvider(LocalBleed provides 0.dp) { HomeLook.rows(look.drawn).forEach { row -> key(row, settings) { Box { HomeBoardView(snap.point, now, look = look.copy(blocks = row.toSet()), extras = extras) } } } } },
+      content = {
+        CompositionLocalProvider(LocalBleed provides 0.dp) {
+          // The picture of the page is over every block, whatever their order is.
+          if (picture != null) key("picture", settings) { SmallCover(drawn, picture) }
+          HomeLook.rows(look.drawn).forEach { row -> key(row, settings) { Box { HomeBoardView(snap.point, now, look = look.copy(blocks = row.toSet()), extras = extras, covered = covered) } } }
+        }
+      },
       modifier = Modifier.fillMaxWidth(),
     ) { measurables, c ->
       val gap = 8.dp.roundToPx()

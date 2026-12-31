@@ -203,8 +203,13 @@ object Vigil {
     val report = report(Vigilances(covered = true, unavailable = !spot.vigilanceKnown, items = items, disclaimer = null), nowUtc, stale || isStale(spot.generatedUtc, nowUtc, false))
     val view = report.view
     if (view.live.isEmpty() || saysCoast(place.view, view, nowUtc)) return null
-    return report.copy(view = view.copy(labels = view.labels.map { "$it${Lang.pick("$NBSP:", ":")} ${spot.name}" }))
+    return report.copy(view = view.copy(labels = view.labels.map { it + named(spot) }))
   }
+
+  private fun named(spot: SpotHours) = "${Lang.pick("$NBSP:", ":")} ${spot.name}"
+
+  /** That [report] of the beach [spot] where the page shows that very beach: its name is not said again. */
+  fun unnamed(report: Report, spot: SpotHours?): Report = if (spot == null) report else report.copy(view = report.view.copy(labels = report.view.labels.map { it.removeSuffix(named(spot)) }))
 
   /** Whether the banner of [place] names the waves and the flooding for each warning of the [beach]: at its level or over it, from its start to its end. */
   private fun saysCoast(place: View, beach: View, nowUtc: Long): Boolean {
@@ -324,6 +329,9 @@ object Vigil {
 
   private fun dateShort(key: Long): String = Words.dateShort(key)
 
+  /** « sam. », the first word of that date: enough of a day of the week to come. */
+  private fun weekday(key: Long): String = dateShort(key).substringBefore(' ')
+
   /** « jusqu'à 16 h », « jusqu'à demain 16 h », « jusqu'au mar. 24 nov., 16 h » (the site's words); « until 16:00 »… in English. */
   fun until(t: Long, nowUtc: Long, offsetS: Int): String {
     val key = Words.dayKey(t, offsetS)
@@ -359,6 +367,15 @@ object Vigil {
    */
   fun moment(view: View, nowUtc: Long, offsetS: Int): String? =
     view.from?.let { "${Lang.pick("dès", "from")} ${moment(it, nowUtc, offsetS)}" } ?: view.until?.let { until(it, nowUtc, offsetS) }
+
+  /** The same in fewer words, on a small plate: « jusqu'à sam. 0 h » for « jusqu'au sam. 2 janv., 0 h » in the week to come. */
+  fun momentShort(view: View, nowUtc: Long, offsetS: Int): String? {
+    val t = view.from ?: view.until ?: return null
+    val key = Words.dayKey(t, offsetS)
+    if (key - Words.dayKey(nowUtc, offsetS) !in 2L..6L) return moment(view, nowUtc, offsetS)
+    val at = "${weekday(key)} ${shortClock(t, offsetS)}"
+    return if (view.from != null) Lang.pick("dès $at", "from $at") else Lang.pick("jusqu'à $at", "until $at")
+  }
 
   /** « Depuis 17 h · jusqu'à demain 16 h », « Dès 20 h · … », « En cours, sans heure de fin » (a river section). */
   fun period(w: Vigilance, nowUtc: Long, offsetS: Int): String {

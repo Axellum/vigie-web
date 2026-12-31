@@ -101,16 +101,16 @@ internal fun SkiCoverPage(
   CoverPage(
     size,
     veil = ask?.let { Cover.veil(it, area.lat, area.lon, mountain = true) } ?: Cover.WAITING_VEIL,
-    picture = { high ->
-      ScenePicture(place, ask, DrawnScenes.aria(place, "${MountainSection.whenLabel(h, now, off)} · ${DrawnScenes.mountainWords(h, foot != null)}"), size.w, high, pal, RectangleShape, onFailed, size.roomFor(high))
+    picture = { high, room ->
+      ScenePicture(place, ask, DrawnScenes.aria(place, "${MountainSection.whenLabel(h, now, off)} · ${DrawnScenes.mountainWords(h, foot != null)}"), size.w, high, pal, RectangleShape, onFailed, room)
     },
     words = {
       head(if (future) MountainSection.whenLabel(h, now, off) else null)
       reads.notes.forEach { Text(it, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
       Spacer(Modifier.height(8.dp))
       CoverChips(chips, selected, star, onSelect)
-      CoverWeatherView(said)
     },
+    weather = { CoverWeatherView(said) },
     answer = told?.let { { CoverAnswer(it.words, it.spoken) } },
     figures = { CoverFigures(figures) },
   ) {

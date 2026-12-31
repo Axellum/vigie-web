@@ -565,7 +565,7 @@
     <string name="look_blocks">Ce que l\'Accueil montre</string>
     <string name="look_block_go">J\'y vais ou pas ? (plage, montagne, trajet)</string>
     <string name="look_block_go_name">J\'y vais ou pas ?</string>
-    <string name="look_block_now">Maintenant et ses jauges</string>
+    <string name="look_block_now">Les jauges du moment</string>
     <string name="look_block_sky_band">Soleil et lune</string>
     <string name="look_block_rain_hour">Pluie de l\'heure (ou orage)</string>
     <string name="look_block_season">Ligne de la saison</string>

@@ -80,18 +80,20 @@ enum class BlockFamily {
 }
 
 /**
- * A block of the Accueil, in the order of the page: « J'y vais ou pas ? » and the card's `home_blocks`, then those of the app alone,
- * which are not shown until they are [added]. [half]: a small tile, two of them side by side ([HomeLook.rows]).
+ * A block of the Accueil, in the order of the page under its picture: « J'y vais ou pas ? » and the card's `home_blocks`, then those of
+ * the app alone, which are not shown until they are [added]. [half]: a small tile, two of them side by side ([HomeLook.rows]).
  */
 enum class HomeBlock(val key: String, val family: BlockFamily = BlockFamily.Weather, val added: Boolean = false, val half: Boolean = false) {
   /** « J'y vais ou pas ? »: the beach of the place and a saved trip, as on the site. Drawn only where one of them has an answer. */
   Go("go"),
-  Now("now"),
-  SkyBand("sky_band"),
   RainHour("rain_hour"),
   Season("season"),
   Hours("hours"),
   Days("days"),
+
+  /** The gauges of now, under its temperature and its words where no picture over the page says them ([HomeLook.uncovered]). */
+  Now("now"),
+  SkyBand("sky_band"),
 
   /** A day to touch, then the mark on its hours: the « Heures » page in a block. */
   DayHours("day_hours", added = true),
@@ -166,9 +168,9 @@ data class HomeLayout(val blocks: Set<HomeBlock>, val order: List<HomeBlock>, va
 /** An Accueil ready made, for a start: the blocks it shows and the lines of its hours, from top to bottom. The weather's is the Accueil without a setting. */
 enum class HomeTemplate(val blocks: List<HomeBlock>, val lines: List<HourLine> = HourLine.START) {
   Weather(HomeBlock.START),
-  Surf(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Surf, HomeBlock.Tide, HomeBlock.Swell, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Wind, HourLine.Swell, HourLine.Tide)),
-  Beach(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Tide, HomeBlock.Water, HomeBlock.RainHour, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Temperature, HourLine.Rain, HourLine.Tide)),
-  Mountain(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Freezing, HomeBlock.Avalanches, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Temperature, HourLine.Wind, HourLine.Freezing));
+  Surf(listOf(HomeBlock.Go, HomeBlock.Surf, HomeBlock.Tide, HomeBlock.Swell, HomeBlock.DayHours, HomeBlock.Now), listOf(HourLine.Sky, HourLine.Wind, HourLine.Swell, HourLine.Tide)),
+  Beach(listOf(HomeBlock.Go, HomeBlock.Tide, HomeBlock.Water, HomeBlock.RainHour, HomeBlock.DayHours, HomeBlock.Now), listOf(HourLine.Sky, HourLine.Temperature, HourLine.Rain, HourLine.Tide)),
+  Mountain(listOf(HomeBlock.Go, HomeBlock.Freezing, HomeBlock.Avalanches, HomeBlock.DayHours, HomeBlock.Now), listOf(HourLine.Sky, HourLine.Temperature, HourLine.Wind, HourLine.Freezing));
 
   val layout: HomeLayout
     get() = HomeLayout(blocks.toSet(), HomeLook.wholeOrder(blocks), lines)
@@ -223,6 +225,17 @@ data class HomeLook(
   val weatherOnly: HomeLook
     get() = if (drawn.any { it.added }) with(HomeTemplate.Weather.layout) else this
 
+  /**
+   * For a page without a picture over it (a place abroad, the sheet of a town on the map): now, which the picture says, comes first again, but
+   * for « J'y vais ou pas ? » where that leads. The course of the sun follows it, unless the order was arranged by hand.
+   */
+  val uncovered: HomeLook
+    get() {
+      val made = HomeTemplate.entries.any { it.layout.order == order }
+      val first = listOfNotNull(HomeBlock.Go.takeIf { order.first() == it }, HomeBlock.Now, HomeBlock.SkyBand.takeIf { made })
+      return copy(order = first + (order - first.toSet()))
+    }
+
   /** With the block shown [from]th now [to]th among those shown; those not shown keep their place. */
   fun move(from: Int, to: Int): HomeLook {
     val next = moved(drawn, from, to).iterator()
@@ -255,11 +268,35 @@ data class HomeLook(
 
     val DEFAULT = HomeLook()
 
-    /** [read] without what is there twice, then the blocks it does not name (a later version's), at the place they have by default. */
-    fun wholeOrder(read: List<HomeBlock>): List<HomeBlock> {
+    /** [read] without what is there twice, then the blocks it does not name (a later version's), at the place they have by default ([usual]). */
+    fun wholeOrder(read: List<HomeBlock>, usual: List<HomeBlock> = HomeBlock.entries): List<HomeBlock> {
       val list = read.distinct().toMutableList()
-      HomeBlock.entries.forEachIndexed { i, b -> if (b !in list) list.add(HomeBlock.entries.take(i).maxOfOrNull { list.indexOf(it) }?.plus(1) ?: 0, b) }
+      usual.forEachIndexed { i, b -> if (b !in list) list.add(usual.take(i).maxOfOrNull { list.indexOf(it) }?.plus(1) ?: 0, b) }
       return list
+    }
+
+    /**
+     * The version of the order written: under the picture of the Accueil (since [ORDER]) now and the sun come after the days. Without a
+     * version, they came first.
+     */
+    private const val ORDER = 2
+    private val FIRST_ORDER = (listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.SkyBand) + HomeBlock.entries).distinct()
+
+    /** The orders of the ready made Accueils of before, and those of now. */
+    private val REORDERED: Map<List<HomeBlock>, List<HomeBlock>> by lazy {
+      HomeTemplate.entries.associate { t ->
+        val before = if (t == HomeTemplate.Weather) FIRST_ORDER else wholeOrder((listOf(HomeBlock.Go, HomeBlock.Now) + t.blocks).distinct(), FIRST_ORDER)
+        before to t.layout.order
+      }
+    }
+
+    /** The order written in [o]; one of a ready made Accueil of before is that of the same one now, one arranged by hand stays as it is. */
+    private fun orderOf(o: JsonObject): List<HomeBlock> {
+      val read = blocksOf(o, "order")
+      if (((o["v"] as? JsonPrimitive)?.intOrNull ?: 1) >= ORDER) return wholeOrder(read)
+      if (read.isEmpty()) return HomeBlock.entries
+      val before = wholeOrder(read, FIRST_ORDER)
+      return REORDERED[before] ?: before
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -274,7 +311,10 @@ data class HomeLook(
           if (l.skyWind != DEFAULT.skyWind) put("sky_wind", l.skyWind.key)
           if (l.skyAnimation) put("sky_animation", true)
           // Also when a block of [HomeBlock.LATER] was taken off: named here, it does not come back ([received]).
-          if (l.order != DEFAULT.order || !l.blocks.containsAll(HomeBlock.LATER)) put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
+          if (l.order != DEFAULT.order || !l.blocks.containsAll(HomeBlock.LATER)) {
+            put("v", ORDER)
+            put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
+          }
           if (l.hoursShown != DEFAULT.hoursShown) put("hours_shown", l.hoursShown)
           if (l.daysShown != DEFAULT.daysShown) put("days_shown", l.daysShown)
           if (l.againstYesterday) put("against_yesterday", true)
@@ -299,7 +339,7 @@ data class HomeLook(
         skyRain = SkyRain.of(key("sky_rain")) ?: DEFAULT.skyRain,
         skyWind = SkyWind.of(key("sky_wind")) ?: DEFAULT.skyWind,
         skyAnimation = (o["sky_animation"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.skyAnimation,
-        order = wholeOrder(blocksOf(o, "order")),
+        order = orderOf(o),
         hoursShown = number("hours_shown", HOURS, DEFAULT.hoursShown),
         daysShown = number("days_shown", DAYS, DEFAULT.daysShown),
         againstYesterday = (o["against_yesterday"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.againstYesterday,
@@ -341,6 +381,7 @@ data class HomeLook(
             put(
               place,
               buildJsonObject {
+                put("v", ORDER)
                 put("blocks", buildJsonArray { l.order.filter { it in l.blocks }.forEach { add(JsonPrimitive(it.key)) } })
                 put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
                 if (l.lines != HourLine.START) put("hour_lines", linesOf(l.lines))
@@ -355,7 +396,7 @@ data class HomeLook(
       objectOf(text).orEmpty().mapNotNull { (place, v) ->
         val o = v as? JsonObject ?: return@mapNotNull null
         val blocks = received(o).ifEmpty { return@mapNotNull null }
-        place to HomeLayout(blocks, wholeOrder(blocksOf(o, "order")), linesOf(o))
+        place to HomeLayout(blocks, orderOf(o), linesOf(o))
       }.toMap()
   }
 }
