@@ -27,26 +27,29 @@ internal object SkiCover {
     val topC = if (future) h.topC else top.tempC ?: h.topC
     val footC = if (foot == null || foot === top) null else if (future) h.footC else foot.tempC ?: h.footC
     // As the drawing under it says the sky: no snow of a code alone where none falls, a storm before the snow it brings.
-    val code = DrawnScenes.topCode(h)
-    val falls = ends.top?.takeUnless { SceneWeather.storms(code) }?.let(MountainSection::word)
-    // « en haut » says the foot dry: not where what falls there is not known.
-    val dry = Words.weatherAt(code, h.day)
-    // The drawing has the sky of the village: where that of the top is another, both are said.
+    val code = DrawnScenes.skyCode(h, atFoot = false)
+    val storm = SceneWeather.storms(code)
+    val falls = ends.top?.takeUnless { storm }?.let(MountainSection::word)
+    val sky = Words.weatherAt(code, h.day)
+    // The drawing has the sky of the village: its storm, or its dry sky where the top has another, are said too.
+    val footCode = DrawnScenes.skyCode(h, atFoot = true)
     val village =
-      Words.weatherAt(h.footCode, h.day)?.takeIf { falls == null && dry != null && it != dry && footC != null && ends.footKnown && ends.foot == null && !SceneWeather.falls(h.footCode) }
-    val sky =
-      when {
-        falls != null -> if (footC == null || ends.footKnown) Lang.pick("$falls en haut", "$falls up high") else falls
-        village != null -> Lang.pick("$dry en haut", "$dry up high")
-        else -> dry
+      Words.weatherAt(footCode, h.day)?.takeIf {
+        footC != null && if (SceneWeather.storms(footCode)) !storm else ends.footKnown && ends.foot == null && (falls != null || sky != null && it != sky)
       }
-    val below = ends.foot?.let(MountainSection::word)?.replaceFirstChar { it.lowercaseChar() }
+    val below = ends.foot?.takeIf { village == null }?.let(MountainSection::word)
+    // « en haut » says the foot dry: not where what falls there is not known.
+    val up = if (falls != null) footC == null || ends.footKnown else village != null
+    val said = falls ?: sky
     val under =
       if (footC == null) emptyList()
       else
         listOf(Lang.pick("en bas ", "at the base ") to false, Units.deg(footC) to true) +
-          listOfNotNull(below?.let { Lang.pick(" et $it", " and $it") to false }, village?.let { ", ${it.replaceFirstChar { c -> c.lowercaseChar() }}" to false })
-    return CoverWeather(topC?.let { Units.deg(it) }, HomeBoard.wmoKind(code)?.let { HomeBoard.atNight(it, h.day) }, sky, under)
+          listOfNotNull(
+            below?.replaceFirstChar { it.lowercaseChar() }?.let { Lang.pick(" et $it", " and $it") to false },
+            village?.replaceFirstChar { it.lowercaseChar() }?.let { ", $it" to false },
+          )
+    return CoverWeather(topC?.let { Units.deg(it) }, HomeBoard.wmoKind(code)?.let { HomeBoard.atNight(it, h.day) }, if (up && said != null) Lang.pick("$said en haut", "$said up high") else said, under)
   }
 
   /** The snow on the ground at the top, the snow of tomorrow there and the wind of the hour; the 0 °C where one of them is not known. */

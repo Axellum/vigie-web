@@ -85,9 +85,9 @@ class UnitsTest {
   @Test
   fun the_text_grows_less_on_a_narrow_screen_and_never_shrinks() {
     assertEquals(1.3f, growth(TextSize.Larger, Room.Normal, 412), 0.001f)
-    assertEquals(360 / 312f, growth(TextSize.Larger, Room.Normal, 360), 0.001f)
+    assertEquals(360 / 280f, growth(TextSize.Larger, Room.Normal, 360), 0.001f)
     assertEquals(1f, growth(TextSize.Larger, Room.Normal, 280), 0.001f)
-    assertEquals(412 / 324f, growth(TextSize.Larger, Room.Airy, 412), 0.001f)
+    assertEquals(360 / 292f, growth(TextSize.Larger, Room.Airy, 360), 0.001f)
     assertEquals(1f, growth(TextSize.Normal, Room.Normal, 412), 0.001f)
   }
 

@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -48,7 +47,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
@@ -236,7 +234,7 @@ internal fun CoverPage(
           // Some of the drawing is always free, however large the words are.
           Spacer(Modifier.height(60.dp))
           Spacer(Modifier.weight(1f))
-          Box(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)) { figures() }
+          Box(Modifier.padding(start = gapSide(), end = gapSide(), bottom = 8.dp)) { figures() }
         }
       }
       val shape = RoundedCornerShape(topStart = Cover.CORNER.dp, topEnd = Cover.CORNER.dp)
@@ -244,26 +242,12 @@ internal fun CoverPage(
         Modifier.fillMaxWidth()
           .clip(shape)
           .background(Brush.verticalGradient(VigieColors.palette.grounds))
-          .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 16.dp),
+          .padding(start = gapSide(), end = gapSide(), top = 10.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = card,
       )
     }
   }
-}
-
-/** What stands behind the clock and the icons of the phone once the page moves under them: two small plates, never a band across the screen. */
-@Composable
-internal fun BoxScope.CoverPlates(slot: CoverSlot) {
-  val scroll = LocalPageScroll.current ?: return
-  val density = LocalDensity.current
-  val top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
-  if (!slot.on || top < 20.dp) return
-  val ground = if (slot.past) VigieColors.Sheet.copy(alpha = 0.78f) else CoverInk.Veil.copy(alpha = 0.6f)
-  val shown = Modifier.graphicsLayer { alpha = (scroll.value / (24 * density.density)).coerceIn(0f, 1f) }
-  val y = (top - 26.dp) / 2 + 1.dp
-  Box(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = maxOf(y, 0.dp)).size(62.dp, 26.dp).then(shown).background(ground, RoundedCornerShape(50)))
-  Box(Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = maxOf(y, 0.dp)).size(88.dp, 26.dp).then(shown).background(ground, RoundedCornerShape(50)))
 }
 
 /** The beaches or the ski areas of the page, one chip each on one row that slides; the one shown carries its [star], and is brought in sight: nothing else names it. */

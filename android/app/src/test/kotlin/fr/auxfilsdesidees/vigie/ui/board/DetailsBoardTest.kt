@@ -339,6 +339,9 @@ class DetailsBoardTest {
     // strong gusts further on: the card says them, as the sentence it replaces did
     val windy = calmPoint().let { p -> p.copy(hours = p.hours.map { if (it.timeUtc == hour + 9 * 3600) it.copy(gustKmh = 70.0) else it }) }
     assertEquals("Pas de pluie prévue jusqu’à demain 17${nb}h, rafales fortes vers 21${nb}h", DetailsBoard.calm(windy, now)!!.title)
+    // to the end of the wind, though it is past the 12 hours
+    val night = calmPoint().let { p -> p.copy(hours = p.hours.map { if (it.timeUtc in hour + 9 * 3600..hour + 14 * 3600) it.copy(gustKmh = 70.0) else it }) }
+    assertEquals("Pas de pluie prévue jusqu’à demain 17${nb}h, rafales fortes de 21${nb}h à 3${nb}h", DetailsBoard.calm(night, now)!!.title)
     // a wind that is no longer light, but not strong
     val breeze = calmPoint().let { p -> p.copy(shortTerm = p.shortTerm!!.with(4) { it.copy(gustKmh = 35.0) }) }
     assertTrue(DetailsBoard.calm(breeze, now)!!.line.startsWith("Jusqu’à 17${nb}h${nb}15, rafales de 35${nb}km/h au plus · "))

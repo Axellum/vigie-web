@@ -159,6 +159,10 @@ class CoverTest {
     val h = hours[2].copy(topMm = 0.0, footMm = 0.0, topCode = 3, day = true)
     assertEquals(listOf("−8°", "Couvert en haut", "en bas 0°, ciel clair"), said(SkiCover.weather(h.copy(footCode = 0), top, foot, true)))
     assertEquals(listOf("−8°", "Couvert", "en bas 0°"), said(SkiCover.weather(h.copy(footCode = 3), top, foot, true)))
+    // A code of rain without rain is overcast in the village too, and its storm is said whatever falls there.
+    assertEquals(listOf("−8°", "Ciel clair en haut", "en bas 0°, couvert"), said(SkiCover.weather(h.copy(topCode = 0, footCode = 61), top, foot, true)))
+    assertEquals(listOf("−8°", "Couvert en haut", "en bas 0°, orage"), said(SkiCover.weather(h.copy(footCode = 95, footMm = 2.0), top, foot, true)))
+    assertEquals(listOf("−8°", "Neige en haut", "en bas 0°, ciel clair"), said(SkiCover.weather(h.copy(topCode = 73, topMm = 1.0, footCode = 0), top, foot, true)))
   }
 
   @Test
@@ -206,6 +210,8 @@ class CoverTest {
     StatusInks.add(map)
     StatusInks.remove(cover)
     assertTrue(StatusInks.dark(light = false))
+    // The settings of a widget are a window of their own: the cover left behind them says nothing of their clock.
+    assertFalse(StatusInks.dark(light = false, of = "widget"))
     StatusInks.remove(map)
     assertFalse(StatusInks.dark(light = false))
   }

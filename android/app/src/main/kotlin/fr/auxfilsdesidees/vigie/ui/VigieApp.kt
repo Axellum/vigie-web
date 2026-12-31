@@ -12,12 +12,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,7 +66,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -85,7 +82,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -388,7 +384,7 @@ private val LocalOpenSavedRoute = staticCompositionLocalOf<(SavedRoute, RouteDir
 
 @Composable
 private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
-  Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(VigieColors.SkyTop, VigieColors.SkyBottom)))) {
+  Box(Modifier.fillMaxSize().pageGround()) {
     val place = app.choices.currentPlace
     if (place != null) {
       // The fourth tab follows the place: « Plages » by the sea, « Pistes » near a ski area, « Mer » where spots are followed.
@@ -542,25 +538,9 @@ internal fun evenSide(): Dp {
   return with(density) { maxOf(insets.getLeft(density, direction), insets.getRight(density, direction)).toDp() }
 }
 
-/** The bar of the gestures is no higher than this; that of the three buttons is 48 dp. */
-private val GESTURES = 32.dp
-
-/** The margins of a [page], none for one with a cover. Read as the page is laid out: the content that has one says so just before. */
-private class UnlessCover(private val slot: CoverSlot, private val page: PaddingValues) : PaddingValues {
-  override fun calculateTopPadding() = if (slot.on) 0.dp else page.calculateTopPadding()
-
-  /** The page goes under the thin bar of the gestures alone: not under three buttons, nor a keyboard. */
-  override fun calculateBottomPadding() = page.calculateBottomPadding().takeIf { !slot.on || it > GESTURES } ?: 0.dp
-
-  override fun calculateLeftPadding(layoutDirection: LayoutDirection) = if (slot.on) 0.dp else page.calculateLeftPadding(layoutDirection)
-
-  override fun calculateRightPadding(layoutDirection: LayoutDirection) = if (slot.on) 0.dp else page.calculateRightPadding(layoutDirection)
-}
-
 /**
- * The page that scrolls, between the system bars as [SkyPage]: only the sky goes under them. Inside the scroll, their room moved
- * away with it, and the figures of the card passed under the clock and the buttons of the phone.
- * A page with a cover goes under them, from the top of its picture to the foot of its card ([CoverSlot]).
+ * The page that scrolls, from edge to edge as [SkyPage]: it passes under the clock and the buttons of the phone, over which [BarPlates] stand.
+ * One with a cover ([CoverSlot]) starts at the very top, its picture under the clock.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -581,31 +561,24 @@ private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit,
     },
   ) {
     val slot = remember { CoverSlot() }
-    val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical).asPaddingValues()
-    val outer = remember(slot, insets) { UnlessCover(slot, insets) }
-    val side = evenSide() + gapSide()
-    val inner = remember(slot, side) { UnlessCover(slot, PaddingValues(horizontal = side, vertical = 6.dp)) }
     val ground = VigieColors.palette.grounds.last()
-    CompositionLocalProvider(LocalPageScroll provides scroll, LocalCoverSlot provides slot) {
-      Column(
-        Modifier.fillMaxSize().drawBehind { if (slot.on) drawRect(ground) }.padding(outer).verticalScroll(scroll).padding(inner),
-        verticalArrangement = Arrangement.spacedBy(gapDp(14)),
-      ) {
+    CompositionLocalProvider(LocalCoverSlot provides slot) {
+      PageColumn(scroll, Modifier.fillMaxSize().drawBehind { if (slot.on) drawRect(ground) }, side = evenSide() + gapSide(), ends = 6.dp, gap = gapDp(8), cover = slot) {
         content()
-        Spacer(Modifier.height(if (slot.on) insets.calculateBottomPadding().takeIf { it <= GESTURES } ?: 0.dp else 8.dp))
+        Spacer(Modifier.height(8.dp))
       }
-      CoverPlates(slot)
     }
+    BarPlates(scroll, overPicture = slot.on && !slot.past)
   }
 }
 
 // ------------------------------------------------------------------------------------------------------------ pieces
 
+/** A part of a page: no frame around it, its content as wide as the page, [padding] over and under it, and a thin line from edge to edge at its end. */
 @Composable
-internal fun Glass(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable () -> Unit) {
-  val shape = RoundedCornerShape(22.dp)
+internal fun Glass(modifier: Modifier = Modifier, padding: Dp = 12.dp, content: @Composable () -> Unit) {
   Column(
-    modifier.fillMaxWidth().background(VigieColors.Glass, shape).border(1.5.dp, VigieColors.GlassBorder, shape).padding(padding),
+    modifier.fillMaxWidth().endLine(LocalBleed.current).padding(vertical = padding),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     content()

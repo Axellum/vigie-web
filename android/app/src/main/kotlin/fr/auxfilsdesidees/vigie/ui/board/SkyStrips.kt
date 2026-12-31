@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkyRain
+import fr.auxfilsdesidees.vigie.ui.LocalBleed
 import fr.auxfilsdesidees.vigie.ui.Motion
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.smoothPath
@@ -621,7 +622,7 @@ private fun skyClock(on: Boolean): () -> Float {
 
 /**
  * One layer of the drawn sky, [draw] over the whole strip ([wa] wide). [window]: kept as a picture of the part under the window
- * only (an offscreen layer [w] wide that stays under the window), which the phone draws again when the strip scrolls but not at
+ * only (an offscreen layer [w] wide, and as much as the strip goes past its column on each side, that stays under the window), which the phone draws again when the strip scrolls but not at
  * each frame of the drops falling between two such layers. Without it each frame of the drops drew the whole sky again; a picture
  * of the whole strip instead would be about 12 700 px wide for the hours on a phone, 34 MB a layer (2026-12-13, Pixel 6 Pro).
  */
@@ -631,17 +632,19 @@ private fun SkyLayer(scroll: ScrollState, w: Float, wa: Float, height: Float, wi
     Canvas(Modifier.width(wa.dp).height(height.dp).graphicsLayer()) { draw() }
     return
   }
+  val out = LocalBleed.current
   Box(
     Modifier.layout { m, _ ->
-        val p = m.measure(Constraints.fixed(w.dp.roundToPx(), height.dp.roundToPx()))
-        layout(p.width, p.height) { p.place(scroll.value, 0) }
+        val b = out.roundToPx()
+        val p = m.measure(Constraints.fixed(w.dp.roundToPx() + 2 * b, height.dp.roundToPx()))
+        layout(p.width - 2 * b, p.height) { p.place(scroll.value - b, 0) }
       }
       .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
   ) {
     Canvas(
       Modifier.layout { m, c ->
           val p = m.measure(Constraints.fixed(wa.dp.roundToPx(), height.dp.roundToPx()))
-          layout(c.maxWidth, p.height) { p.place(-scroll.value, 0) }
+          layout(c.maxWidth, p.height) { p.place(out.roundToPx() - scroll.value, 0) }
         }
         .graphicsLayer()
     ) {
@@ -653,8 +656,8 @@ private fun SkyLayer(scroll: ScrollState, w: Float, wa: Float, height: Float, wi
 /** Whether the node is on the screen at all (not scrolled out of the page), into [seen]: the drops stop falling out of sight. */
 private fun Modifier.inSight(seen: (Boolean) -> Unit): Modifier = onGloballyPositioned { seen(!it.boundsInWindow().isEmpty) }
 
-/** The part of the strip under the window, in dp: from [ScrollState.value] (px), [w] wide. */
-private fun DrawScope.shownPart(scroll: ScrollState, w: Float): ClosedFloatingPointRange<Float> = (scroll.value / density).let { it..it + w }
+/** The part of the strip under the window, in dp: from [ScrollState.value] (px), [w] wide and [out] more on each side. */
+private fun DrawScope.shownPart(scroll: ScrollState, w: Float, out: Float): ClosedFloatingPointRange<Float> = (scroll.value / density).let { it - out..it + w + out }
 
 /**
  * The hours in the sky style: one picture of the sky still, or, when the drops fall, the sky, the falling drops (only those under
@@ -673,6 +676,7 @@ internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette, onDay: O
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SectionHeader(HomeBoard.hoursTitle(h.n, 1, NB), pal, onDay?.let { { it(HomeBoard.localDay(h.now, h.p.utcOffsetS), null) } }) {}
     val cells = remember(h, onDay) { onDay?.let { hourCells(h.p, h.now, h.list.map { s -> s.ts }, h::left, h::width, it) } }
+    val out = LocalBleed.current.value
     ScrollStripBox(w, h.height, cells) { scroll ->
       Box(Modifier.width(h.wa.dp).height(h.height.dp).inSight { seen = it }) {
         if (moving) {
@@ -680,7 +684,7 @@ internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette, onDay: O
             drawSkyUnder(h.first)
             drawSkyUnder(h.rest)
           }
-          Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) { drawFalls(h.falls, band, clips, lines, h.clearBoxes, h.flashes, clock(), shownPart(scroll, w)) }
+          Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) { drawFalls(h.falls, band, clips, lines, h.clearBoxes, h.flashes, clock(), shownPart(scroll, w, out)) }
           SkyLayer(scroll, w, h.wa, h.height, true) {
             drawSkyOver(h.first)
             drawSkyOver(h.rest)
@@ -717,13 +721,14 @@ internal fun SkyDaysView(h: SkyDaysPlan, w: Float, pal: BoardPalette, tighter: B
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SectionHeader(HomeBoard.daysTitle(h.n, !(w < 352 || h.curve != null), NB), pal, open) { RainScale(pal, tighter, SKY_RAIN.map { it.second }) }
     val cells = remember(h, onDay) { onDay?.let { dayCells(h.p, h.list.map { d -> d.date }, h.cw, it) } }
+    val out = LocalBleed.current.value
     ScrollStripBox(w, h.height, cells) { scroll ->
       Box(Modifier.width(h.wa.dp).height(h.height.dp).inSight { seen = it }) {
         if (moving) {
           SkyLayer(scroll, w, h.wa, h.height, true) { drawSkyUnder(h.sky) }
           Canvas(Modifier.width(h.wa.dp).height(h.height.dp).graphicsLayer()) {
             val c = clear.firstOrNull() as? DaysClear
-            drawFalls(h.falls, band, clips, c?.lines.orEmpty(), c?.boxes.orEmpty(), h.flashes, clock(), shownPart(scroll, w))
+            drawFalls(h.falls, band, clips, c?.lines.orEmpty(), c?.boxes.orEmpty(), h.flashes, clock(), shownPart(scroll, w, out))
           }
           SkyLayer(scroll, w, h.wa, h.height, true) {
             drawSkyOver(h.sky)

@@ -66,7 +66,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Velocity
 import fr.auxfilsdesidees.vigie.data.IconStyle
+import fr.auxfilsdesidees.vigie.ui.LocalBleed
 import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.bleed
 import java.util.Locale
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.curveTop
@@ -473,11 +475,11 @@ internal class StripCells(val count: Int, val left: (Int) -> Float, val width: (
   }
 }
 
-/** The touches of [cells] over a strip scrolled by [state] in a window [w] wide: only the columns in sight are there. */
+/** The touches of [cells] over a strip scrolled by [state] in a window [w] wide and [out] more on each side: only the columns in sight are there. */
 @Composable
-private fun CellTouches(cells: StripCells, state: ScrollState, w: Float, height: Float) {
+private fun CellTouches(cells: StripCells, state: ScrollState, w: Float, height: Float, out: Float) {
   val density = LocalDensity.current.density
-  val seen by remember(cells, w, density) { derivedStateOf { cells.seen(state.value / density, w) } }
+  val seen by remember(cells, w, density, out) { derivedStateOf { cells.seen(state.value / density - out, w + 2 * out) } }
   val label = stringResource(LocalOpenWords.current)
   for (i in seen) {
     key(i) {
@@ -495,14 +497,17 @@ private fun CellTouches(cells: StripCells, state: ScrollState, w: Float, height:
 
 /**
  * The window of [ScrollStrip] around any [content] (the drawn sky stacks its canvases in it), which gets the scroll: where the
- * window is over the strip. [cells]: its columns to touch, over it; none, a strip that only scrolls.
+ * window is over the strip. [cells]: its columns to touch, over it; none, a strip that only scrolls. On a page the strip starts at the
+ * column of the page and goes on to the edges of the screen as it scrolls ([LocalBleed]): the scroll stays that of the column.
  */
 @Composable
 internal fun ScrollStripBox(w: Float, height: Float, cells: StripCells? = null, content: @Composable (ScrollState) -> Unit) {
   val state = rememberScrollState()
   val edge = remember(state) { StripEdge { state.maxValue > 0 } }
+  val out = LocalBleed.current
   Box(
-    Modifier.width(w.dp)
+    Modifier.bleed(out)
+      .width(w.dp + out * 2)
       .height(height.dp)
       .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
       .drawWithContent {
@@ -522,9 +527,10 @@ internal fun ScrollStripBox(w: Float, height: Float, cells: StripCells? = null, 
       }
       .nestedScroll(edge)
       .horizontalScroll(state)
+      .padding(horizontal = out)
   ) {
     content(state)
-    if (cells != null) CellTouches(cells, state, w, height)
+    if (cells != null) CellTouches(cells, state, w, height, out.value)
   }
 }
 

@@ -47,6 +47,9 @@ object Units {
   /** « 28 km/h ». */
   fun speed(kmh: Double, unit: WindUnit = wind, digits: Int = 0): String = "${windFigure(kmh, unit, digits)}$NBSP${windUnit(unit)}"
 
+  /** [text] with its speeds in one piece: a line may break after the « / » of « km/h ». */
+  fun unbroken(text: String): String = WindUnit.entries.fold(text) { t, u -> t.replace(u.label, u.label.replace("/", "/\u2060")) }
+
   /** « 1,8 »: a height of the sea of [m] metres (its waves, its swell, its tide) without its unit; feet have a decimal less. */
   fun seaFigure(m: Double, digits: Int = 1): String = HomeBoard.fmt(height.of(m), if (height == HeightUnit.M) digits else maxOf(0, digits - 1))
 

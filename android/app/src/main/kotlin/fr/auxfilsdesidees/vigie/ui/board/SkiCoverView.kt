@@ -97,6 +97,8 @@ internal fun SkiCoverPage(
     else SceneAsk(DrawnScenes.instant(h.ts, now), off, DrawnScenes.mountainWeather(any, h, foot != null, footM, topM, villageM, now), snowFromM = fromM).let { MountainKinds.onto(place, footM, topM, it) }
   val said = remember(reads.hours, index, top, foot, Lang.en, Units.temp) { SkiCover.weather(h, top, foot, future) }
   val figures = remember(reads.hours, index, top, snow, now, Lang.en, Units.wind) { SkiCover.figures(h, top, snow, now, off) }
+  // The answer is for now; the danger of the day it told, which the sentence left to it, stays at the hours its bulletin holds.
+  val told = go?.let { g -> if (!future) g else g.danger()?.takeIf { reads.bulletin?.let { MountainSection.bulletinUntil(it, h.ts, now, off) } == null } }
   CoverPage(
     size,
     veil = ask?.let { Cover.veil(it, area.lat, area.lon, mountain = true) } ?: Cover.WAITING_VEIL,
@@ -110,8 +112,7 @@ internal fun SkiCoverPage(
       CoverChips(chips, selected, star, onSelect)
       CoverWeatherView(said)
     },
-    // The answer is for now; the danger of the day it told, which the sentence left to it, stays at the other hours.
-    answer = go?.let { if (future) it.danger() else it }?.let { { CoverAnswer(it.words, it.spoken) } },
+    answer = told?.let { { CoverAnswer(it.words, it.spoken) } },
     figures = { CoverFigures(figures) },
   ) {
     pages()
@@ -126,7 +127,7 @@ internal fun SkiCoverPage(
             )
             .forEach { Text(it, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
           // The same at every hour of the ribbon, which must not move under the finger.
-          val sentence = NearbyBoard.areaSentence(area, top, foot, reads.bulletin.takeIf { go?.saysDanger != true }, now, off, covered = true)
+          val sentence = NearbyBoard.areaSentence(area, top, foot, reads.bulletin.takeIf { told?.saysDanger != true }, now, off, covered = true)
           if (sentence.isNotEmpty()) Text(parts(sentence, pal), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
           snowAlert?.let { SnowAlertButton(it) }
           val waiting = MountainSection.waiting(true, foot != null, false, reads.footFailed)

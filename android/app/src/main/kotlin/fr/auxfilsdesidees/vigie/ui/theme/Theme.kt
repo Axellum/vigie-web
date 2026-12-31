@@ -63,12 +63,12 @@ fun VigieTheme(content: @Composable () -> Unit) {
 
 /** The pages on screen that want the clock and the icons of the phone in an ink of their own: the last one opened has it, whichever leaves first. */
 internal object StatusInks {
-  class Ink(var dark: Boolean)
+  class Ink(var dark: Boolean, val of: Any? = null)
 
   private val open = ArrayList<Ink>()
 
-  /** The ink of the bar now: that of the last page opened with one, else the theme's. */
-  fun dark(light: Boolean): Boolean = open.lastOrNull()?.dark ?: light
+  /** The ink of the bar now: that of the last page opened with one in the same window ([of]: its activity), else the theme's. */
+  fun dark(light: Boolean, of: Any? = null): Boolean = open.lastOrNull { it.of === of }?.dark ?: light
 
   fun add(ink: Ink) {
     open += ink
@@ -80,7 +80,7 @@ internal object StatusInks {
 
   fun apply(activity: ComponentActivity?) {
     val window = activity?.window ?: return
-    WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = dark(VigieColors.light)
+    WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = dark(VigieColors.light, activity)
   }
 }
 
@@ -88,7 +88,7 @@ internal object StatusInks {
 @Composable
 internal fun StatusBarInk(dark: Boolean) {
   val activity = LocalContext.current.findActivity()
-  val ink = remember { StatusInks.Ink(dark) }
+  val ink = remember(activity) { StatusInks.Ink(dark, activity) }
   DisposableEffect(ink) {
     StatusInks.add(ink)
     onDispose {
