@@ -371,6 +371,8 @@ export default {
 	'Centres of the communes: INSEE (geo.api.gouv.fr).': 'Ortsmitten der Gemeinden: INSEE (geo.api.gouv.fr).',
 	Chairlift: 'Sessellift',
 	Chance: 'Wahrsch.',
+	'Rating limited by the strong wind: {points} out of {outOf}, whatever the swell.':
+		'Note durch den starken Wind begrenzt: {points} von {outOf}, unabhängig von der Dünung.',
 	'chance ¦ Chance': 'Chance',
 	'Chance of 1 mm of rain or more per window of 3 hours, each window named by the hour it ends':
 		'Wahrscheinlichkeit für 1 mm Regen oder mehr je 3-Stunden-Fenster, benannt nach der Stunde, in der es endet',
@@ -3605,6 +3607,8 @@ export default {
 	'unavailable for {types}': 'nicht verfügbar für {types}',
 	'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0':
 		'unter 10 km/h: 2; ablandig (von der Landseite, innerhalb von 45 Grad) unter 35 km/h: 2; seitlich unter 20 km/h: 1; sonst: 0',
+	'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0. A strong wind also limits the whole rating, whatever the swell: from 30 km/h (offshore: 35) it stays under 75 % of what could be scored, from 40 km/h under 50 %':
+		'unter 10 km/h: 2; ablandig (von der Landseite, innerhalb von 45 Grad) unter 35 km/h: 2; seitlich unter 20 km/h: 1; sonst: 0. Starker Wind begrenzt auch die gesamte Note, unabhängig von der Dünung: ab 30 km/h (ablandig: 35) bleibt sie unter 75 % der möglichen Punkte, ab 40 km/h unter 50 %',
 	'under 10 min': 'unter 10 min',
 	'under 6 h': 'unter 6 h',
 	'under 8 s: 0; 8 to 11 s: 1; 11 s and over: 2': 'unter 8 s: 0; 8 bis 11 s: 1; 11 s und mehr: 2',

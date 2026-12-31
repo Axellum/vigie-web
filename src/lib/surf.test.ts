@@ -176,6 +176,25 @@ describe('the rules of the rating', () => {
 			expect(ruleText('fr', rules, name)).not.toBe(rules[name]);
 	});
 
+	it('are in French whether the API limits the rating in a strong wind yet or not', () => {
+		const now = `${rules.wind}. A strong wind also limits the whole rating, whatever the swell: from 30 km/h (offshore: 35) it stays under 75 % of what could be scored, from 40 km/h under 50 %`;
+		expect(ruleText('fr', rules, 'wind')).toMatch(/sinon\s: 0$/);
+		expect(ruleText('fr', { ...rules, wind: now }, 'wind')).toMatch(
+			/sinon\s: 0\. Un vent fort limite aussi toute la note/
+		);
+		for (const lang of ['de', 'es', 'it', 'nl'] as const)
+			expect(ruleText(lang, { ...rules, wind: now }, 'wind')).not.toBe(now);
+	});
+
+	it('say that a strong wind limits a rating only when the API does', () => {
+		const raw = fixture('surf-hossegor.json');
+		expect(surfForecastFromApi(raw)!.best!.rating!.limitedBy).toBeNull();
+		raw.best_slot.rating = { ...raw.best_slot.rating, points: 3, limited_by: 'wind' };
+		expect(surfForecastFromApi(raw)!.best!.rating).toMatchObject({ points: 3, outOf: 8, limitedBy: 'wind' });
+		raw.best_slot.rating.limited_by = 'something new';
+		expect(surfForecastFromApi(raw)!.best!.rating!.limitedBy).toBeNull();
+	});
+
 	it("are the API's own words once the API changes one", () => {
 		const changed = { ...rules, swell_period: 'under 9 s: 0; 9 to 12 s: 1; 12 s and over: 2' };
 		expect(ruleText('fr', changed, 'swell_period')).toBe(changed.swell_period);

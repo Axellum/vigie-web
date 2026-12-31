@@ -57,6 +57,8 @@ export interface SurfRating {
 	outOf: number;
 	criteria: CriterionScore[];
 	unknown: Criterion[];
+	/** `wind`: a strong wind keeps the points under the sum of the criteria. null: nothing does, or an API that does not say. */
+	limitedBy: 'wind' | null;
 }
 
 export interface SurfHour {
@@ -178,7 +180,7 @@ function ratingFromApi(raw: unknown): SurfRating | null {
 	const unknown = (Array.isArray(r.unknown) ? r.unknown : []).filter((u): u is Criterion =>
 		CRITERIA.includes(u as Criterion)
 	);
-	return { points, outOf, criteria, unknown };
+	return { points, outOf, criteria, unknown, limitedBy: r.limited_by === 'wind' ? 'wind' : null };
 }
 
 function hourFromApi(raw: unknown): SurfHour | null {
@@ -535,6 +537,7 @@ const TEXT = {
 		bestNone: 'Aucune heure de jour des 3 prochains jours n’a pu être notée.',
 		points: '{points} points sur {outOf}',
 		why: 'Pourquoi cette note',
+		limitedByWind: 'Note limitée par le vent fort : {points} sur {outOf}, quelle que soit la houle.',
 		hours: 'Heure par heure',
 		hoursNote: 'Heures de jour, heure de France. Ouvrir une heure pour voir sa note critère par critère.',
 		showNight: 'Montrer aussi les heures de nuit',
@@ -639,6 +642,7 @@ const TEXT = {
 		bestNone: 'No daylight hour of the next 3 days could be rated.',
 		points: '{points} points out of {outOf}',
 		why: 'Why this rating',
+		limitedByWind: 'Rating limited by the strong wind: {points} out of {outOf}, whatever the swell.',
 		hours: 'Hour by hour',
 		hoursNote: 'Daylight hours, French time. Open an hour to see its rating criterion by criterion.',
 		showNight: 'Show the night hours too',
@@ -731,8 +735,8 @@ const RULES_FR: Record<Criterion | 'best_slot', [string, string]> = {
 		'angle entre la direction d’où vient la houle et la meilleure direction de houle du spot quand elle est connue, sinon celle vers laquelle la plage regarde : jusqu’à 30° : 2 ; jusqu’à 60° : 1 ; au-delà : 0'
 	],
 	wind: [
-		'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0',
-		'moins de 10 km/h : 2 ; de terre (du côté de la terre, à 45° près) sous 35 km/h : 2 ; parallèle à la côte sous 20 km/h : 1 ; sinon : 0'
+		'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0. A strong wind also limits the whole rating, whatever the swell: from 30 km/h (offshore: 35) it stays under 75 % of what could be scored, from 40 km/h under 50 %',
+		'moins de 10 km/h : 2 ; de terre (du côté de la terre, à 45° près) sous 35 km/h : 2 ; parallèle à la côte sous 20 km/h : 1 ; sinon : 0. Un vent fort limite aussi toute la note, quelle que soit la houle : dès 30 km/h (de terre : 35), elle reste sous 75 % des points possibles, dès 40 km/h sous 50 %'
 	],
 	tide: [
 		'2 when the tide stage is the one the spot works best with (or `best_tide` is `any`), 0 otherwise; left out while that is unknown (every spot today, unless `best_tide` is given)',
@@ -741,6 +745,14 @@ const RULES_FR: Record<Criterion | 'best_slot', [string, string]> = {
 	best_slot: [
 		'the daylight hour of the next 72 with the most points for what could be scored, at least three criteria; the first on a tie',
 		'l’heure de jour des 72 prochaines qui a le plus de points pour ce qui a pu être noté, avec au moins trois critères ; la première en cas d’égalité'
+	]
+};
+
+/** The words of a rule before the API of 2026-12-31: the site may be online before it, or answer from a copy made before. */
+const RULES_BEFORE_FR: Partial<typeof RULES_FR> = {
+	wind: [
+		'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0',
+		'moins de 10 km/h : 2 ; de terre (du côté de la terre, à 45° près) sous 35 km/h : 2 ; parallèle à la côte sous 20 km/h : 1 ; sinon : 0'
 	]
 };
 
@@ -753,8 +765,7 @@ export function ruleText(
 	const api = rules[name] ?? null;
 	if (api == null) return null;
 	if (lang !== 'fr') return phrase(lang, api);
-	const [from, fr] = RULES_FR[name];
-	return api === from ? fr : api;
+	return [RULES_FR[name], RULES_BEFORE_FR[name]].find((words) => words?.[0] === api)?.[1] ?? api;
 }
 
 export type SurfKey = keyof (typeof TEXT)['fr'];
