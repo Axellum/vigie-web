@@ -84,5 +84,5 @@ internal object PageWords {
 /** The sentence of a page as drawn: one size, one weight, on every page. Nothing without one. */
 @Composable
 internal fun PageSentence(text: String?, modifier: Modifier = Modifier) {
-  if (!text.isNullOrEmpty()) Text(Words.unbroken(text), color = VigieColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 1.35.em, modifier = modifier.fillMaxWidth())
+  if (!text.isNullOrEmpty()) Text(Units.unbroken(text), color = VigieColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 1.35.em, modifier = modifier.fillMaxWidth())
 }

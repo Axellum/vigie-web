@@ -42,7 +42,8 @@ class PageFrameTest {
 
   @Test
   fun a_speed_never_breaks_in_two_lines() {
-    assertEquals("rafales à 60 km/\u2060h vers 22 h", Words.unbroken("rafales à 60 km/h vers 22 h"))
-    assertEquals("Pas de pluie.", Words.unbroken("Pas de pluie."))
+    assertEquals("rafales à 60 km/\u2060h vers 22 h", Units.unbroken("rafales à 60 km/h vers 22 h"))
+    assertEquals("Pas de pluie.", Units.unbroken("Pas de pluie."))
+    assertEquals("12 m/\u2060s, 8 kn", Units.unbroken("12 m/s, 8 kn"))
   }
 }
