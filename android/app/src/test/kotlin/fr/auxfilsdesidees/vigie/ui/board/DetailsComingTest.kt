@@ -254,8 +254,44 @@ class DetailsComingTest {
     val dry = DetailsBoard.coming(point(hours = long), now)!!
     assertEquals("Rafales fortes de 14${nb}h à 23${nb}h", dry.title)
     assertEquals("Au plus fort$nb: 84$kmh vers 18${nb}h", dry.lines.last())
-    // The wind of now, which the hours do not have: no span that would leave it out.
-    assertEquals("Rafales de 95$kmh maintenant", DetailsBoard.coming(point(gust = 95.0, hours = long), now)!!.title)
+    // The wind of now, which the hours do not have, starts it.
+    val blows = DetailsBoard.coming(point(gust = 95.0, hours = long), now)!!
+    assertEquals("Rafales fortes jusqu'à 23${nb}h", blows.title)
+    assertEquals("Au plus fort$nb: 95$kmh maintenant", blows.lines.last())
+    // And those of the quarter hours, drawn just under the card: a lull after them.
+    val early = quarters { 0.0 }.let { s -> s.copy(steps = s.steps.map { it.copy(gustKmh = if (it.timeUtc < hour + 3 * 3600) 60.0 else 30.0) }) }
+    val two = DetailsBoard.coming(point(short = early, hours = hours(gust = { if (it in 8..10) 70.0 else 20.0 })), now)!!
+    assertEquals("Rafales fortes par moments jusqu'à 23${nb}h", two.title)
+    assertEquals("Au plus fort$nb: 70$kmh vers 20${nb}h", two.lines.last())
+  }
+
+  @Test
+  fun `a wind that lasts past the 12 hours has its strongest gust, even the day after`() {
+    // From 15 h to 8 h the day after: 84 km/h at 18 h, 110 at 3 h.
+    val storm = hours(gust = { if (it == 6) 84.0 else if (it == 15) 110.0 else if (it in 3..19) 60.0 else 30.0 })
+    val c = DetailsBoard.coming(point(hours = storm), now)!!
+    assertEquals("Rafales fortes de 15${nb}h à demain 8${nb}h", c.title)
+    assertEquals("Au plus fort$nb: 110$kmh demain vers 3${nb}h", c.lines.last())
+    // Forecast for the hour under way, stronger than the wind measured: no hour to say.
+    val on = DetailsBoard.coming(point(hours = hours(gust = { if (it == 0) 70.0 else if (it < 4) 60.0 else 30.0 }), short = null), now)!!
+    assertEquals("Au plus fort$nb: 70$kmh", on.lines.last())
+  }
+
+  @Test
+  fun `a storm that ends the day after says so, but in the night`() {
+    fun head(from: Int, to: Int) = HomeBoard.stormHead(wet, now, 2, hour + from * 3600L, hour + to * 3600L)
+    assertEquals("Orage probable de 14${nb}h à demain 14${nb}h", head(2, 26))
+    assertEquals("Orage probable de 20${nb}h à 2${nb}h", head(8, 14))
+    assertEquals("Orage probable demain de 14${nb}h à 16${nb}h", head(26, 28))
+  }
+
+  @Test
+  fun `the shower the card announces has one amount, that of the card`() {
+    // The radar is dry to 13 h 20, in the middle of a quarter hour; the quarter hours rain from 13 h 15 to 14 h 15.
+    val p = point(short = quarters { if (it in 4..7) 0.6 else 0.0 })
+    val c = DetailsBoard.coming(p, now)!!
+    assertTrue(c.toString(), (listOf(c.title) + c.lines).any { "2,4${nb}mm" in it })
+    assertEquals(emptyList<String>(), DetailsBoard.near(p, now, w)!!.amounts.map { it.text })
   }
 
   @Test

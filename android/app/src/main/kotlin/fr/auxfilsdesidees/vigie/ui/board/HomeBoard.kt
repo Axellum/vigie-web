@@ -658,7 +658,7 @@ object HomeBoard {
               val r = if (x.timeUtc + sh.m > hourEnd && rainsAt(x)) maxOf(x.rainMm?.let { it * 3600 / sh.m } ?: 0.0, 0.1) else 0.0
               Bar(r, (sh.m / 60).toInt(), true, x.timeUtc)
             }
-          if (sh.mm >= 0.05) sh.said() else ""
+          if (sh.mm >= 0.05) sh.said().also { shower = sh } else ""
         } else {
           dry = true
           val next = nextRainAt(p, now, nowcastEnd(p) ?: (now + 3600))
@@ -1358,13 +1358,15 @@ object HomeBoard {
     return StormTile(head, sub, rank, from)
   }
 
-  /** « Orage probable jusqu’à 22 h », « Orage possible demain de 16 h à 18 h »: a storm of [rank] over [from, to). */
+  /** « Orage probable jusqu’à 22 h », « Orage possible demain de 16 h à 18 h »: a storm of [rank] over [from, to). An end the day after has its day, but in the night. */
   fun stormHead(p: PointNow, now: Long, rank: Int, from: Long, to: Long): String {
     val w = if (Lang.en) (if (rank >= 2) "Storm likely" else "Storm possible") else if (rank >= 2) "Orage probable" else "Orage possible"
     fun day(ts: Long) = dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }
     val off = p.utcOffsetS
-    return if (Lang.en) (if (from <= now) "$w until ${day(to)}${hm(to, off)}" else "$w ${day(from)}from ${hm(from, off)} to ${hm(to, off)}")
-    else if (from <= now) "$w jusqu’à ${day(to)}${hm(to, off)}" else "$w ${day(from)}de ${hm(from, off)} à ${hm(to, off)}"
+    val sameNight = localDay(to, off) == localDay(from, off) || (to - from < 24 * 3600 && Math.floorMod(to + off, 86_400L) < 6 * 3600)
+    val end = (if (sameNight) "" else day(to)) + hm(to, off)
+    return if (Lang.en) (if (from <= now) "$w until ${day(to)}${hm(to, off)}" else "$w ${day(from)}from ${hm(from, off)} to $end")
+    else if (from <= now) "$w jusqu’à ${day(to)}${hm(to, off)}" else "$w ${day(from)}de ${hm(from, off)} à $end"
   }
 
   /** The rain said under a storm: the two lines of the rain tile whose place it takes, in one. Null without a nowcast. */

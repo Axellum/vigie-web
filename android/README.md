@@ -111,7 +111,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   swipe still changes the place). While neither rain, hail, lightning nor a gust of 50 km/h comes within 6 hours, one calm card
   (« Pas de pluie prévue avant 18 h », the gusts, the hail and the visibility, « Me prévenir ») stands for the sentence, the periods, the
   bars by 5 minutes and the quarter hours (`DetailsBoard.calm`). As soon as one comes by any of the sources, or when it is not known, another card takes its place: the
-  rain or the storm, how strong, how much and until when, the strongest gust and its hour, the hail and the freezing rain (`DetailsBoard.coming`); under it one drawing of the rain close by, the
+  rain or the storm, how strong, how much and until when, how long the strong gusts last, the strongest one and its hour, the hail and the freezing rain (`DetailsBoard.coming`); under it one drawing of the rain close by, the
   radar by 5 minutes then AROME-PI by quarter hour with its gusts (`DetailsBoard.near`), the 48 hours and the chances; the periods of the rain and the sunshine of the days open
   at a touch. The bells of the gusts and of the hail are under that drawing: while it is away, the card of a calm place says which of the two alerts are set, with their bells, and a new one is set in « Mes alertes ».
   « Tout garder dans les détails », in the settings of the Accueil, off at first, has all of it at any time: the rain until the first noon 12 hours ahead in a few periods

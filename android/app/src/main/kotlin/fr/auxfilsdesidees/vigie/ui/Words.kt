@@ -676,11 +676,7 @@ object Words {
    * past the 12 hours if need be, never that of the 12 hours; where the data stop before it, no end is said (« dès 11 h »).
    */
   fun strongGusts(h: List<fr.auxfilsdesidees.vigie.data.HourWeather>, now: Long, offsetS: Int): String {
-    val strong = mutableListOf<Int>()
-    for (i in h.indices) {
-      if (h[i].timeUtc >= now + 12 * 3600 && (strong.isEmpty() || i - strong.last() > LULL_HOURS)) break
-      if ((h[i].gustKmh ?: 0.0) >= STRONG_GUST_KMH) strong += i
-    }
+    val strong = strongHours(h, now)
     if (strong.isEmpty()) return ""
     val lull = strong.zipWithNext().any { (a, b) -> b - a > LULL_HOURS }
     val ends = h.getOrNull(strong.last() + 1)?.gustKmh != null
@@ -700,6 +696,16 @@ object Words {
       lull -> Lang.pick(", rafales fortes entre $from et $to", ", strong gusts between $from and $to")
       else -> Lang.pick(", rafales fortes de $from à $to", ", strong gusts from $from to $to")
     }
+  }
+
+  /** The hours [strongGusts] is about, by their place in [h]: the strong ones of the 12 hours, and past them those of the same wind. */
+  fun strongHours(h: List<fr.auxfilsdesidees.vigie.data.HourWeather>, now: Long): List<Int> {
+    val strong = mutableListOf<Int>()
+    for (i in h.indices) {
+      if (h[i].timeUtc >= now + 12 * 3600 && (strong.isEmpty() || i - strong.last() > LULL_HOURS)) break
+      if ((h[i].gustKmh ?: 0.0) >= STRONG_GUST_KMH) strong += i
+    }
+    return strong
   }
 
   /** « monte » / « descend » before the next extreme, and « pleine mer 18 h 42 » / « basse mer 12 h 10 ». */
