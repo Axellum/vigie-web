@@ -44,7 +44,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -414,8 +417,8 @@ private fun DayFrise(r: DayReading, onChoose: (Long, Long?) -> Unit, held: @Comp
 internal val LocalPageScroll = staticCompositionLocalOf<ScrollState?> { null }
 
 /**
- * [head] over [body], held under the status bar while the page scrolls along the body and pushed away by its end. The head is given an
- * opaque ground: the body passes under it.
+ * [head] over [body], held under the clock of the phone while the page scrolls along the body and pushed away by its end ([held]). The head
+ * is given an opaque ground: the body passes under it.
  */
 @Composable
 internal fun Pinned(head: @Composable (Modifier) -> Unit, body: @Composable () -> Unit) {
@@ -424,7 +427,10 @@ internal fun Pinned(head: @Composable (Modifier) -> Unit, body: @Composable () -
   // Where the block starts in the page and the heights, in px: known once laid out, the same at every scroll.
   var top by remember { mutableIntStateOf(Int.MAX_VALUE) }
   var whole by remember { mutableIntStateOf(0) }
-  var held by remember { mutableIntStateOf(0) }
+  var tall by remember { mutableIntStateOf(0) }
+  fun at() = if (scroll == null || top == Int.MAX_VALUE) Held(0, 0) else held(scroll.value, top, bar, whole, tall)
+  val ground = VigieColors.palette.grounds.first()
+  val side = LocalBleed.current
   Column(
     Modifier.onGloballyPositioned {
       if (scroll != null) top = it.positionInRoot().y.roundToInt() + scroll.value
@@ -434,9 +440,13 @@ internal fun Pinned(head: @Composable (Modifier) -> Unit, body: @Composable () -
   ) {
     head(
       Modifier.zIndex(1f)
-        .onSizeChanged { held = it.height }
-        .offset { IntOffset(0, if (scroll == null || top == Int.MAX_VALUE) 0 else (scroll.value + bar - top).coerceIn(0, maxOf(0, whole - held))) }
-        .background(VigieColors.palette.grounds.first(), RoundedCornerShape(22.dp))
+        .onSizeChanged { tall = it.height }
+        .offset { IntOffset(0, at().down) }
+        // From edge to edge, and up to the top of the screen once held: nothing of the frise shows over it.
+        .drawBehind {
+          val up = at().up
+          drawRect(ground, Offset(-side.toPx(), -up.toFloat()), Size(size.width + 2 * side.toPx(), size.height + up))
+        }
         // A touch on it stays on it: without this the frise that passes under would take it and move the hour.
         .pointerInput(Unit) {}
     )
@@ -497,15 +507,16 @@ private fun DayBand(days: List<Long>, shown: Long, today: Long, daily: Map<Long,
   val pal = BoardPalette.current
   val scroll = rememberScrollState()
   val density = LocalDensity.current
+  val out = LocalBleed.current
   val at = days.indexOf(shown)
   LaunchedEffect(at, scroll.maxValue) {
-    // The middle of the day in the middle of the band.
-    val middle = with(density) { ((BAND_DAY + BAND_GAP) * at + BAND_DAY / 2).dp.roundToPx() }
+    // The middle of the day in the middle of the band, which goes past its column on both sides.
+    val middle = with(density) { (out + ((BAND_DAY + BAND_GAP) * at + BAND_DAY / 2).dp).roundToPx() }
     if (scroll.maxValue in 1 until Int.MAX_VALUE) scroll.animateScrollTo((middle - scroll.viewportSize / 2).coerceIn(0, scroll.maxValue))
   }
   // On the Accueil, a swipe past the last day would show the next place.
   val edge = remember(scroll) { StripEdge { scroll.maxValue > 0 } }
-  Row(Modifier.fillMaxWidth().nestedScroll(edge).horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(BAND_GAP.dp)) {
+  Row(Modifier.bleed(out).fillMaxWidth().nestedScroll(edge).horizontalScroll(scroll).padding(horizontal = out), horizontalArrangement = Arrangement.spacedBy(BAND_GAP.dp)) {
     days.forEach { d ->
       val on = d == shown
       val day = daily[d]

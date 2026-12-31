@@ -1,0 +1,1 @@
+- **Android app: the drawing of a beach or of a ski area is the cover of its page.** On a phone held upright, Sea and Slopes open on it at the top of the screen, with the weather, the answer of “Shall I go or not?” and three figures written on it; the rest of the page is under it, without saying them again.

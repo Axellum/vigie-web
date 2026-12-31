@@ -49,10 +49,13 @@ The user chooses the places and their spots; two home screen widgets show one of
   leave only with the person's yes ([below](#crash-reports)). A place with a bell (below) is one
   exception: its name and point go to the site, with the phone's notification address. A phone linked to an account
   (below) is the other: the site keeps its notification address with the account.
-- The frame, as the Home Assistant card (chosen by the author on 27/11/2026 among three sketches): nothing fixed around
-  the card, no bar at the bottom. The head of the glass card holds the place (and a dot per followed place on the
+- The frame (chosen by the author: on 27/11/2026 among three sketches, nothing fixed around the page, no bar at the bottom; on
+  31/12/2026, from one edge of the screen to the other, `ui/PageFrame.kt`): no card around what is read, 12 dp on each side, a
+  thin line at the end of each part, and what slides sideways goes on to the edge (`LocalBleed`, none in a sheet nor in the small
+  Accueil of the settings). The page passes under the clock of the phone, which has a small plate behind it, as the icons and the
+  three buttons: never a band. The head of the page holds the place (and a dot per followed place on the
   Accueil), « Relevé à 14 h 36 » (on a line of its own when the read is old or failed), the mark of the warnings (a
-  green check when none is in force; not read, or no source here: a line of words too) and the gear, over the bar Accueil · Détails · Heures · Mer. Everything scrolls, the system bars too; a tab is changed at the
+  green check when none is in force; not read, or no source here: a line of words too) and the gear, over the bar Accueil · Détails · Heures · Mer. Everything scrolls; a tab is changed at the
   top of the page.
 - Places and spots: the first launch asks for a place (search, or the phone's approximate position rounded to about
   1 km, asked only when touched), then offers the nearest spots, those within 60 km ticked (three at most). Later, the
@@ -77,7 +80,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   wide radius, not a warning). Read and worded as the site's widget does (`src/lib/widget/model.ts`, `text.ts`), so the
   family says the same thing: a banner in the head of the card on Accueil and Détails (the highest level, its
   phenomena, until when, « +1 » for the others), touched to open every warning with its period, its area and the
-  issuer's bulletin; a mark in the head on every tab (a green check when none is in force, « Aucune vigilance en
+  issuer's bulletin; a mark in the head on every tab, but over the banner that says the same (a green check when none is in force, « Aucune vigilance en
   cours » for a screen reader; grey when none is read; the colour of the level, touched to open them, when some are); a « Vigil. » row in the frise draws each warning over its hours (a river in flood has none: the
   banner says it). The end shown is `ends_utc`, else `expires_utc` (the end of the bulletin), as on the widget.
 - Accueil, in the card under its head: the home page of Vigie's Home Assistant card (`vigie-card.js` of the API), redrawn
@@ -107,9 +110,11 @@ The user chooses the places and their spots; two home screen widgets show one of
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). While neither rain, hail, lightning nor a gust of 50 km/h comes within 6 hours, one calm card
   (« Pas de pluie prévue avant 18 h », the gusts, the hail and the visibility, « Me prévenir ») stands for the sentence, the periods, the
-  bars by 5 minutes and the quarter hours; they come back by themselves, all of them, as soon as one does by any of the sources, or when it is not known
-  (`DetailsBoard.calm`). « Tout garder par temps calme », in the settings of the Accueil, off at first, keeps them all. The bells of the gusts and of the hail are on
-  the quarter hours: while these are away, the card says which of the two alerts are set, with their bells, and a new one is set in « Mes alertes ». Then, or first: the rain until the first noon 12 hours ahead in a few periods
+  bars by 5 minutes and the quarter hours (`DetailsBoard.calm`). As soon as one comes by any of the sources, or when it is not known, another card takes its place: the
+  rain or the storm, how strong, how much and until when, how long the strong gusts last, the strongest one and its hour, the hail and the freezing rain (`DetailsBoard.coming`); under it one drawing of the rain close by, the
+  radar by 5 minutes then AROME-PI by quarter hour with its gusts (`DetailsBoard.near`), the 48 hours and the chances; the periods of the rain and the sunshine of the days open
+  at a touch. The bells of the gusts and of the hail are under that drawing: while it is away, the card of a calm place says which of the two alerts are set, with their bells, and a new one is set in « Mes alertes ».
+  « Tout garder dans les détails », in the settings of the Accueil, off at first, has all of it at any time: the rain until the first noon 12 hours ahead in a few periods
   (« Sec → 14 h 50 », « Pluie faible », « Accalmie »), the hour to come by 5 minutes, AROME-PI by quarter hour (gusts and
   their peak, periods of precipitation, hail and visibility), 48 hours hour by hour (sky, rain, its chance, wind) and the
   chances of the ensembles PE-AROME within 25 km by window of 3 hours, then, in one line, who the values are from, unfolded with the models, the
@@ -191,8 +196,23 @@ The user chooses the places and their spots; two home screen widgets show one of
   (`e2e/fixtures/drawn-scenes.json`, written by `src/lib/scene/reference.test.ts`, and `mountain-falls.json` for that snow, written by the site's
   `src/lib/mountainEnds.test.ts`); the strokes are not (the waves, the clouds, the
   houses, the look of a landmark): changed on the site, they are to be changed here by hand, no test says so. Another place is its file in `assets/scene/`, its lines in `DrawnScenes.kt` and, for a beach, its
-  landmarks (`BeachMarks.kt`, `BeachMarks2.kt` for the second series) and what stands on its sand (`BeachSand.kt`, `BeachSand2.kt`). The places the site makes up a mountain or a
-  beach for keep the pages they had.
+  landmarks (`BeachMarks.kt`, `BeachMarks2.kt` for the second series) and what stands on its sand (`BeachSand.kt`, `BeachSand2.kt`).
+- The cover of a drawn place (`ui/Cover.kt`, `SeaCover*.kt`, `SkiCover*.kt`, chosen by the author on 2026-12-31): on a phone held
+  upright, Mer and Pistes open on the drawing itself, up to 560 dp high and under the status bar, with more sky over it (`Room` of
+  `Stage.kt`: the drawing keeps its scale, and without a room it is painted as before) and, for a mountain, some ground under it. On it are the place
+  and its buttons, the beaches or the ski areas, the weather of the hour of the ribbon, the answer of « J'y vais ou pas ? » (for now only, and for a mountain
+  in the season of the snow) and three figures; the pages and the rest are in the card under it, which does not say
+  them again (`SeaBoard.tiles(covered)`, `SkiCover.tiles`), and the section of the mountain is folded. A veil under the words follows the light of the
+  scene (`Cover.veil`). A tablet, a phone laid flat, a low split screen, a place without a drawing or one that cannot be made keep the page they had.
+- The made-up places (`BeachKinds.kt`, `MountainKinds.kt`): every other ski area and beach by the sea of France has on the same pages
+  one of the site's eight landscapes of no place in particular, five beaches and three mountains, under its own sky, and the line of
+  the credit says it is an illustration. Outside France nothing changes. Which one is given is held to the cases of the site
+  (`e2e/fixtures/scene-kinds.json`, read by `src/lib/scene/kindCases.test.ts` and `SceneKindsTest.kt`), so that a rule, a kind or a
+  file changed on one side only fails on the other. Two things are not as on the site: the app has no list of the towns with their
+  people, so the sea front of a town is drawn but never chosen, the plain beach of sand is; and it asks nothing more of the
+  network, so the waves of a made-up beach are those read now, kept for the other hours and said to be. « J'y vais ou pas ? » on the home page
+  has real places only. One more kind is its file in `assets/scene/kinds/`, an entry of `BeachKind` with its style in
+  `BeachKindMarks.kt`, or an entry of `MountainKind`, and the fixture.
 - The sea in Plages: the waves and the tide are shown at a beach on the open sea only (`exposure` of `GET /v1/beaches`, France);
   sheltered, not known or by a lake, a beach has its weather alone, and « Autour » follows the nearest beach by the sea. Where the
   answer does not judge a beach by the sea (an older API, another country), its sea is shown as before.
@@ -621,6 +641,7 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/board/NearbyBoard.kt` | what Plages and Pistes say: the fourth tab, the sea around, a beach's tiles, an area's line and sentence, the avalanche level at its heights (tested on the JVM) |
 | `ui/board/NearbyBoardView.kt` | Plages and Pistes drawn: the chips, « Autour », a beach, an area, its bulletin with the band of heights and the slopes |
 | `ui/board/DrawnBlocks.kt` | the mountain of a ski area and a beach on their pages: the drawing at the hour of the page, its words, the beach's hours |
+| `ui/scene/BeachKinds.kt`, `MountainKinds.kt`, `BeachKindMarks.kt`, `Foreground.kt` | the made-up places: which one a place is given (tested on the JVM against the site's cases), how each is drawn |
 | `ui/scene/DrawnScenes.kt` | the places the app draws, which place shows which, what a drawing is asked and the words under it (tested on the JVM) |
 | `ui/scene/ScenePlayer.kt`, `DrawnSceneView.kt` | one hour painted at a time and the change from an hour to the next (tested on the JVM); the picture on the page, its credit, when it moves |
 | `ui/scene/StillPicture.kt` | a drawn place as one picture that does not move, painted once, for « J'y vais ou pas ? » |

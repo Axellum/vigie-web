@@ -30,8 +30,8 @@ internal sealed class DrawnPlace(val file: String, private val fr: String, priva
   val subject: String
     get() = Lang.pick(fr, en)
 
-  /** The scene of the place, from its file once unzipped. */
-  abstract fun stage(file: ByteArray): Stage
+  /** The scene of the place, from its file once unzipped. [cover]: for the picture at the top of its page, narrow and high. */
+  abstract fun stage(file: ByteArray, cover: Boolean = false): Stage
 }
 
 /**
@@ -48,7 +48,7 @@ internal class DrawnMountain(
   val runs: Boolean = false,
   val depths: Boolean = true,
 ) : DrawnPlace(file, fr, en) {
-  override fun stage(file: ByteArray) = MountainStage(readMountain(file), village, seed)
+  override fun stage(file: ByteArray, cover: Boolean) = MountainStage(readMountain(file), village, seed)
 }
 
 /** Where something stands, to a hundred metres. */
@@ -68,7 +68,7 @@ internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<
 
   val style: BeachStyle = BEACH_STYLES.getValue(file)
 
-  override fun stage(file: ByteArray) = BeachStage(readCoast(file, style), style, seed = this.file.sumOf { it.code })
+  override fun stage(file: ByteArray, cover: Boolean) = BeachStage(readCoast(file, style, if (cover) style.coverTurn else 0.0), style, seed = this.file.sumOf { it.code })
 }
 
 /**
@@ -94,7 +94,8 @@ internal data class WavesDrawn(val heightM: Double, val periodS: Double?, val re
 
 /**
  * The places the app draws, and what their drawing is asked and says beside it (the site's `scenes.ts`, `beaches.ts` and
- * `SceneBoard`). The mountains and the beaches the site makes up for the other places are not here: those keep the scenes they had.
+ * `SceneBoard`). The other places of France have one
+ * that is made up, as on the site: `BeachKinds.kt`, `MountainKinds.kt`.
  * Pure.
  */
 internal object DrawnScenes {
@@ -345,7 +346,7 @@ internal object DrawnScenes {
   fun mountainOf(areaId: String): DrawnMountain? = MOUNTAINS.find { areaId in it.areas }
 
   /** How far from the sand a place may stand and still call that beach its own (km): the length of a small seaside town. */
-  private const val HERE_KM = 1.0
+  const val HERE_KM = 1.0
 
   /** The beach drawn where a place stands: by its position, whatever its name is. */
   fun beachAt(lat: Double, lon: Double): DrawnBeach? =
@@ -557,6 +558,22 @@ internal object DrawnScenes {
     return Lang.pick("$here, $up en haut", "$here, $up up high")
   }
 
+  /** The code of the sky at an end as [wordsThere] says it: one of a fall that did not come is overcast, a fall its code does not say is that fall. */
+  fun skyCode(h: MountainSection.Hour, atFoot: Boolean): Int? {
+    val ends = MountainSection.falling(h)
+    val fallen = if (atFoot) ends.foot else ends.top
+    val code = codeOn(h, atFoot)
+    return when {
+      !(if (atFoot) ends.footKnown else ends.topKnown) || SceneWeather.storms(code) -> code
+      fallen == null -> if (SceneWeather.falls(code)) OVERCAST else code
+      SceneWeather.falls(code) && SceneWeather.snows(code) == fallen.snow -> code
+      else -> if (fallen.snow) SNOWS else RAINS
+    }
+  }
+
+  private const val SNOWS = 73
+  private const val RAINS = 63
+
   /** The words of the end read; null, its sky is not known. */
   private fun wordsThere(h: MountainSection.Hour?, atFoot: Boolean): String? {
     val code = codeOn(h, atFoot)
@@ -644,8 +661,8 @@ internal object DrawnScenes {
    * the foot of the area; [deeper]: it was to be read ([askedBelow]). [dated]: the day of the model when it is not today's
    * ([MountainSection.groundDate]).
    */
-  fun snowLine(place: DrawnMountain, snow: SnowDepth?, below: SnowDepth?, deeper: Boolean, dated: String?): String {
-    if (!place.depths && snow == null)
+  fun snowLine(place: DrawnPlace, snow: SnowDepth?, below: SnowDepth?, deeper: Boolean, dated: String?): String {
+    if (place is DrawnMountain && !place.depths && snow == null)
       return Lang.pick("Vigie n’a pas la hauteur de neige de ce massif : le dessin n’en montre pas.", "Vigie has no snow depth for this massif: the drawing shows none.")
     if (snow == null || snow.levels.isEmpty())
       return Lang.pick("L’altitude de la neige n’est pas connue aujourd’hui : le dessin n’en montre pas.", "The altitude of the snow is not known today: the drawing shows none.")
@@ -696,12 +713,14 @@ internal object DrawnScenes {
       .joinToString(" · ")
   }
 
-  /** Whose the relief is. */
+  /** Whose the relief is, or that there is none such. */
   fun reliefCredit(place: DrawnPlace): String =
     when (place) {
       is DrawnMountain -> Lang.pick("Relief : IGN", "Relief: IGN")
       is DrawnBeach ->
         if (place.composed) Lang.pick("Dessin composé à la main · rivage : IGN", "Drawn by hand · shore: IGN") else Lang.pick("Relief : IGN et SRTM", "Relief: IGN and SRTM")
+      is MountainOfKind -> Lang.pick("Illustration : une montagne inventée, pas celle-ci.", "Illustration: a made-up mountain, not this one.")
+      is BeachOfKind -> Lang.pick("Illustration : une plage inventée, pas celle-ci.", "Illustration: a made-up beach, not this one.")
     }
 
   /** Whose the ski runs are, said where they are drawn: they go with the snow. */
@@ -723,9 +742,9 @@ internal object DrawnScenes {
   /** Pixels in a dp, at most: a screen of 3 gains nothing in a drawing this soft, and pays for it. */
   private const val MAX_RATIO = 2f
 
-  /** The pixels of the layers of a drawing [w] dp wide ([width]), on a screen of [density] pixels in a dp: its width, its height. */
-  fun pixels(w: Float, density: Float): Pair<Int, Int> {
+  /** The pixels of the layers of a drawing [w] dp wide ([width]) and [h] high, on a screen of [density] pixels in a dp: its width, its height. */
+  fun pixels(w: Float, density: Float, h: Float = w / ASPECT): Pair<Int, Int> {
     val ratio = minOf(MAX_WIDTH / max(1f, w), density, MAX_RATIO)
-    return max(1, Math.round(w * ratio)) to max(1, Math.round(w / ASPECT * ratio))
+    return max(1, Math.round(w * ratio)) to max(1, Math.round(h * ratio))
   }
 }

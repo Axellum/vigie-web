@@ -14,6 +14,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.view.WindowCompat
 import fr.auxfilsdesidees.vigie.data.AppColorsStore
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.AppTheme
@@ -56,8 +58,51 @@ fun VigieTheme(content: @Composable () -> Unit) {
     val transparent = Color.Transparent.toArgb()
     val style = if (light) SystemBarStyle.light(transparent, transparent) else SystemBarStyle.dark(transparent)
     context.findActivity()?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    StatusInks.apply(context.findActivity())
   }
   MaterialTheme(colorScheme = scheme, typography = Typography) { Comfort(settings.text, settings.room, content) }
+}
+
+/** The pages on screen that want the clock and the icons of the phone in an ink of their own: the last one opened has it, whichever leaves first. */
+internal object StatusInks {
+  class Ink(var dark: Boolean, val of: Any? = null)
+
+  private val open = ArrayList<Ink>()
+
+  /** The ink of the bar now: that of the last page opened with one in the same window ([of]: its activity), else the theme's. */
+  fun dark(light: Boolean, of: Any? = null): Boolean = open.lastOrNull { it.of === of }?.dark ?: light
+
+  fun add(ink: Ink) {
+    open += ink
+  }
+
+  fun remove(ink: Ink) {
+    open -= ink
+  }
+
+  fun apply(activity: ComponentActivity?) {
+    val window = activity?.window ?: return
+    WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = dark(VigieColors.light, activity)
+  }
+}
+
+/** The clock and the icons of the phone [dark], or white, as long as this page is there, whatever the theme. */
+@Composable
+internal fun StatusBarInk(dark: Boolean) {
+  val activity = LocalContext.current.findActivity()
+  val ink = remember(activity) { StatusInks.Ink(dark, activity) }
+  DisposableEffect(ink) {
+    StatusInks.add(ink)
+    onDispose {
+      StatusInks.remove(ink)
+      StatusInks.apply(activity)
+    }
+  }
+  DisposableEffect(ink, dark) {
+    ink.dark = dark
+    StatusInks.apply(activity)
+    onDispose {}
+  }
 }
 
 /** The palette of [theme]: fixed for « Ciel Vigie », « Nuit » and « Clair », taken from [scheme] for Material You. */
@@ -154,7 +199,7 @@ private val YouLight =
     surfaceContainerHighest = Color(0xFFDEE4E1),
   )
 
-private tailrec fun Context.findActivity(): ComponentActivity? =
+internal tailrec fun Context.findActivity(): ComponentActivity? =
   when (this) {
     is ComponentActivity -> this
     is ContextWrapper -> baseContext.findActivity()

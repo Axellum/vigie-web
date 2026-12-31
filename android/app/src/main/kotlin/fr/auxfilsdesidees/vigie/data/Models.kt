@@ -499,7 +499,7 @@ data class Day(
    */
   val nightLow: TimedTemperature? = null,
   val dayHigh: TimedTemperature? = null,
-  /** Its icon is not sure ([Unsure]); null from an API that does not say it (none does yet). */
+  /** Its icon is not sure ([Unsure]); null when the API says nothing of it. */
   val iconUnsure: Unsure? = null,
 ) {
   /**

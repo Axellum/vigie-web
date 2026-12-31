@@ -45,6 +45,10 @@ data class NearBeach(
   /** The waves and the tide Vigie reads are those of the open sea: not told at a lake, a marine lake, a ria or a closed bay. */
   val tellsSea: Boolean
     get() = sea && openSea != false
+
+  /** Whether the answer has it in France: the only country whose beaches it judges. */
+  val french: Boolean
+    get() = openSea != null
 }
 
 /**

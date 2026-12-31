@@ -1,0 +1,1 @@
+- Android app: the sheet of a place on the map goes down to the edge of the screen, where a strip of map showed under it.

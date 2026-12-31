@@ -1,7 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -195,14 +194,12 @@ internal fun FriseCard(
     )
   val description = stringResource(R.string.frise_description)
   val update by rememberUpdatedState(onCursor)
-  val shape = RoundedCornerShape(22.dp)
   // The green of what is chosen, as the hour and the day under way of the strips and the cursor of the Sea.
   val pal = BoardPalette.current
   Box(
-    Modifier.fillMaxWidth()
+    Modifier.bleed(LocalBleed.current).fillMaxWidth()
       .height((446f + shift + vb + sea).dp)
-      .background(VigieColors.Glass, shape)
-      .border(1.5.dp, VigieColors.GlassBorder, shape)
+      .endLine(0.dp)
       .semantics {
         contentDescription = description
         stateDescription = label

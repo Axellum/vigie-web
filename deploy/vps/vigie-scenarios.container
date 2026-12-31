@@ -1,0 +1,22 @@
+# The share of ECMWF's scenarios with rain (repository Axellum/vigie-api, sidecars/scenario_share), started by
+# vigie-scenarios.timer and gone when it ends. Optional: installed by "deploy.sh scenarios" only. It has no port, no
+# secret and no place in the network of the others; it shares one volume with the API, which only reads it.
+[Unit]
+Description=Share of the scenarios with rain, for the Vigie API
+
+[Container]
+Image=localhost/vigie-scenarios:current
+ContainerName=vigie-scenarios
+Volume=vigie-scenarios:/out
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+
+[Service]
+Type=oneshot
+# 2: the run of the day is not published yet, the timer asks again an hour later.
+SuccessExitStatus=2
+TimeoutStartSec=600
+MemoryMax=512M
+CPUQuota=50%
+Nice=10

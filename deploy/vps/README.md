@@ -15,6 +15,9 @@ already managed"); before, on a server of its own at OVHcloud.
 | `caddy.container`     | the one door, host network (real visitor addresses)        | `80`, `443` (TCP and UDP); `127.0.0.1:8090` |
 | `vigie-backup.timer`  | a dump of the database every day, kept 5 days              | –                                           |
 
+Optional, on trial: `deploy.sh scenarios` adds `vigie-scenarios.timer`, which runs a small program of the API's repository each morning
+(ECMWF's scenarios behind the icon of a day: its ADR 0151), and `deploy.sh scenarios off` takes it away.
+
 `setup.sh` also sets the firewall (`nftables.conf`: SSH, HTTP, HTTPS, and UDP 51820 for WireGuard, a private link to a
 helper server whose peer and keys are set by hand in `/etc/wireguard` and never kept in this repository), SSH by key only with fail2ban
 (an address that fails 5 times in 10 minutes is banned an hour, longer each time it comes back), automatic security

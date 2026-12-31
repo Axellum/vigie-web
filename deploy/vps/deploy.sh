@@ -17,12 +17,14 @@
 #   VIGIE_HOST=<address> deploy/vps/deploy.sh db [ref]        # PostgreSQL with PostGIS (db/Containerfile)
 #   VIGIE_HOST=<address> deploy/vps/deploy.sh basemap <folder>  # Vigie's base map, a folder <out>/<date> made by
 #                                                             # scripts/build-basemap.mjs; "basemap off" goes back to OpenFreeMap's
+#   VIGIE_HOST=<address> deploy/vps/deploy.sh scenarios [ref] # optional, on trial: the API's program that reads the scenarios once
+#                                                             # a day (vigie-api, sidecars/scenario_share); "scenarios off" takes it away
 #
 # VIGIE_ADMIN_USER is the provider's admin account (default "debian"), VIGIE_SSH_KEY the private key to use.
 # Images are tagged with the commit and with :current; the previous one stays for a rollback.
 set -euo pipefail
 
-component=${1:?"setup, files, secrets, firms-key, admin-token, vapid-public, vapid-private, fcm-key, api, web, caddy, db or basemap"}
+component=${1:?"setup, files, secrets, firms-key, admin-token, vapid-public, vapid-private, fcm-key, api, web, caddy, db, basemap or scenarios"}
 ref=${2:-origin/main}
 host=${VIGIE_HOST:?"set VIGIE_HOST to the server's address"}
 server=vigie@$host
@@ -157,6 +159,48 @@ basemap() {
 		du -sh $date && echo 'planets kept:' && ls -d [0-9]*[0-9]" </dev/null
 }
 
+# The scenarios behind an icon (vigie-api, ADR 0151): the image of the program beside the API, its unit and its timer, a first
+# read, then the API is told where the file is by a drop-in, as basemap does for the site. The API restarts only once the first
+# read is there. "off": the drop-in, the timer and the unit go, the API says nothing of it any more; the volume stays.
+scenarios() {
+	local dropin=.config/containers/systemd/vigie-api.container.d/scenarios.conf
+	if [ "$ref" = off ]; then
+		remote "rm -f ~/$dropin; systemctl --user disable -q --now vigie-scenarios.timer || true
+			rm -f ~/.config/systemd/user/vigie-scenarios.timer ~/.config/containers/systemd/vigie-scenarios.container
+			systemctl --user daemon-reload && systemctl --user try-restart vigie-api.service && echo 'the scenarios are off'" </dev/null
+		return
+	fi
+	local repo=${VIGIE_API_REPO:-$(cd "$here/../../../vigie_api" && pwd)} sha tmp
+	git -C "$repo" fetch -q origin
+	sha=$(git -C "$repo" rev-parse --short=7 "$ref")
+	tmp=$(mktemp -d)
+	git -C "$repo" archive --format=tar.gz -o "$tmp/src.tar.gz" "$ref:sidecars/scenario_share"
+	remote 'rm -rf ~/vigie/build/vigie-scenarios && mkdir -p ~/vigie/build/vigie-scenarios ~/.config/containers/systemd ~/.config/systemd/user'
+	copy "$tmp/src.tar.gz" "$server:vigie/build/vigie-scenarios.tar.gz"
+	rm -rf "$tmp"
+	copy "$here/vigie-scenarios.container" "$server:.config/containers/systemd/"
+	copy "$here/vigie-scenarios.timer" "$server:.config/systemd/user/"
+	remote "set -e; cd ~/vigie/build/vigie-scenarios && tar -xzf ../vigie-scenarios.tar.gz
+		podman build -q --label org.opencontainers.image.revision=$sha -t localhost/vigie-scenarios:$sha -f Dockerfile .
+		podman tag localhost/vigie-scenarios:$sha localhost/vigie-scenarios:current
+		systemctl --user daemon-reload
+		systemctl --user enable -q --now vigie-scenarios.timer
+		systemctl --user start vigie-scenarios.service
+		if ! podman run --rm --network none -v vigie-scenarios:/out:ro localhost/vigie-scenarios:current test -s /out/scenario-share.npz; then
+			echo 'no file yet: the API is left as it was; run this again once the run of the day is published (7:15 UTC)' >&2
+			exit 5
+		fi
+		if [ ! -f ~/$dropin ]; then
+			mkdir -p ~/.config/containers/systemd/vigie-api.container.d
+			printf '%s\n' '# Made by deploy.sh scenarios: the file of the scenarios, read only.' '[Container]' \
+				'Volume=vigie-scenarios:/scenarios:ro' \
+				'Environment=VIGIE_ICON_CERTAINTY_FILE=/scenarios/scenario-share.npz' >~/$dropin
+			systemctl --user daemon-reload && systemctl --user try-restart vigie-api.service
+		fi
+		journalctl --user -u vigie-scenarios.service -n 3 --no-pager -o cat" </dev/null
+	echo "vigie-scenarios now runs $sha"
+}
+
 build() {
 	local repo=$1 image=$2 file=$3 service=${4:-$2}
 	git -C "$repo" fetch -q origin
@@ -179,7 +223,7 @@ build() {
 
 # Not for setup: it runs as the admin account, before the user "vigie" exists.
 case $component in
-files | secrets | firms-key | admin-token | vapid-public | vapid-private | fcm-key | api | web | caddy | db | basemap) take_lock ;;
+files | secrets | firms-key | admin-token | vapid-public | vapid-private | fcm-key | api | web | caddy | db | basemap | scenarios) take_lock ;;
 esac
 
 case $component in
@@ -199,8 +243,10 @@ caddy) build "$(cd "$here/../.." && pwd)" vigie-caddy deploy/vps/caddy/Container
 db) build "$(cd "$here/../.." && pwd)" vigie-db deploy/vps/db/Containerfile ;;
 # After a "files" that mounts ~/vigie/basemap in Caddy.
 basemap) basemap ;;
+# After an "api" that knows the setting (vigie-api, ADR 0151).
+scenarios) scenarios ;;
 *)
-	echo "unknown component: $component (setup, files, secrets, firms-key, admin-token, vapid-public, vapid-private, fcm-key, api, web, caddy, db or basemap)" >&2
+	echo "unknown component: $component (setup, files, secrets, firms-key, admin-token, vapid-public, vapid-private, fcm-key, api, web, caddy, db, basemap or scenarios)" >&2
 	exit 2
 	;;
 esac

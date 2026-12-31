@@ -13,9 +13,17 @@ private const val CALM_S = 7.0
  * A beach on the screen (the site's `beachStage.ts`): the sea that comes in and breaks, painted again in each frame; the land and
  * what stands on the sand, painted once an hour; the grass, the gulls and the flash of the lighthouses over them.
  */
-internal class BeachStage(private val coast: Coast, private val style: BeachStyle, override val seed: Int) : Stage {
+internal class BeachStage(
+  private val coast: Coast,
+  private val style: BeachStyle,
+  override val seed: Int,
+  /** The place whose sky is over a beach made up, and where its sea is. */
+  lat: Double = coast.lat,
+  lon: Double = coast.lon,
+  azimuth: Double = coast.azimuth,
+) : Stage {
   // The sky over a beach is higher than the drawing: the sun goes up fast near the horizon, and never out of it.
-  override val view = View(coast.lat, coast.lon, coast.azimuth, PX_PER_DEG, HORIZON) { HORIZON - 1 - 205 * (1 - exp(-max(-1.0, it) / 23)) }
+  override val view = View(lat, lon, azimuth, PX_PER_DEG, HORIZON) { HORIZON - 1 - 205 * (1 - exp(-max(-1.0, it) / 23)) }
 
   private class At(val look: Look, val towers: List<Tower>)
 
@@ -58,6 +66,7 @@ internal class BeachStage(private val coast: Coast, private val style: BeachStyl
       paintLayer(hour.scale, 0.0, 0.0, hour.w, HEIGHT) { g ->
         drawLand(g, coast, look, style, h)
         drawTowers(g, at.towers, h)
+        style.ashore?.invoke(g, spotOf(look, h), h)
         drawSand(g, look, tones, light, style.ground)
       }
     // What stands on the sand, under which the last of the waves runs.
@@ -101,13 +110,14 @@ internal class BeachStage(private val coast: Coast, private val style: BeachStyl
       g.fillStyle(
         fall(60.0, HEIGHT, Stop(0.0, alpha(mist, 0.5 * fog)), Stop(0.42, alpha(mist, 0.92 * fog)), Stop(0.6, alpha(mist, 0.8 * fog)), Stop(1.0, alpha(mist, 0.15 * fog)))
       )
-      g.fillRect(0.0, 0.0, w, HEIGHT)
+      g.fillRect(0.0, frame.top, w, HEIGHT - frame.top)
     }
     val h = hourOf(shown.to, light, weather, tones)
     drawLamps(g, at.towers, h) { clamp(1.6 * frame.wave(2, it) - 0.6) }
     if (style.moving != null && !style.moving.hidden(weather, light.night)) style.moving.draw(g, spotOf(at.look, h), frame::wave)
     shown.lay(1, fades = true)
     if (style.grass) grass(frame, at.look, h)
+    style.near?.invoke(g, spotOf(at.look, h), frame.gust, frame::wave)
     if (weather.rain == 0.0 && weather.snow == 0.0 && !weather.fog && light.night < 0.5) drawGulls(g, w, tones.near, frame::wave)
   }
   /** Dune grass before the eye, on the sides where the sand comes down to it. */

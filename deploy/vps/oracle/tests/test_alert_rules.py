@@ -370,6 +370,13 @@ class AlertRulesTests(unittest.TestCase):
         self.assertIn("for: 15m", block)
         self.assertIn("severity: warning", block)
 
+    def test_late_scenarios_are_said_before_the_api_goes_quiet(self) -> None:
+        block = rule_block("VigieScenariosLate")
+        hours = int(re.search(r"> (\d+) \* 3600", block).group(1))
+        self.assertTrue(32 <= hours < 36)  # a run is replaced after 31 h 30 at most; the API stops telling it after 36 h
+        self.assertIn("vigie_api_icon_certainty_run_timestamp_seconds > 0", block)  # 0: the setting is off
+        self.assertIn("severity: warning", block)
+
     def test_the_api_probe_leaves_a_source_down_to_vmalert(self) -> None:
         self.assertIn("'[BODY].status == any(ok, degraded)'", GATUS_FILE.read_text(encoding="utf-8"))
 
