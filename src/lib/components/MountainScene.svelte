@@ -7,7 +7,7 @@
 	import { currentStands } from '#lib/dayPage.js';
 	import { translator } from '#lib/i18n.js';
 	import { mountainFall, type MountainEnds, type RadarNow } from '#lib/mountainEnds.js';
-	import { mountainItself, snowOnKind, type MountainOfKind } from '#lib/scene/mountainKinds.js';
+	import { mountainItself, snowOnView, type MountainOfKind } from '#lib/scene/mountainKinds.js';
 	import type { MountainAsk } from '#lib/scene/play.js';
 	import { snowDrawn, subjectOf, type SceneOf } from '#lib/scene/scenes.js';
 	import type { SnowLevel } from '#lib/snowMeasures.js';
@@ -68,9 +68,7 @@
 	const metres = (v: number) => board.f.unit(v, 'm', 0);
 	const snow = $derived(snowDrawn(area, below));
 	/** Where the snow starts on the drawing: at its real altitude on a real mountain. */
-	const drawnFromM = $derived(
-		typeof snow !== 'object' ? null : 'kind' in scene ? snowOnKind(scene.kind, area, snow.fromM) : snow.fromM
-	);
+	const drawnFromM = $derived(typeof snow !== 'object' ? null : snowOnView(scene, area, snow.fromM));
 	const snowLine = $derived(
 		snow === 'unknown' || snow === 'uncovered'
 			? tr(`mountain.scene.${snow === 'unknown' ? 'snowUnknown' : 'snowUncovered'}`)

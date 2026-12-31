@@ -180,6 +180,7 @@
 		{"name": "Le Revard", "kind": "gentle", "lat": 45.674, "lon": 6.005, "itself": false},
 		{"name": "Lélex", "kind": "jura", "lat": 46.295, "lon": 5.954, "itself": true},
 		{"name": "Les Moussières", "kind": "jura", "lat": 46.314, "lon": 5.899, "itself": false},
-		{"name": "Saint-Pierre-de-Chartreuse", "kind": "forest", "lat": 45.356, "lon": 5.838, "itself": true}
+		{"name": "Pralognan-la-Vanoise", "kind": "high", "lat": 45.377, "lon": 6.728, "itself": true},
+		{"name": "Saint-Pierre-de-Chartreuse, its runs behind the eye", "kind": "forest", "lat": 45.356, "lon": 5.838, "itself": false}
 	]
 }

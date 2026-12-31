@@ -104,7 +104,9 @@ class SceneKindsTest {
       assertNull(it.snowFromM)
       assertNull(it.weather.snowAbove)
     }
+    // At their real altitudes on a mountain drawn for the area, and on a view of the area itself.
     assertEquals(ask, MountainKinds.onto(DrawnScenes.MOUNTAINS.first(), 1500, 2500, ask))
+    assertEquals(ask, MountainKinds.onto(MountainOfKind(MountainKind.HIGH, 45.377, 6.728), 1406, 2356, ask))
   }
 
   @Test

@@ -29,9 +29,12 @@ internal enum class MountainKind(val wire: String, val footM: Double, val topM: 
 
 /** The mountain of a kind under the sky of a real area. */
 internal data class MountainOfKind(val kind: MountainKind, val lat: Double, val lon: Double) : DrawnPlace(kind.wire, "La montagne", "The mountain") {
-  /** The view is of this very area: the page does not say then that it is another one. */
+  /**
+   * The view is of this very area: the page does not say then that it is another one, and its altitudes are the real ones. The runs of
+   * Saint-Pierre-de-Chartreuse, 2.4 km from its view, are behind the eye: that is another mountain.
+   */
   val itself: Boolean
-    get() = kind.seen.kmTo(lat, lon) < 2.5
+    get() = kind.seen.kmTo(lat, lon) < 2
 
   override fun stage(file: ByteArray): Stage = PlaceStage(PLACES.getValue(kind.wire), file, lat, lon)
 }
@@ -81,9 +84,9 @@ internal object MountainKinds {
     return if (share <= 0) 0.0 else lerp(kind.footM, kind.topM, clamp(share))
   }
 
-  /** What a drawing is asked, its altitudes brought to those of [place] when it stands for the area: the snow on the ground, and that which falls on the summits alone. */
+  /** What a drawing is asked, its altitudes brought to those of [place] when that is another mountain: the snow on the ground, and that which falls on the summits alone. */
   fun onto(place: DrawnPlace, footM: Int?, topM: Int?, ask: SceneAsk): SceneAsk {
-    if (place !is MountainOfKind) return ask
+    if (place !is MountainOfKind || place.itself) return ask
     fun on(fromM: Double) = altitudeOn(place.kind, footM, topM, fromM)
     val above = ask.weather.snowAbove?.let { snow -> on(snow.fromM)?.let { snow.copy(fromM = it) } }
     return ask.copy(weather = ask.weather.copy(snowAbove = above), snowFromM = ask.snowFromM?.let(::on))

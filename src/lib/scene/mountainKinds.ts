@@ -3,7 +3,9 @@
 // have three. The sun, the moon, the hour, the weather and how high the snow starts are those of the area. Pure.
 import { distanceKm } from '../near';
 import type { SkiAreaSummary } from '../types';
+import type { SceneWeather } from './light';
 import { clamp, lerp } from './paint';
+import type { SceneOf } from './scenes';
 
 export interface MountainKindStyle {
 	/** The altitudes of its village and of its highest slopes (m): snow at the top of the area only shows there. */
@@ -34,9 +36,12 @@ export interface MountainOfKind {
 	lon: number;
 }
 
-/** Whether the view given to an area is of the area itself: the page does not say then that it is another mountain. */
+/**
+ * Whether the view given to an area is of the area itself: the page does not say then that it is another mountain, and its altitudes
+ * are the real ones. The runs of Saint-Pierre-de-Chartreuse, 2.4 km from its view, are behind the eye: that is another mountain.
+ */
 export const mountainItself = ({ kind, ...at }: MountainOfKind): boolean =>
-	distanceKm(at, MOUNTAIN_KINDS[kind]) < 2.5;
+	distanceKm(at, MOUNTAIN_KINDS[kind]) < 2;
 
 /** Which range an area of France is in; undefined in the northern Alps, which have three of their own. */
 function rangeOf(lat: number, lon: number): MountainKind | undefined {
@@ -87,4 +92,20 @@ export function snowOnKind(
 	const own = MOUNTAIN_KINDS[kind],
 		share = (fromM - footM) / (topM - footM);
 	return share <= 0 ? 0 : lerp(own.footM, own.topM, clamp(share));
+}
+
+type Altitudes = Pick<SkiAreaSummary, 'footM' | 'topM'>;
+/** Where the snow of an area starts on the view it is given: at its real altitude on a view of its own, brought to that of another. */
+export const snowOnView = (view: SceneOf | MountainOfKind, area: Altitudes, fromM: number): number | null =>
+	'kind' in view && !mountainItself(view) ? snowOnKind(view.kind, area, fromM) : fromM;
+
+/** The weather on that view: where the snow that falls turns to rain is brought to it too, else the flakes would reach its village. */
+export function weatherOnView(
+	view: SceneOf | MountainOfKind,
+	area: Altitudes,
+	weather: SceneWeather
+): SceneWeather {
+	const { snowAbove } = weather,
+		fromM = snowAbove && snowOnView(view, area, snowAbove.fromM);
+	return snowAbove && fromM != null ? { ...weather, snowAbove: { ...snowAbove, fromM } } : weather;
 }

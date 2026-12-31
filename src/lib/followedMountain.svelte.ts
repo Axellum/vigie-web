@@ -19,7 +19,8 @@ import type { MountainEnds } from './mountainEnds';
 import { snapToGrid, type Place } from './near';
 import { zoneOffset } from './placeMarks';
 import { PlaceState, type PlaceInput } from './placeState.svelte';
-import { mountainKindOf, snowOnKind, type MountainOfKind } from './scene/mountainKinds';
+import type { SceneWeather } from './scene/light';
+import { mountainKindOf, snowOnView, weatherOnView, type MountainOfKind } from './scene/mountainKinds';
 import { sceneOf, snowDrawn, type SceneOf } from './scene/scenes';
 import { townPlacesOf, type TownPlace, type TownPlacesAnswer } from './townPlaces';
 import type { SkiAreaSummary } from './types';
@@ -96,8 +97,13 @@ export class FollowedMountain {
 		if (!scene || !area) return null;
 		const snow = snowDrawn(area, null);
 		if (typeof snow !== 'object') return null;
-		return 'kind' in scene ? snowOnKind(scene.kind, area, snow.fromM) : snow.fromM;
+		return snowOnView(scene, area, snow.fromM);
 	});
+
+	/** A weather of the area as that drawing shows it. */
+	onDrawing(weather: SceneWeather): SceneWeather {
+		return this.scene && this.#own ? weatherOnView(this.scene, this.#own.area, weather) : weather;
+	}
 
 	constructor(input: () => Input) {
 		this.#input = input;
