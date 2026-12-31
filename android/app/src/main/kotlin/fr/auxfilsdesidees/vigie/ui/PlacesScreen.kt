@@ -56,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -650,7 +649,7 @@ internal fun AccentAction(@DrawableRes icon: Int, label: String, onClick: () -> 
 }
 
 /**
- * A full page over the sky, outside the tabs: scrolls, and stays clear of the system bars and the keyboard. The page itself takes
+ * A full page from edge to edge, outside the tabs: scrolls under the clock of the phone ([BarPlates]), and stays clear of the keyboard. The page itself takes
  * the focus a field gives up: Android 8 hands it back to the first thing that accepts it, which was the next field of the page
  * (the e-mail of the account, its keyboard open and the page moved, once a place was added). [foot]: what stays under the scroll,
  * always on the screen (the button of a step).
@@ -658,18 +657,20 @@ internal fun AccentAction(@DrawableRes icon: Int, label: String, onClick: () -> 
 @Composable
 internal fun SkyPage(foot: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
   val scroll = rememberScrollState()
-  Box(Modifier.fillMaxSize().focusTarget().background(Brush.verticalGradient(listOf(VigieColors.SkyTop, VigieColors.SkyBottom)))) {
+  Box(Modifier.fillMaxSize().focusTarget().pageGround()) {
     val side = evenSide() + gapSide()
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))) {
+    // With a foot, the page ends over it: the foot alone stands clear of the buttons and of the keyboard.
+    Column(Modifier.fillMaxSize().then(if (foot != null) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier)) {
       Column(
-        Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).padding(horizontal = side, vertical = 8.dp),
+        Modifier.fillMaxWidth().weight(1f).pageScroll(scroll).padding(horizontal = side, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(gapDp(12)),
       ) {
-        CompositionLocalProvider(LocalPageScroll provides scroll) { content() }
+        CompositionLocalProvider(LocalPageScroll provides scroll, LocalBleed provides gapSide()) { content() }
         Spacer(Modifier.height(12.dp))
       }
       if (foot != null) Box(Modifier.fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) { foot() }
     }
+    BarPlates(scroll, underButtons = foot == null)
   }
 }
 

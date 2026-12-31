@@ -14,6 +14,9 @@ import kotlin.math.roundToInt
 object Words {
   private const val NBSP = ' '
 
+  /** [text] with its speeds in one piece: a line may break after the bar of « km/h » without the invisible joiner put there. */
+  internal fun unbroken(text: String): String = text.replace("km/h", "km/\u2060h")
+
   /** The words of the WMO weather codes, one table per language for the whole app: those of the Home Assistant card (`WMO`). */
   private val WMO_FR =
     mapOf(

@@ -26,16 +26,18 @@ internal val LocalRoom = compositionLocalOf { Room.Normal }
 /** The space between two blocks, [normal] dp in the normal density. */
 @Composable internal fun gapDp(normal: Int) = (normal + LocalRoom.current.gap).dp
 
-/** The margin beside the pages. */
-@Composable internal fun gapSide() = (16 + LocalRoom.current.side).dp
+/** The margin beside the pages, in dp: thin, the page goes from one edge of the screen to the other; never less than 8, for the rounded corners. */
+internal fun sideOf(room: Room): Int = maxOf(8, 12 + room.side)
+
+@Composable internal fun gapSide() = sideOf(LocalRoom.current).dp
 
 /** The density of the phone and that of the pages, larger when a larger text is chosen; null outside [Comfort]. */
 private val LocalSizes = compositionLocalOf<Pair<Density, Density>?> { null }
 
-/** The least width the content of a card keeps when its text grows, in dp (the card's own), and what stands beside it on the two sides. */
+/** The least width the content of a page keeps when its text grows, in dp (the card's own), beside its two margins. */
 private const val LEAST_CONTENT = 256
 
-internal fun leastWidth(room: Room): Int = LEAST_CONTENT + 2 * (16 + room.side + 12)
+internal fun leastWidth(room: Room): Int = LEAST_CONTENT + 2 * sideOf(room)
 
 /** How much larger the pages are drawn on a screen [widthDp] wide: what is chosen, less on a narrow one. */
 internal fun growth(size: TextSize, room: Room, widthDp: Int): Float = minOf(size.scale, widthDp / leastWidth(room).toFloat()).coerceAtLeast(1f)

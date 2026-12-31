@@ -28,6 +28,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -303,7 +304,8 @@ internal fun LookPreview(viewModel: HomeViewModel, sea: SeaViewModel, nearby: Ne
     val (extras, _) = homeExtras(state, place, look, now, remember { HomeHour() }, sea, nearby, opens = null, choices = app.choices)
     val height = previewHeight(LocalConfiguration.current.screenHeightDp)
     Layout(
-      content = { HomeLook.rows(look.drawn).forEach { row -> key(row, settings) { Box { HomeBoardView(snap.point, now, look = look.copy(blocks = row.toSet()), extras = extras) } } } },
+      // The small drawing has its own edges: its strips stop at them.
+      content = { CompositionLocalProvider(LocalBleed provides 0.dp) { HomeLook.rows(look.drawn).forEach { row -> key(row, settings) { Box { HomeBoardView(snap.point, now, look = look.copy(blocks = row.toSet()), extras = extras) } } } } },
       modifier = Modifier.fillMaxWidth(),
     ) { measurables, c ->
       val gap = 8.dp.roundToPx()

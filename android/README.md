@@ -49,10 +49,13 @@ The user chooses the places and their spots; two home screen widgets show one of
   leave only with the person's yes ([below](#crash-reports)). A place with a bell (below) is one
   exception: its name and point go to the site, with the phone's notification address. A phone linked to an account
   (below) is the other: the site keeps its notification address with the account.
-- The frame, as the Home Assistant card (chosen by the author on 27/11/2026 among three sketches): nothing fixed around
-  the card, no bar at the bottom. The head of the glass card holds the place (and a dot per followed place on the
+- The frame (chosen by the author: on 27/11/2026 among three sketches, nothing fixed around the page, no bar at the bottom; on
+  31/12/2026, from one edge of the screen to the other, `ui/PageFrame.kt`): no card around what is read, 12 dp on each side, a
+  thin line at the end of each part, and what slides sideways goes on to the edge (`LocalBleed`, none in a sheet nor in the small
+  Accueil of the settings). The page passes under the clock of the phone, which has a small plate behind it, as the icons and the
+  three buttons: never a band. The head of the page holds the place (and a dot per followed place on the
   Accueil), « Relevé à 14 h 36 » (on a line of its own when the read is old or failed), the mark of the warnings (a
-  green check when none is in force; not read, or no source here: a line of words too) and the gear, over the bar Accueil · Détails · Heures · Mer. Everything scrolls, the system bars too; a tab is changed at the
+  green check when none is in force; not read, or no source here: a line of words too) and the gear, over the bar Accueil · Détails · Heures · Mer. Everything scrolls; a tab is changed at the
   top of the page.
 - Places and spots: the first launch asks for a place (search, or the phone's approximate position rounded to about
   1 km, asked only when touched), then offers the nearest spots, those within 60 km ticked (three at most). Later, the
