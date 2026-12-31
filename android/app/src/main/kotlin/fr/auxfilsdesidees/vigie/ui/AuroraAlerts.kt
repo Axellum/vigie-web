@@ -1,25 +1,16 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.Lang
@@ -77,11 +68,13 @@ internal fun AuroraQuestions(viewModel: HomeViewModel, place: FollowedPlace, num
   }
   TickBox(AuroraWords.NIGHT, AuroraWords.NIGHT_NOTE, night, enabled = true) { night = it }
   SummaryBox(AuroraWords.summary(level, night, label))
-  if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
-  AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true, createLabel = AlertSheetWords.createAlert())) {
-    gate {
-      viewModel.setAurora(place.key, AuroraAlert(level, night))
-      onClose()
+  SheetFoot {
+    if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
+    AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true, createLabel = AlertSheetWords.createAlert())) {
+      gate {
+        viewModel.setAurora(place.key, AuroraAlert(level, night))
+        onClose()
+      }
     }
   }
   if (set != null) {
@@ -94,33 +87,24 @@ internal fun AuroraQuestions(viewModel: HomeViewModel, place: FollowedPlace, num
 }
 
 /** The sheet I of a place [key], opened from its line of « Mes alertes ». On « Ici », the button saves the place instead. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AuroraSheet(viewModel: HomeViewModel, key: String, onClose: () -> Unit) {
   val app by viewModel.app.collectAsStateWithLifecycle()
   var shown by rememberSaveable { mutableStateOf(key) }
   val place = app.choices.places.firstOrNull { it.key == shown }
-  val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-  ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = SheetColor, contentColor = VigieColors.Text) {
-    PageSize {
-      Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        when {
-          place == null -> Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
-          place.place.here -> {
-            Text(AuroraWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            SheetHint(AuroraWords.SOURCE)
-            Text(HERE_AURORA_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-            SaveHere(viewModel, place, AURORA_SAVE) { k -> shown = k }
-          }
-          else -> {
-            Text(AuroraWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            SheetHint(AuroraWords.SOURCE)
-            AuroraQuestions(viewModel, place, onClose = onClose)
-          }
-        }
+  AlertSheet(onClose) {
+    when {
+      place == null -> Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
+      place.place.here -> {
+        Text(AuroraWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+        SheetHint(AuroraWords.SOURCE)
+        Text(HERE_AURORA_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+        SaveHere(viewModel, place, AURORA_SAVE, foot = true) { k -> shown = k }
+      }
+      else -> {
+        Text(AuroraWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+        SheetHint(AuroraWords.SOURCE)
+        AuroraQuestions(viewModel, place, onClose = onClose)
       }
     }
   }

@@ -18,20 +18,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -214,63 +209,58 @@ internal fun SnowThresholds(cm: Int, onCm: (Int) -> Unit) {
  * The sheet of a slot (E) or of the snow (F): the spot or the area chosen, its questions, the summary, « Me prévenir » (or
  * « Garder ce réglage », « Rallumer l'alerte ») and « Supprimer l'alerte » when it exists.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SpotAlertSheet(viewModel: HomeViewModel, ask: SpotAsk, onClose: () -> Unit) {
   val app by viewModel.app.collectAsStateWithLifecycle()
-  val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   var denied by remember { mutableStateOf(false) }
   val gate = rememberNotifyGate { denied = true }
-  ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = SheetColor, contentColor = VigieColors.Text) {
-    PageSize {
-      Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        when (ask) {
-          is SpotAsk.Slot -> {
-            val first = ask.activity ?: ask.offered?.firstOrNull() ?: SpotWords.ACTIVITIES.first()
-            var activity by rememberSaveable(ask.target.id) { mutableStateOf(first) }
-            val set = app.choices.slots.firstOrNull { it.key == SlotAlert.slotKey(ask.target.id, activity) }
-            var evening by rememberSaveable(ask.target.id, activity) { mutableStateOf(set?.evening ?: true) }
-            var morning by rememberSaveable(ask.target.id, activity) { mutableStateOf(set?.morning ?: true) }
-            Text(SpotSheetWords.slotTitle(ask.target.name), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            Question(SpotSheetWords.qActivity())
-            SlotActivities(activity, ask.offered) { activity = it }
-            Question(SpotSheetWords.qWhen())
-            SlotRounds(evening, morning, { evening = it }, { morning = it })
-            SummaryBox(SpotWords.slotSummary(activity, ask.target.name, evening, morning))
-            if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
-            AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true)) {
-              val alert = SlotAlert(ask.target, activity, evening, morning)
-              gate {
-                viewModel.setSlot(alert.key, alert)
-                onClose()
-              }
+  AlertSheet(onClose) {
+    when (ask) {
+      is SpotAsk.Slot -> {
+        val first = ask.activity ?: ask.offered?.firstOrNull() ?: SpotWords.ACTIVITIES.first()
+        var activity by rememberSaveable(ask.target.id) { mutableStateOf(first) }
+        val set = app.choices.slots.firstOrNull { it.key == SlotAlert.slotKey(ask.target.id, activity) }
+        var evening by rememberSaveable(ask.target.id, activity) { mutableStateOf(set?.evening ?: true) }
+        var morning by rememberSaveable(ask.target.id, activity) { mutableStateOf(set?.morning ?: true) }
+        Text(SpotSheetWords.slotTitle(ask.target.name), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+        Question(SpotSheetWords.qActivity())
+        SlotActivities(activity, ask.offered) { activity = it }
+        Question(SpotSheetWords.qWhen())
+        SlotRounds(evening, morning, { evening = it }, { morning = it })
+        SummaryBox(SpotWords.slotSummary(activity, ask.target.name, evening, morning))
+        SheetFoot {
+          if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
+          AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true)) {
+            val alert = SlotAlert(ask.target, activity, evening, morning)
+            gate {
+              viewModel.setSlot(alert.key, alert)
+              onClose()
             }
-            if (set != null) RemoveButton { viewModel.setSlot(set.key, null).also { onClose() } }
-            SheetHint(SpotWords.privacy(spot = true))
-          }
-          is SpotAsk.Snow -> {
-            val set = app.choices.snows.firstOrNull { it.key == SnowAlert.snowKey(ask.target.id) }
-            var cm by rememberSaveable(ask.target.id) { mutableStateOf(set?.thresholdCm ?: SnowAlert.DEFAULT_CM) }
-            val top = ask.topM ?: set?.topM
-            Text(SpotSheetWords.snowTitle(ask.target.name), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            Question(SpotSheetWords.qSnowAmount())
-            SnowThresholds(cm) { cm = it }
-            SummaryBox(SpotWords.snowSummary(cm, ask.target.name, top))
-            if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
-            AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true)) {
-              val alert = SnowAlert(ask.target, cm, top)
-              gate {
-                viewModel.setSnow(alert.key, alert)
-                onClose()
-              }
-            }
-            if (set != null) RemoveButton { viewModel.setSnow(set.key, null).also { onClose() } }
-            SheetHint(SpotWords.privacy(spot = false))
           }
         }
+        if (set != null) RemoveButton { viewModel.setSlot(set.key, null).also { onClose() } }
+        SheetHint(SpotWords.privacy(spot = true))
+      }
+      is SpotAsk.Snow -> {
+        val set = app.choices.snows.firstOrNull { it.key == SnowAlert.snowKey(ask.target.id) }
+        var cm by rememberSaveable(ask.target.id) { mutableStateOf(set?.thresholdCm ?: SnowAlert.DEFAULT_CM) }
+        val top = ask.topM ?: set?.topM
+        Text(SpotSheetWords.snowTitle(ask.target.name), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+        Question(SpotSheetWords.qSnowAmount())
+        SnowThresholds(cm) { cm = it }
+        SummaryBox(SpotWords.snowSummary(cm, ask.target.name, top))
+        SheetFoot {
+          if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
+          AmberButton(AlertSheetWords.alertAction(exists = set != null, on = set?.on == true)) {
+            val alert = SnowAlert(ask.target, cm, top)
+            gate {
+              viewModel.setSnow(alert.key, alert)
+              onClose()
+            }
+          }
+        }
+        if (set != null) RemoveButton { viewModel.setSnow(set.key, null).also { onClose() } }
+        SheetHint(SpotWords.privacy(spot = false))
       }
     }
   }
@@ -310,13 +300,15 @@ internal fun NewSlot(viewModel: HomeViewModel, onClose: () -> Unit) {
   Question(SpotSheetWords.qWhen(numbered = true))
   SlotRounds(evening, morning, { evening = it }, { morning = it })
   target?.let { SummaryBox(SpotWords.slotSummary(activity, it.name, evening, morning)) }
-  if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
-  AmberButton(AlertSheetWords.createAlert(), enabled = target != null) {
-    val t = target ?: return@AmberButton
-    val alert = SlotAlert(t, activity, evening, morning)
-    gate {
-      viewModel.setSlot(alert.key, alert)
-      onClose()
+  SheetFoot {
+    if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
+    AmberButton(AlertSheetWords.createAlert(), enabled = target != null) {
+      val t = target ?: return@AmberButton
+      val alert = SlotAlert(t, activity, evening, morning)
+      gate {
+        viewModel.setSlot(alert.key, alert)
+        onClose()
+      }
     }
   }
   if (target != null) SheetHint(SpotWords.privacy(spot = true))
@@ -345,13 +337,15 @@ internal fun NewSnow(viewModel: HomeViewModel, areas: List<SkiArea>, onClose: ()
   Question(SpotSheetWords.qSnowAmount(numbered = true))
   SnowThresholds(cm) { cm = it }
   area?.let { SummaryBox(SpotWords.snowSummary(cm, it.name, it.topM)) }
-  if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
-  AmberButton(AlertSheetWords.createAlert(), enabled = area != null) {
-    val a = area ?: return@AmberButton
-    val alert = SnowAlert(a.target(), cm, a.topM)
-    gate {
-      viewModel.setSnow(alert.key, alert)
-      onClose()
+  SheetFoot {
+    if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
+    AmberButton(AlertSheetWords.createAlert(), enabled = area != null) {
+      val a = area ?: return@AmberButton
+      val alert = SnowAlert(a.target(), cm, a.topM)
+      gate {
+        viewModel.setSnow(alert.key, alert)
+        onClose()
+      }
     }
   }
   if (area != null) SheetHint(SpotWords.privacy(spot = false))

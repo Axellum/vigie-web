@@ -4,15 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -96,15 +90,17 @@ internal fun GustHailQuestions(viewModel: HomeViewModel, place: FollowedPlace, g
   // Where they are not watched, the sheet says so in place of its promise, and makes no alert.
   val watched = AlertZones.gustsAndHail(place.place)
   if (watched) GustWords.summary(kmh.takeIf { gusts }, hail, label)?.let { SummaryBox(it) } else SheetHint(GustWords.OUTSIDE, VigieColors.Warning)
-  if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
   val on = (place.gusts?.on ?: true) && (place.hail?.on ?: true)
-  AmberButton(
-    AlertSheetWords.alertAction(exists = set, on = on),
-    enabled = watched && (gusts || hail),
-  ) {
-    gate {
-      viewModel.setGustHail(place.key, if (gusts) GustAlert(kmh) else null, if (hail) HailAlert() else null)
-      onClose()
+  SheetFoot {
+    if (denied) SheetHint(DENIED_NOTE, VigieColors.Warning)
+    AmberButton(
+      AlertSheetWords.alertAction(exists = set, on = on),
+      enabled = watched && (gusts || hail),
+    ) {
+      gate {
+        viewModel.setGustHail(place.key, if (gusts) GustAlert(kmh) else null, if (hail) HailAlert() else null)
+        onClose()
+      }
     }
   }
   if (set) {
@@ -126,35 +122,26 @@ data class GustAsk(val key: String, val gusts: Boolean = true, val hail: Boolean
  * The sheet G of a place, opened from its line of « Mes alertes » or from a bell of the Détails (G2). On « Ici », the button
  * saves the place instead, since Vigie never follows the phone; the questions follow on the place saved.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GustHailSheet(viewModel: HomeViewModel, ask: GustAsk, onClose: () -> Unit) {
   val app by viewModel.app.collectAsStateWithLifecycle()
   var key by rememberSaveable { mutableStateOf(ask.key) }
   val place = app.choices.places.firstOrNull { it.key == key }
-  val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-  ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = SheetColor, contentColor = VigieColors.Text) {
-    PageSize {
-      Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        when {
-          place == null -> Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
-          place.place.here -> {
-            Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            SheetHint(GustWords.SOURCE)
-            if (AlertZones.gustsAndHail(place.place)) {
-              Text(HERE_GUST_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-              SaveHere(viewModel, place, GUST_SAVE) { k -> key = k }
-            } else SheetHint(GustWords.OUTSIDE, VigieColors.Warning)
-          }
-          else -> {
-            Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            SheetHint(GustWords.SOURCE)
-            GustHailQuestions(viewModel, place, gustsFirst = ask.gusts, hailFirst = ask.hail, onClose = onClose)
-          }
-        }
+  AlertSheet(onClose) {
+    when {
+      place == null -> Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
+      place.place.here -> {
+        Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+        SheetHint(GustWords.SOURCE)
+        if (AlertZones.gustsAndHail(place.place)) {
+          Text(HERE_GUST_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+          SaveHere(viewModel, place, GUST_SAVE, foot = true) { k -> key = k }
+        } else SheetHint(GustWords.OUTSIDE, VigieColors.Warning)
+      }
+      else -> {
+        Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+        SheetHint(GustWords.SOURCE)
+        GustHailQuestions(viewModel, place, gustsFirst = ask.gusts, hailFirst = ask.hail, onClose = onClose)
       }
     }
   }

@@ -652,19 +652,23 @@ internal fun AccentAction(@DrawableRes icon: Int, label: String, onClick: () -> 
 /**
  * A full page over the sky, outside the tabs: scrolls, and stays clear of the system bars and the keyboard. The page itself takes
  * the focus a field gives up: Android 8 hands it back to the first thing that accepts it, which was the next field of the page
- * (the e-mail of the account, its keyboard open and the page moved, once a place was added).
+ * (the e-mail of the account, its keyboard open and the page moved, once a place was added). [foot]: what stays under the scroll,
+ * always on the screen (the button of a step).
  */
 @Composable
-internal fun SkyPage(content: @Composable ColumnScope.() -> Unit) {
+internal fun SkyPage(foot: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
   val scroll = rememberScrollState()
   Box(Modifier.fillMaxSize().focusTarget().background(Brush.verticalGradient(listOf(VigieColors.SkyTop, VigieColors.SkyBottom)))) {
-    Column(
-      Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).verticalScroll(scroll)
-        .padding(horizontal = evenSide() + gapSide(), vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(gapDp(12)),
-    ) {
-      CompositionLocalProvider(LocalPageScroll provides scroll) { content() }
-      Spacer(Modifier.height(12.dp))
+    val side = evenSide() + gapSide()
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))) {
+      Column(
+        Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).padding(horizontal = side, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(gapDp(12)),
+      ) {
+        CompositionLocalProvider(LocalPageScroll provides scroll) { content() }
+        Spacer(Modifier.height(12.dp))
+      }
+      if (foot != null) Box(Modifier.fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) { foot() }
     }
   }
 }
