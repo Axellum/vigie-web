@@ -152,6 +152,13 @@ internal class Pen(val canvas: Canvas) {
 
   fun fill() = canvas.drawPath(path, fillPaint())
 
+  /** The same, a shape of the path inside another one cut out of it. */
+  fun fillCut() {
+    path.fillType = Path.FillType.EVEN_ODD
+    fill()
+    path.fillType = Path.FillType.WINDING
+  }
+
   fun stroke() = canvas.drawPath(path, strokePaint())
 
   // --------------------------------------------------------------------------------------------------------- what needs no path

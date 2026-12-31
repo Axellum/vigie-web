@@ -173,12 +173,13 @@ val goOrNot: File = rootProject.file("../e2e/fixtures/go-or-not.json")
 val siteAvalancheRegions: File = rootProject.file("../src/lib/data/avalanche-regions.json")
 /**
  * The figures and the cases of the site's drawn scenes, the files the app has a copy of, and those copies: SceneReferenceTest,
- * PlaceReferenceTest, SceneKindsTest and MountainFallsTest read those very files, and run again when one changes.
+ * PlaceReferenceTest, SceneKindsTest, TownScenesTest and MountainFallsTest read those very files, and run again when one changes.
  */
 val drawnScenes: FileCollection =
   files(listOf("drawn-scenes", "place-scenes", "scene-kinds", "mountain-falls").map { rootProject.file("../e2e/fixtures/$it.json") }) +
     fileTree(rootProject.file("../src/lib/scene")) { include("place/views/*.bin") } +
-    fileTree("src/main/assets/scene")
+    fileTree("src/main/assets/scene") +
+    files(rootProject.file("../data/places.tsv.gz"))
 
 /**
  * The app's strings in French and in English: the tests of the English words read these very files, as Android would give them

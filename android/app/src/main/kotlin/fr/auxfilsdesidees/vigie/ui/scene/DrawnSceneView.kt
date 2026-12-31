@@ -84,8 +84,8 @@ internal fun <T : DrawnPlace> rememberDrawn(place: T?): Pair<T?, () -> Unit> {
   return place.takeIf { !failed } to { failed = true }
 }
 
-/** The scene of a place, read from the app's files. Long: never on the thread of the screen. */
-internal fun open(context: Context, place: DrawnPlace): Stage = place.stage(GZIPInputStream(context.assets.open(place.asset)).use { it.readBytes() })
+/** The scene of a place, read from the app's files when it has one. Long: never on the thread of the screen. */
+internal fun open(context: Context, place: DrawnPlace): Stage = place.stage(place.asset?.let { file -> GZIPInputStream(context.assets.open(file)).use { it.readBytes() } } ?: ByteArray(0))
 
 /**
  * The picture itself. Its layers are painted out of the thread of the screen, an hour at a time, and not while it is off the screen;
