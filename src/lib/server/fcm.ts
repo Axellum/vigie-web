@@ -8,6 +8,7 @@ import { createHash, createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { VIGIE_FCM_SERVICE_ACCOUNT, VIGIE_FCM_BASE_URL } from '$app/env/private';
 import { recordPushDelivery } from './metrics';
+import type { Level } from '#lib/types.js';
 import type { PushMessage } from './push';
 
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -16,6 +17,20 @@ const GOOGLE_TOKEN_URI = 'https://oauth2.googleapis.com/token';
 /** The notification channels the app creates (android/), by importance. */
 export const CHANNEL_RED = 'vigie-red';
 export const CHANNEL_OTHER = 'vigie-alerts';
+
+/** The colour of the icon and of the name of the app over an official warning, that of its level: readable on a light shade and on
+ *  a dark one, where Android lightens it. Without one, the phone showed a red warning in grey. */
+export const WARNING_INKS: Partial<Record<Level, string>> = {
+	RED: '#e53935',
+	ORANGE: '#f57c00',
+	YELLOW: '#f9b000'
+};
+
+/** The colour of a message: that of a warning's level. An alert calculated by Vigie (`kind`) keeps the accent of the app: YELLOW
+ *  is its channel only, and a trip is ORANGE for a rain or gusts too; RED is only ever a trip under a red warning. */
+function inkOf({ level, kind }: PushMessage): string | undefined {
+	return level && (!kind || level === 'RED') ? WARNING_INKS[level] : undefined;
+}
 
 interface ServiceAccount {
 	projectId: string;
@@ -139,6 +154,7 @@ export function fcmMessage(token: string, message: PushMessage): Record<string, 
 		message.ttlSeconds !== undefined
 			? `${Math.max(1, Math.min(86_400, Math.floor(message.ttlSeconds)))}s`
 			: '86400s';
+	const color = inkOf(message);
 	return {
 		message: {
 			token,
@@ -161,7 +177,8 @@ export function fcmMessage(token: string, message: PushMessage): Record<string, 
 				collapse_key: collapseKey(message.tag),
 				notification: {
 					tag: message.tag,
-					channel_id: message.level === 'RED' ? CHANNEL_RED : CHANNEL_OTHER
+					channel_id: message.level === 'RED' ? CHANNEL_RED : CHANNEL_OTHER,
+					...(color ? { color } : {})
 				}
 			}
 		}

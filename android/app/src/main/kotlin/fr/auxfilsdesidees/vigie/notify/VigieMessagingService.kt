@@ -34,6 +34,7 @@ class VigieMessagingService : FirebaseMessagingService() {
       message.data[VigieNotifications.EXTRA_ACTIVITY],
       message.data[VigieNotifications.EXTRA_AT],
       message.data[VigieNotifications.EXTRA_OFFSET_MIN],
+      notification.color,
     )
   }
 }
