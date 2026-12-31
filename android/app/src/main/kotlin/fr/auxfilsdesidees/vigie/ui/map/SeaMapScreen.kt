@@ -205,11 +205,13 @@ import fr.auxfilsdesidees.vigie.ui.errorText
 import fr.auxfilsdesidees.vigie.ui.of
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.rememberWallNowUtc
+import fr.auxfilsdesidees.vigie.ui.scene.BeachKinds
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 import fr.auxfilsdesidees.vigie.ui.skiNotes
 import fr.auxfilsdesidees.vigie.ui.snowBelowAsk
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
+import fr.auxfilsdesidees.vigie.ui.theme.StatusBarInk
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.ui.waiting
 import fr.auxfilsdesidees.vigie.ui.wavesOf
@@ -517,13 +519,12 @@ fun SeaMapScreen(
   }
   // On the IGN's plan, light, the clock and the icons of the system's bars are drawn dark; as the theme again when the map closes.
   val view = LocalView.current
+  StatusBarInk(dark = ui.background == MapBackground.PlanIgn)
   DisposableEffect(ui.background, view) {
     val bars = view.context.activity()?.window?.let { WindowCompat.getInsetsController(it, view) }
     val light = ui.background == MapBackground.PlanIgn
-    bars?.isAppearanceLightStatusBars = light
     bars?.isAppearanceLightNavigationBars = light
     onDispose {
-      bars?.isAppearanceLightStatusBars = VigieColors.light
       bars?.isAppearanceLightNavigationBars = VigieColors.light
     }
   }
@@ -941,7 +942,8 @@ fun SeaMapScreen(
             setCover(RIGHT, null)
           } else setCover(BOTTOM, null)
         }
-        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+        // A sheet goes down to the edge of the screen, under the buttons of the phone.
+        .windowInsetsPadding((if (sheet != null) WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal) else WindowInsets.navigationBars).union(WindowInsets.ime)),
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       val rainShown = weather.rain && weather.area != null && !alone
@@ -1089,14 +1091,16 @@ fun SeaMapScreen(
           }
         val sizeMode = sheetSize(shown, tall)
         val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+        // The room of the buttons of the phone, which the sheet covers: its top does not move for it.
+        val phoneFoot = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
         // Its share of the screen, or what the credits leave of the room under the search where that is less: on a recent Android the
         // screen counts the phone's own bars, and the credits went up under the search.
         val sheetModifier =
           Modifier.weight(1f, fill = false).then(
             when (sizeMode) {
-              SheetSize.Compact -> Modifier.heightIn(max = screenHeight * SHEET_TALL)
-              SheetSize.Short -> Modifier.height(screenHeight * SHEET_SHORT)
-              SheetSize.Tall -> Modifier.height(screenHeight * SHEET_TALL)
+              SheetSize.Compact -> Modifier.heightIn(max = screenHeight * SHEET_TALL + phoneFoot)
+              SheetSize.Short -> Modifier.height(screenHeight * SHEET_SHORT + phoneFoot)
+              SheetSize.Tall -> Modifier.height(screenHeight * SHEET_TALL + phoneFoot)
             }
           )
         SheetView(
@@ -1340,7 +1344,17 @@ private fun SheetView(
         Icon(painterResource(R.drawable.ic_close), stringResource(R.string.map_sheet_close), tint = VigieColors.Text3, modifier = Modifier.size(22.dp))
       }
     }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Its words pass under the thin bar of the gestures, never under three buttons, whose foot is higher.
+    val foot = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+    val gestures = with(LocalDensity.current) { foot.getBottom(this).toDp() } <= 32.dp
+    Column(
+      Modifier.fillMaxWidth()
+        .then(if (gestures) Modifier else Modifier.windowInsetsPadding(foot))
+        .verticalScroll(rememberScrollState())
+        .then(if (gestures) Modifier.windowInsetsPadding(foot) else Modifier)
+        .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
       when (sheet) {
         is SeaMapViewModel.Sheet.Spot -> SpotBody(sheet.spot, viewModel)
         is SeaMapViewModel.Sheet.Ski ->
@@ -1454,9 +1468,10 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
     tide = turns?.let { PlaceMarks.nextWaters(it, now, coefficients, marks.markCredits[TownKind.Beach]) },
     quality = bathAsk?.let { reads[it.first].of<String>() },
     now = now,
-    drawn = drawn,
+    // The beaches of the map are those of France: the others have a made-up one.
+    drawn = drawn ?: BeachKinds.of(place.name, place.lat, place.lon),
     sea = sea,
-    waves = drawn?.takeIf { sea }?.let { wavesOf(it, nearby, 0L, now) } ?: SpotWaves.None,
+    waves = drawn?.takeIf { sea }?.let { wavesOf(it, nearby, 0L, now) } ?: BeachKinds.waves(sea),
   )
 }
 

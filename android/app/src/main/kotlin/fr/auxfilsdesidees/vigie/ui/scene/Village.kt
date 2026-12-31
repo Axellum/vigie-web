@@ -46,7 +46,7 @@ internal class VillageStyle(
 )
 
 /** [light]: the side the light comes from, 1 the right, -1 the left; [turned]: the way the houses turn their long side, the same at every hour. */
-private class HouseLook(
+internal class HouseLook(
   val light: Int,
   val turned: Int,
   /** How many windows are lit, 0 to 1. */
@@ -67,7 +67,7 @@ private class HouseLook(
 private val WINDOWS = listOf(-0.27 to 0.68, 0.0 to 0.72, 0.27 to 0.68, -0.27 to 0.2, 0.22 to 0.2)
 
 /** A house from the front, [s] wide: a broad roof, a pale ground floor under a floor of wood, or walls of stone. */
-private fun drawHouse(g: Pen, x: Double, y: Double, s: Double, q: HouseLook, k: Int, houses: Houses) {
+internal fun drawHouse(g: Pen, x: Double, y: Double, s: Double, q: HouseLook, k: Int, houses: Houses) {
   if (houses == Houses.TALL) return drawBlock(g, x, y, s, q, k)
   if (houses == Houses.FARM) return drawFarm(g, x, y, s, q, k)
   val stone = houses == Houses.STONE
@@ -361,32 +361,53 @@ internal class VillageHour(val sky: SkyColours, val hills: MountainColours, val 
 
 private class House(val x: Double, val y: Double, val s: Double, val k: Int)
 
+/** How much the windows are lit. */
+internal fun litOfVillage(light: Light): Double = clamp(light.night * 1.15 + light.grey * 0.35 + light.gold * 0.45)
+
+/** The colours of the houses at an hour, [white] under the snow; [turned]: the way they turn their long side. */
+internal fun houseLook(h: VillageHour, white: Boolean, turned: Int): HouseLook {
+  val hills = h.hills
+  val (_, night, gold, grey) = h.light
+  fun inLight(rgb: Int) = mix(mix(ink(rgb), hills.dark, clamp(night * 0.74)), hills.mist, 0.1 + 0.1 * grey)
+  fun warm(rgb: Int) = mix(inLight(rgb), hills.snow1, 0.18 * gold)
+  return HouseLook(
+    light = h.side,
+    turned = turned,
+    lit = litOfVillage(h.light),
+    dark = hills.dark,
+    wood1 = warm(0x8a5a3c),
+    wood2 = warm(0x5d3d2e),
+    wall = warm(0xefe4d2),
+    stone = warm(0xa39384),
+    roofLit = if (white) hills.snow1 else inLight(0x8b7f7c),
+    roofShade = if (white) mix(hills.snow3, hills.snow2, 0.35) else inLight(0x5f5558),
+    pane = inLight(0x3f4c5c),
+    lamp = h.sky.window,
+    dome = inLight(0x7d9aa0),
+    slate = inLight(0x66717f),
+  )
+}
+
+/** The ground before the eye under the line [rise], in its [lit] and [shade] colours, and its waves of light and shade. */
+internal fun drawSoil(g: Pen, w: Double, lit: Int, shade: Int, dark: Int, rise: (Double) -> Double) {
+  g.fillStyle(fall(330.0, 402.0, Stop(0.0, lit), Stop(0.45, mix(lit, shade, 0.55)), Stop(1.0, mix(shade, dark, 0.16))))
+  g.ground(w, 4.0, rise)
+  for (i in 0..2) {
+    val y = 364.0 + i * 13
+    g.fillStyle(fall(y - 9, y + 22, Stop(0.0, alpha(lit, 0.75)), Stop(0.3, alpha(shade, 0.35)), Stop(1.0, alpha(shade, 0.0))))
+    g.ground(w, 5.0) { y - 9 * noise(it / 95 + i * 3.1, 40 + i) + 4 * i }
+  }
+}
+
 internal fun drawVillage(g: Pen, w: Double, v: VillageStyle, h: VillageHour) {
   val hills = h.hills
-  val (day, night, gold, grey) = h.light
+  val day = h.light.day
+  val night = h.light.night
   val church = w * v.church
   val rise = riseOf(v, w)
   val white = h.snowFromM != null && h.snowFromM <= v.altitudeM + 80
-  val lit = clamp(night * 1.15 + grey * 0.35 + gold * 0.45)
-  fun inLight(rgb: Int) = mix(mix(ink(rgb), hills.dark, clamp(night * 0.74)), hills.mist, 0.1 + 0.1 * grey)
-  fun warm(rgb: Int) = mix(inLight(rgb), hills.snow1, 0.18 * gold)
-  val look =
-    HouseLook(
-      light = h.side,
-      turned = if (v.church < 0.5) 1 else -1,
-      lit = lit,
-      dark = hills.dark,
-      wood1 = warm(0x8a5a3c),
-      wood2 = warm(0x5d3d2e),
-      wall = warm(0xefe4d2),
-      stone = warm(0xa39384),
-      roofLit = if (white) hills.snow1 else inLight(0x8b7f7c),
-      roofShade = if (white) mix(hills.snow3, hills.snow2, 0.35) else inLight(0x5f5558),
-      pane = inLight(0x3f4c5c),
-      lamp = h.sky.window,
-      dome = inLight(0x7d9aa0),
-      slate = inLight(0x66717f),
-    )
+  val lit = litOfVillage(h.light)
+  val look = houseLook(h, white, turned = if (v.church < 0.5) 1 else -1)
   val soilLit = if (white) mix(hills.snow2, hills.snow1, 0.35) else hills.meadow1
   val soilShade = if (white) hills.snow3 else hills.meadow2
   val firColour = mix(hills.dark, hills.forest2, 0.45 + 0.2 * day)
@@ -406,13 +427,7 @@ internal fun drawVillage(g: Pen, w: Double, v: VillageStyle, h: VillageHour) {
   }
 
   // 2. The ground, and its waves of light and shade.
-  g.fillStyle(fall(330.0, 402.0, Stop(0.0, soilLit), Stop(0.45, mix(soilLit, soilShade, 0.55)), Stop(1.0, mix(soilShade, hills.dark, 0.16))))
-  g.ground(w, 4.0, rise)
-  for (i in 0..2) {
-    val y = 364.0 + i * 13
-    g.fillStyle(fall(y - 9, y + 22, Stop(0.0, alpha(soilLit, 0.75)), Stop(0.3, alpha(soilShade, 0.35)), Stop(1.0, alpha(soilShade, 0.0))))
-    g.ground(w, 5.0) { y - 9 * noise(it / 95 + i * 3.1, 40 + i) + 4 * i }
-  }
+  drawSoil(g, w, soilLit, soilShade, hills.dark, rise)
 
   if (v.lake != null) drawLake(g, w, v.lake, h, white)
 
@@ -472,7 +487,7 @@ internal fun drawVillage(g: Pen, w: Double, v: VillageStyle, h: VillageHour) {
 }
 
 /** The snow on the lit side of a tall fir. */
-private fun drawFirSnow(g: Pen, x: Double, tall: Double, side: Int, colour: Int) {
+internal fun drawFirSnow(g: Pen, x: Double, tall: Double, side: Int, colour: Int) {
   g.fillStyle(colour)
   for (i in 1..5) {
     val y = 408 - tall + tall * 0.95 * i / 6
@@ -486,7 +501,7 @@ private fun drawFirSnow(g: Pen, x: Double, tall: Double, side: Int, colour: Int)
 }
 
 /** A wooden fence going away towards the village. */
-private fun drawFence(g: Pen, fromEdge: (Double) -> Double, black: Int, hills: MountainColours, white: Boolean) {
+internal fun drawFence(g: Pen, fromEdge: (Double) -> Double, black: Int, hills: MountainColours, white: Boolean) {
   val posts = 9
   class Post(val x: Double, val y: Double, val h: Double)
   fun post(i: Int): Post {
@@ -510,7 +525,7 @@ private fun drawFence(g: Pen, fromEdge: (Double) -> Double, black: Int, hills: M
 }
 
 /** A tall tree: its branches, or its leaves in tufts, dark below and pale on the side of the sun. */
-private fun drawTree(g: Pen, x: Double, inwards: Int, side: Int, leaves: Boolean, black: Int, leaf: Int) {
+internal fun drawTree(g: Pen, x: Double, inwards: Int, side: Int, leaves: Boolean, black: Int, leaf: Int) {
   fun branch(x0: Double, y0: Double, length: Double, a: Double, thick: Double, n: Int) {
     val x1 = x0 + cos(a) * length
     val y1 = y0 + sin(a) * length

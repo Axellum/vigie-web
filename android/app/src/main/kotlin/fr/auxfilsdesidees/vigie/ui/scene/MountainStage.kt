@@ -39,14 +39,17 @@ internal fun lightingOf(m: Mountain, moment: Moment, colours: MountainColours, s
 /** Whether the trees are in leaf: from mid-April to the end of October; [t]: the time there, in seconds. */
 internal fun leaves(t: Long): Boolean = LocalDate.ofEpochDay(Math.floorDiv(t, 86_400L)).let { it.monthValue * 100 + it.dayOfMonth in 415..1031 }
 
-/** A mountain on the screen (the site's `mountainStage.ts`): its relief lit, its runs and its landmarks, its village, and the smoke of its chimneys. */
-internal class MountainStage(private val mountain: Mountain, private val village: VillageStyle, override val seed: Int) : Stage {
+/**
+ * A mountain on the screen (the site's `mountainStage.ts`): its relief lit, its runs and its landmarks, its village, and the smoke of its
+ * chimneys. One made up has no village ([made]): its own foreground, under the sky of the place it stands for.
+ */
+internal class MountainStage(private val mountain: Mountain, private val village: VillageStyle?, override val seed: Int, private val made: MountainOfKind? = null) : Stage {
   private val seen by lazy { AltitudesSeen(mountain) }
 
   override val view =
     View(
-      mountain.lat,
-      mountain.lon,
+      made?.lat ?: mountain.lat,
+      made?.lon ?: mountain.lon,
       mountain.azimuth,
       mountain.pxPerDeg,
       horizon = EYE_Y - 20,
@@ -68,28 +71,37 @@ internal class MountainStage(private val mountain: Mountain, private val village
     val hills = MountainColours(hour.colours)
     val snowFromM = hour.ask.snowFromM
     val fog = moment.weather.fog
-    val shape = shape?.takeIf { it.width == hour.width && it.height == hour.height } ?: shapeOf(m, hour.width, hour.height).also { if (!closed) shape = it }
+    val shape = shape?.takeIf { it.width == hour.width && it.height == hour.drawn } ?: shapeOf(m, hour.width, hour.drawn).also { if (!closed) shape = it }
     val pixels = colourShape(m, shape, lightingOf(m, moment, hills, snowFromM))
     val relief =
       paintLayer(hour.scale, 0.0, 0.0, hour.w, HEIGHT, under = pixels) { g ->
         drawRuns(g, hour.w, m, hills, night, snowFromM)
         drawSummits(g, hour.w, m, hills, night)
-        drawCableCar(g, hour.w, m, village, hills)
+        if (village != null) drawCableCar(g, hour.w, m, village, hills)
         if (fog) drawFog(g, hour.w, hills.mist, 1.0)
       }
     val side = if (turnFrom(m.azimuth, lampOf(m, moment).azimuth) > 0) 1 else -1
     val front =
       paintLayer(hour.scale, 0.0, VILLAGE_TOP, hour.w, HEIGHT - VILLAGE_TOP) { g ->
-        drawVillage(g, hour.w, village, VillageHour(hour.sky, hills, moment.light, side, snowFromM, leaves(hour.ask.t + hour.ask.offsetS)))
+        val h = VillageHour(hour.sky, hills, moment.light, side, snowFromM, leaves(hour.ask.t + hour.ask.offsetS))
+        if (made != null) drawFront(g, hour.w, made.kind.front, h, white = snowFromM != null && snowFromM <= made.kind.footM + 80)
+        if (village != null) drawVillage(g, hour.w, village, h)
         if (fog) drawFog(g, hour.w, hills.mist, 0.35, only = true)
       }
     return listOf(relief, front)
   }
 
   override fun draw(shown: Shown) {
+    val f = shown.frame
+    val fog = lerp(if (shown.from.weather.fog) 1.0 else 0.0, if (shown.to.weather.fog) 1.0 else 0.0, shown.share)
+    // The fog is painted with the relief: over it, the sky a cover has more of is veiled as much.
+    if (fog > 0 && f.top < 0) {
+      f.g.fillStyle(alpha(MountainColours(shown.colours).mist, FOG_TOP * fog))
+      f.g.fillRect(0.0, f.top, f.w, 0.0 - f.top)
+    }
     shown.lay(0)
     shown.lay(1)
-    drawSmoke(shown.frame, village, MountainColours(shown.colours))
+    if (village != null) drawSmoke(shown.frame, village, MountainColours(shown.colours))
   }
 
   override fun close() {

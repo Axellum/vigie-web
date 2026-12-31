@@ -132,6 +132,9 @@ internal object MountainInk {
   fun readable(c: Color): Color = TempScale.readableOn(c, chipGrounds)
 }
 
+/** What the section of a page with a cover shares with it: the hour [chosen] on the ribbon, and in place of the lines of the hour what the cover does not say of it ([under]). */
+internal class SectionCover(val chosen: Long?, val onChosen: (Long?) -> Unit, val under: @Composable (MountainSection.Hour) -> Unit)
+
 /**
  * The section of an area from [footM] to [topM] at the hour chosen on its ribbon, the ribbon, what it does not draw and the notes. [hours] are
  * the area's ([MountainSection.hours], two at least: the sheet keeps its two blocks of now otherwise, [MountainSection.draws]);
@@ -139,7 +142,7 @@ internal object MountainInk {
  * [drawing]: what the area has over its section, given the same hour and its words (the mountain drawn as its village
  * sees it, for the areas that have one). The ribbon and what falls then stand under that drawing, which the ribbon moves too, and the
  * section folds under them with its words and its notes, folded until it is opened: the 0 °C isotherm, which it draws, is said
- * beside what falls until then.
+ * beside what falls until then. [cover]: the page has its drawing at its top ([SkiCoverPage]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -156,6 +159,7 @@ internal fun MountainSectionView(
   pal: BoardPalette,
   waiting: String? = null,
   drawing: (@Composable (MountainSection.Hour?, String) -> Unit)? = null,
+  cover: SectionCover? = null,
 ) {
   val off = offsetS
   val ribbon = remember(hours, now, off, footM, topM, w, Lang.en) { MountainSection.ribbon(hours, now, off, footM, topM, w) } ?: return
@@ -163,12 +167,13 @@ internal fun MountainSectionView(
   // finger that changes the hour.
   val icy = remember(hours) { hours.any(MountainSection::freezes) }
   // The one cursor: the hour chosen (null: now), kept as its time so that it stays on its hour.
-  var chosen by rememberSaveable(areaId) { mutableStateOf<Long?>(null) }
-  val index = SeaBoard.ribbonIndex(ribbon.hours, chosen)
-  val choose = { i: Int -> chosen = if (i <= 0) null else ribbon.hours[i] }
+  var chosenHere by rememberSaveable(areaId) { mutableStateOf<Long?>(null) }
+  val index = SeaBoard.ribbonIndex(ribbon.hours, if (cover != null) cover.chosen else chosenHere)
+  val choose = { i: Int -> (if (i <= 0) null else ribbon.hours[i]).let { if (cover != null) cover.onChosen(it) else chosenHere = it } }
   // Under a drawing the section opens at a touch, for this visit of the page.
   var opened by rememberSaveable(areaId) { mutableStateOf(false) }
-  val open = drawing == null || opened
+  val folds = drawing != null || cover != null
+  val open = !folds || opened
   // Whether the section can move: on screen, the app in front, the animations on and no battery saver (the Mer's rule).
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
   var seen by remember { mutableStateOf(false) }
@@ -186,7 +191,13 @@ internal fun MountainSectionView(
   // it.
   Column(Modifier.graphicsLayer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     val moved: @Composable () -> Unit = { SectionRibbon(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, off), pal, choose) }
-    if (drawing != null) {
+    if (cover != null) {
+      moved()
+      if (waiting != null) SectionNotes(waiting, pal)
+      cover.under(h)
+      MountainSection.isoNote(h.iso)?.takeIf { whole && !open }?.let { SectionNotes(it, pal) }
+      FoldTitle(MountainSection.sectionTitle(), open, pal) { opened = !opened }
+    } else if (drawing != null) {
       drawing(h, MountainSection.whenLabel(h, now, off))
       moved()
       Text(MountainSection.underDrawing(h, open, waiting), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.heightIn(min = if (icy) 34.dp else 18.dp))
@@ -212,7 +223,7 @@ internal fun MountainSectionView(
       }
     }
     if (open) SectionPane(h, footM, topM, span, ground, dated, bands, now, off, w, pal, runs, whole, gate::refresh) { seen = it }
-    if (drawing == null) {
+    if (!folds) {
       Spacer(Modifier.height(2.dp))
       moved()
       UndrawnView(h, pal)
@@ -222,7 +233,7 @@ internal fun MountainSectionView(
       // completed when it comes. The notes that speak of both ends wait for both.
       val notes =
         listOfNotNull(
-          waiting.takeIf { drawing == null },
+          waiting.takeIf { !folds },
           until,
           MountainSection.isoNote(h.iso).takeIf { whole },
           MountainSection.phaseNote().takeIf { whole && MountainSection.falls(h) != null },

@@ -126,6 +126,12 @@ object GoOrNot {
   /** A place is at a beach within this distance of its point (`AT_BEACH_KM` of the site's `sea/shores.ts`). */
   private const val AT_BEACH_KM = 0.3
 
+  /** The answer of a place is that of a beach shown within this distance of it: the same shore, the same cell of the forecast. */
+  private const val SAME_SHORE_KM = 1.0
+
+  /** Whether what is answered for [place], at a beach, holds for the beach shown at [lat], [lon]: one of its spots may be 60 km away. */
+  fun sameShore(place: Place, lat: Double?, lon: Double?): Boolean = lat != null && lon != null && Geo.km(place.lat, place.lon, lat, lon) <= SAME_SHORE_KM
+
   /** A place kept to 0.01 degree, as « Ici » is, can be at any beach of its square of a kilometre. */
   private const val KEPT_DEG = 0.01
 

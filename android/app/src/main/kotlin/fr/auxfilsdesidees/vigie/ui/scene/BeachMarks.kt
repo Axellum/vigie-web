@@ -26,6 +26,12 @@ internal class BeachStyle(
   val walker: Walker? = null,
   val onSand: OnSand? = null,
   val moving: Moving? = null,
+  /** Built or fallen on the shore, under the sand of the foreground: a sea front, rocks in the water. */
+  val ashore: ((Pen, SandSpot, LandHour) -> Unit)? = null,
+  /** What the wind moves right before the eye, by its gusts and the motion of the scene ([Frame.gust], [Frame.wave]). */
+  val near: ((Pen, SandSpot, Double, (Int, Double) -> Double) -> Unit)? = null,
+  /** How far a cover, narrower, looks aside to keep the landmarks of the beach (degrees, to the right). */
+  val coverTurn: Double = 0.0,
 )
 
 /**
@@ -49,8 +55,6 @@ internal fun Pen.outline(vararg steps: DoubleArray) {
   closePath()
   fill()
 }
-
-internal fun to(vararg numbers: Double) = numbers
 
 /** A rock: its colour, and that of its side to the light. */
 internal class Rock(val colour: Int, val bright: Int)
@@ -326,7 +330,7 @@ private val RED_ROCKS =
 /** Every beach drawn, by its file. */
 internal val BEACH_STYLES: Map<String, BeachStyle> =
   mapOf(
-    "hossegor" to BeachStyle(landmarks = listOf(PIER), ownLights = listOf(1), grass = true, walker = Walker(board = true)),
+    "hossegor" to BeachStyle(landmarks = listOf(PIER), ownLights = listOf(1), grass = true, walker = Walker(board = true), coverTurn = -9.0),
     "biarritz" to BeachStyle(landmarks = listOf(PALACE), walker = Walker(0.44), onSand = TENTS),
     "pilat" to BeachStyle(sand = ink(0xecd9ae), grass = true, walker = Walker(0.36), onSand = CREST, moving = PARAGLIDERS),
     "etretat" to

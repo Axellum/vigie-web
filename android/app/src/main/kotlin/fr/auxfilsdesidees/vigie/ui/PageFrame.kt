@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -59,11 +62,11 @@ internal fun Modifier.pageGround(): Modifier =
  * The scroll of a page, which passes under the clock and the buttons of the phone: their room is at its two ends, inside the scroll, and
  * what is brought into view (a field touched, the next button of a screen reader) stops clear of them. The keyboard alone stays out of the
  * scroll: a field under it would pass for one in sight. [side]: the margins; [gap]: between two parts; [overFoot]: the page ends over a
- * foot, itself clear of the buttons.
+ * foot, itself clear of the buttons; [cover]: whether the page has one, which takes the room of the clock and that of the margins.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun PageColumn(scroll: ScrollState, modifier: Modifier, side: Dp, ends: Dp, gap: Dp, overFoot: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun PageColumn(scroll: ScrollState, modifier: Modifier, side: Dp, ends: Dp, gap: Dp, overFoot: Boolean = false, cover: CoverSlot? = null, content: @Composable ColumnScope.() -> Unit) {
   val density = LocalDensity.current
   val bars = WindowInsets.safeDrawing
   val keyboard = WindowInsets.ime
@@ -75,15 +78,32 @@ internal fun PageColumn(scroll: ScrollState, modifier: Modifier, side: Dp, ends:
           reach(offset, size, containerSize, bars.getTop(density), if (overFoot) 0 else maxOf(0, bars.getBottom(density) - keyboard.getBottom(density)))
       }
     }
+  // Read as the page is laid out: the content that has a cover says so just before.
+  val room = bars.exclude(keyboard).only(if (overFoot) WindowInsetsSides.Top else WindowInsetsSides.Vertical).asPaddingValues()
+  val margins = remember(cover, room, side, ends) { UnlessCover(cover, room, side, ends) }
   CompositionLocalProvider(LocalBringIntoViewSpec provides clear) {
     Column(
-      modifier.windowInsetsPadding(keyboard.only(WindowInsetsSides.Bottom)).verticalScroll(scroll).windowInsetsPadding(bars.only(WindowInsetsSides.Vertical)).padding(horizontal = side, vertical = ends),
+      modifier.windowInsetsPadding(keyboard.only(WindowInsetsSides.Bottom)).verticalScroll(scroll).padding(margins),
       verticalArrangement = Arrangement.spacedBy(gap),
     ) {
       // The strips of the page scroll sideways: they keep the phone's own way.
       CompositionLocalProvider(LocalBringIntoViewSpec provides within, LocalPageScroll provides scroll, LocalBleed provides gapSide()) { content() }
     }
   }
+}
+
+/** The room of the bars at the two ends of a page with its margins; under a [cover], that of the bar at its foot alone. */
+private class UnlessCover(private val cover: CoverSlot?, private val bars: PaddingValues, private val side: Dp, private val ends: Dp) : PaddingValues {
+  private val covered
+    get() = cover?.on == true
+
+  override fun calculateTopPadding() = if (covered) 0.dp else bars.calculateTopPadding() + ends
+
+  override fun calculateBottomPadding() = bars.calculateBottomPadding() + if (covered) 0.dp else ends
+
+  override fun calculateLeftPadding(layoutDirection: LayoutDirection) = if (covered) 0.dp else side
+
+  override fun calculateRightPadding(layoutDirection: LayoutDirection) = if (covered) 0.dp else side
 }
 
 /**
@@ -134,12 +154,12 @@ private const val PLATE_IN = 24
  * The small plates behind the clock, behind the icons of the phone and, where it has them, behind its three buttons: the page passes
  * under them, and its words would cross them. Android does not say where the clock ends nor how many icons there are: the plates are as
  * wide as the clock and the usual icons at the far right. Those at the top come with the first move of the page ([scroll]): before it, nothing is under them.
- * [underButtons] false: the page ends over the buttons, which need no plate. In the phone's own size, as its clock, and clear of its camera and of the
+ * [underButtons] false: the page ends over the buttons, which need no plate. [overPicture]: those at the top are over a cover, dark as its words are white. In the phone's own size, as its clock, and clear of its camera and of the
  * buttons on the side of a phone lying down, as its clock again.
  */
 @Composable
-internal fun BoxScope.BarPlates(scroll: ScrollState, underButtons: Boolean = true) {
-  PhoneSize { Plates(scroll, underButtons) }
+internal fun BoxScope.BarPlates(scroll: ScrollState, underButtons: Boolean = true, overPicture: Boolean = false) {
+  PhoneSize { Plates(scroll, underButtons, overPicture) }
 }
 
 /** The two plates at the top (dp): how far under the top of the screen, how far from its sides, and how wide the left one and the right one are. */
@@ -156,7 +176,7 @@ internal fun topPlates(top: Float): TopPlates? {
 }
 
 @Composable
-private fun BoxScope.Plates(scroll: ScrollState, underButtons: Boolean) {
+private fun BoxScope.Plates(scroll: ScrollState, underButtons: Boolean, overPicture: Boolean) {
   val density = LocalDensity.current
   val sides = WindowInsets.safeDrawing
   val left = with(density) { sides.getLeft(this, LayoutDirection.Ltr).toDp() }
@@ -166,9 +186,10 @@ private fun BoxScope.Plates(scroll: ScrollState, underButtons: Boolean) {
   val ground = VigieColors.Sheet.copy(alpha = 0.88f)
   val shape = RoundedCornerShape(50)
   topPlates(top.value)?.let { at ->
+    val behind = if (overPicture) CoverInk.Veil.copy(alpha = 0.6f) else ground
     val moved = Modifier.graphicsLayer { alpha = (scroll.value / PLATE_IN.dp.toPx()).coerceIn(0f, 1f) }
-    Box(Modifier.align(Alignment.TopStart).absolutePadding(left = at.side.dp + left, top = at.y.dp).size(at.left.dp, PLATE.dp).then(moved).background(ground, shape))
-    Box(Modifier.align(Alignment.TopEnd).absolutePadding(right = at.side.dp + right, top = at.y.dp).size(at.right.dp, PLATE.dp).then(moved).background(ground, shape))
+    Box(Modifier.align(Alignment.TopStart).absolutePadding(left = at.side.dp + left, top = at.y.dp).size(at.left.dp, PLATE.dp).then(moved).background(behind, shape))
+    Box(Modifier.align(Alignment.TopEnd).absolutePadding(right = at.side.dp + right, top = at.y.dp).size(at.right.dp, PLATE.dp).then(moved).background(behind, shape))
   }
   // The thin bar of the gestures reads over anything and is at most 32 dp high; three buttons have 48.
   if (underButtons && foot > 32.dp) {

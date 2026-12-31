@@ -68,8 +68,11 @@ import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.PageSentence
 import fr.auxfilsdesidees.vigie.ui.PageWords
 import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.scene.BeachKinds
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnPlace
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.MountainKinds
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 import fr.auxfilsdesidees.vigie.ui.scene.rememberDrawn
 
@@ -225,7 +228,8 @@ private fun seaCredit(p: PointNow?, spot: SpotWaves = SpotWaves.None): String? {
 /**
  * « Autour »: the sea and the sky of the place ([around], read with its sea; [aroundStatus] while it is not there), the
  * beaches of [beaches] within 14 km with where they are from the place ([lat], [lon]) and their star, the wind and the
- * showers of 24 hours. A place on a beach the app draws has its drawing first, with the [waves] of its nearest surf spot; the sea
+ * showers of 24 hours. A place on a beach the app draws has its drawing first, with the [waves] of its nearest surf spot, one at another beach of France a
+ * made-up one ([BeachKinds]); the sea
  * read too long ago for that drawing is then left out of the words around it too. [showAll] opens the rest of the list. [calm]: the
  * nearest beach, where there is no sea to tell because it has none ([NearbyBoard.calmBeach]).
  */
@@ -252,7 +256,7 @@ internal fun AroundBoardView(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
       val w = maxWidth.value
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val (drawn, undraw) = rememberDrawn(DrawnScenes.beachAt(lat, lon))
+        val (drawn, undraw) = rememberDrawn(DrawnScenes.beachAt(lat, lon) ?: BeachKinds.around(beaches, lat, lon))
         val told = around?.let { NearbyBoard.beachShown(it, drawn != null, now) }
         val here = told?.point
         val sea = calm == null && told?.seaLeftOut != true
@@ -261,7 +265,7 @@ internal fun AroundBoardView(
         else {
           ReadNotesLines(notes, pal)
           PageSentence(PageWords.sea(here.marine?.waveM, here.windKmh) ?: PageWords.nextHours(here, now))
-          calm?.let { Text(NearbyBoard.calmNote(beaches, it, drawn?.let { d -> DrawnScenes.listed(d, beaches) }?.takeIf(NearBeach::tellsSea)), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em) }
+          calm?.let { Text(NearbyBoard.calmNote(beaches, it, (drawn as? DrawnBeach)?.let { d -> DrawnScenes.listed(d, beaches) }?.takeIf(NearBeach::tellsSea)), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em) }
           drawn?.let { BeachDrawing(it, here, waves, now, w, pal, undraw) }
           val minis = NearbyBoard.seaAround(here, now)
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -334,7 +338,7 @@ internal fun BeachBoardView(
   notes: List<String> = emptyList(),
 ) {
   val pal = BoardPalette.current
-  val (drawn, undraw) = rememberDrawn(DrawnScenes.beachListed(beach.lat, beach.lon))
+  val (drawn, undraw) = rememberDrawn(DrawnScenes.beachListed(beach.lat, beach.lon) ?: BeachKinds.of(beach))
   val told = point?.let { NearbyBoard.beachShown(it, drawn != null, now) }
   val here = told?.point
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
@@ -399,7 +403,7 @@ internal fun BeachPartView(
   tide: BeachTide?,
   quality: String?,
   now: Long,
-  drawn: DrawnBeach? = null,
+  drawn: DrawnPlace? = null,
   sea: Boolean = tide != null,
   waves: SpotWaves = SpotWaves.None,
 ) {
@@ -480,7 +484,7 @@ class SnowButton(val thresholdCm: Int?, val onClick: () -> Unit)
 
 /** F2: amber « Me prévenir de la neige fraîche », or outlined « Prévenu dès 15 cm de neige fraîche » once set. */
 @Composable
-private fun SnowAlertButton(b: SnowButton) {
+internal fun SnowAlertButton(b: SnowButton) {
   AlertButton(NearbyBoard.snowAlertLabel(b.thresholdCm), on = b.thresholdCm != null, onClick = b.onClick)
 }
 
@@ -567,8 +571,8 @@ private fun SkiBody(
         val footM = area.footM
         val topM = area.topM
         val sectionHours = remember(top, foot, now) { MountainSection.hours(top, foot, now) }
-        // An area the app draws has its drawing first, at the hour of the section; the weather is that of its village.
-        val (mountain, undraw) = rememberDrawn(DrawnScenes.mountainOf(area.id))
+        // An area the app draws has its drawing first, at the hour of the section, the others of France a made-up one; the weather is that of its village.
+        val (mountain, undraw) = rememberDrawn(DrawnScenes.mountainOf(area.id) ?: MountainKinds.of(area))
         val drawing: (@Composable (MountainSection.Hour?, String) -> Unit)? =
           mountain?.let { place ->
             val deeper = DrawnScenes.askedBelow(area.id, footM, snow) != null
@@ -584,6 +588,29 @@ private fun SkiBody(
             if (foot != null && foot !== top) HeightBlock(NearbyBoard.heightBottomTitle(area.footM), foot, pal, Modifier.weight(1f).fillMaxHeight())
           }
         }
+        SkiRest(area, top, foot, any, bulletin, onBulletin, now, w, pal, snow, sectionHours)
+  }
+}
+
+/** What a ski area has under its section: the bulletin and the snow, the hours and the days at its top and at its foot, then who the values are from. */
+@Composable
+internal fun SkiRest(
+  area: SkiArea,
+  top: PointNow?,
+  foot: PointNow?,
+  any: PointNow,
+  bulletin: AvalancheBulletin?,
+  onBulletin: (String) -> Unit,
+  now: Long,
+  w: Float,
+  pal: BoardPalette,
+  snow: SnowDepth?,
+  sectionHours: List<MountainSection.Hour>,
+) {
+  val off = any.utcOffsetS
+  val footM = area.footM
+  val topM = area.topM
+  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // The avalanche level is said by the sentence and the bulletin, and the isotherm by the section: a tile of it only where the
         // section says none.
         NearbyBoard.freezingNow(top, foot, now)?.takeIf { !MountainSection.saysIso(sectionHours, footM, topM) }?.let { iso ->
