@@ -77,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -226,7 +227,8 @@ internal fun AddPlaceScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, r
   LaunchedEffect(Unit) { viewModel.loadCatalogue() }
   var exists by remember { mutableStateOf(false) }
   SettingsPage(R.string.place_add, onBack) {
-    PlaceSearch(viewModel, picked = null) { place, skiAreaId ->
+    // The field stops under the arrow back, which stays in sight.
+    PlaceSearch(viewModel, picked = null, under = 48.dp) { place, skiAreaId ->
       val spots =
         if (skiAreaId != null) emptyList()
         else (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.suggested(it, place.lat, place.lon) }.orEmpty()
@@ -410,7 +412,7 @@ private const val ADD_STEP = 6
  * its answers, and « Utiliser ma position » (the coarse permission, asked only when touched). [picked] is highlighted.
  */
 @Composable
-internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Place, String?) -> Unit) {
+internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, under: Dp = 0.dp, onPick: (Place, String?) -> Unit) {
   val search by viewModel.search.collectAsStateWithLifecycle()
   var text by rememberSaveable { mutableStateOf(search.query) }
   val context = LocalContext.current
@@ -425,7 +427,7 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
   // The keyboard hid the answers: once they come, the page moves until the field is at its top and they are between the two.
   val page = LocalPageScroll.current
   val bar = WindowInsets.safeDrawing.getTop(LocalDensity.current)
-  val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
+  val gap = with(LocalDensity.current) { (8.dp + under).roundToPx() }
   var field by remember { mutableStateOf<LayoutCoordinates?>(null) }
   var typing by remember { mutableStateOf(false) }
   LaunchedEffect(page, typing, search.hits) {
