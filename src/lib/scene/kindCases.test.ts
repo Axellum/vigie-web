@@ -7,6 +7,7 @@ import {
 	mountainItself,
 	mountainKindOf,
 	snowOnKind,
+	snowOnView,
 	type MountainKind
 } from './mountainKinds';
 
@@ -26,6 +27,7 @@ interface Cases {
 	snow: (Altitudes & { kind: MountainKind; fromM: number; at: number | null })[];
 	beachesThemselves: (Itself & { kind: BeachKind })[];
 	mountainsThemselves: (Itself & { kind: MountainKind })[];
+	snowOnViews: (Altitudes & { kind: MountainKind; lat: number; lon: number; fromM: number; at: number })[];
 }
 const cases: Cases = JSON.parse(
 	readFileSync(new URL('../../../e2e/fixtures/scene-kinds.json', import.meta.url), 'utf8')
@@ -56,6 +58,10 @@ describe('the places nobody drew, as the app has them', () => {
 			if (at == null) expect(on).toBeNull();
 			else expect(on, `${kind} ${fromM}`).toBeCloseTo(at, 6);
 		}
+	});
+	it('has its snow at the real altitude on a view of its own', () => {
+		for (const { kind, lat, lon, fromM, at, ...area } of cases.snowOnViews)
+			expect(snowOnView({ kind, lat, lon }, area, fromM), `${kind} ${lat} ${fromM}`).toBeCloseTo(at, 6);
 	});
 	it('says that it is another place, but at the one the view was taken at', () => {
 		for (const { name, itself, ...at } of cases.beachesThemselves) expect(beachItself(at), name).toBe(itself);

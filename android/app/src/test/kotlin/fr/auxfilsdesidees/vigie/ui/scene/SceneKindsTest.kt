@@ -93,6 +93,14 @@ class SceneKindsTest {
   }
 
   @Test
+  fun `the snow of an area is at its real altitude on a view of its own, as on the site`() {
+    for (case in cases("snowOnViews")) {
+      val place = MountainOfKind(kind(case.text("kind")!!), case.number("lat"), case.number("lon"))
+      assertEquals("$case", case.number("at"), MountainKinds.altitudeOn(place, case.metres("footM"), case.metres("topM"), case.number("fromM"))!!, 1e-6)
+    }
+  }
+
+  @Test
   fun `what the mountain of a kind is asked has both its snows at its own altitudes, a drawn one what it was`() {
     val high = MountainOfKind(MountainKind.HIGH, 45.0, 6.0)
     val ask = SceneAsk(0, 0, SceneWeather.UNKNOWN.copy(snowAbove = SnowAbove(1.0, 2000.0)), snowFromM = 2500.0)

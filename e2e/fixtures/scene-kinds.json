@@ -182,5 +182,13 @@
 		{"name": "Les Moussières", "kind": "jura", "lat": 46.314, "lon": 5.899, "itself": false},
 		{"name": "Pralognan-la-Vanoise", "kind": "high", "lat": 45.377, "lon": 6.728, "itself": true},
 		{"name": "Saint-Pierre-de-Chartreuse, its runs behind the eye", "kind": "forest", "lat": 45.356, "lon": 5.838, "itself": false}
+	],
+	"snowOnViews": [
+		{"kind": "high", "lat": 45.377, "lon": 6.728, "footM": 1406, "topM": 2356, "fromM": 1700, "at": 1700},
+		{"kind": "high", "lat": 45.377, "lon": 6.728, "footM": 1406, "topM": 2356, "fromM": 1406, "at": 0},
+		{"kind": "gentle", "lat": 45.641, "lon": 5.985, "footM": 1296, "topM": 1529, "fromM": 1296, "at": 0},
+		{"kind": "gentle", "lat": 45.641, "lon": 5.985, "footM": 1296, "topM": 1529, "fromM": 1400, "at": 1400},
+		{"kind": "high", "lat": 46.16, "lon": 6.67, "footM": 1500, "topM": 2500, "fromM": 2000, "at": 2400},
+		{"kind": "high", "lat": 46.16, "lon": 6.67, "footM": 1500, "topM": 2500, "fromM": 1500, "at": 0}
 	]
 }

@@ -84,10 +84,17 @@ internal object MountainKinds {
     return if (share <= 0) 0.0 else lerp(kind.footM, kind.topM, clamp(share))
   }
 
-  /** What a drawing is asked, its altitudes brought to those of [place] when that is another mountain: the snow on the ground, and that which falls on the summits alone. */
+  /**
+   * Where the snow of an area starts on the view it is given: at its real altitude on a view of its own, brought to that of another.
+   * Snow at the foot of the area is snow everywhere on both: nothing is known of it lower.
+   */
+  fun altitudeOn(place: MountainOfKind, footM: Int?, topM: Int?, fromM: Double): Double? =
+    if (!place.itself) altitudeOn(place.kind, footM, topM, fromM) else if (footM != null && fromM <= footM) 0.0 else fromM
+
+  /** What a drawing is asked, its altitudes those of [place]: the snow on the ground, and that which falls on the summits alone. */
   fun onto(place: DrawnPlace, footM: Int?, topM: Int?, ask: SceneAsk): SceneAsk {
-    if (place !is MountainOfKind || place.itself) return ask
-    fun on(fromM: Double) = altitudeOn(place.kind, footM, topM, fromM)
+    if (place !is MountainOfKind) return ask
+    fun on(fromM: Double) = altitudeOn(place, footM, topM, fromM)
     val above = ask.weather.snowAbove?.let { snow -> on(snow.fromM)?.let { snow.copy(fromM = it) } }
     return ask.copy(weather = ask.weather.copy(snowAbove = above), snowFromM = ask.snowFromM?.let(::on))
   }
