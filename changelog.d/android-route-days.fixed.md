@@ -1,0 +1,1 @@
+- Android app: the alert of a regular trip says which days it watches, « Monday to Friday », in the window that saves it and in the list of the trips. It was set for those days without saying so.

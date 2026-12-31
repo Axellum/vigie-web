@@ -973,24 +973,26 @@ private fun RouteSaveDialog(
   var suggestWindow by remember { mutableStateOf(true) }
   var enableAlert by remember { mutableStateOf(true) }
 
+  /** The alert asked for, null without: what is saved, and whose days are written under the switch. */
+  fun schedule(): RouteSchedule? =
+    if (!enableAlert) null
+    else
+      RouteSchedule(
+        direction = RouteDirection.OUTBOUND,
+        enabled = true,
+        weekdays = listOf(1, 2, 3, 4, 5),
+        skipFrHolidays = skipHolidays,
+        departureLocalTime = time.trim().ifEmpty { "08:00" },
+        timeZone = TimeZone.getDefault().id,
+        leadMinutes = lead,
+        suggestWindow30m = suggestWindow,
+        allowDuringQuietHours = quietAllowed,
+      )
+
   val askPerm =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
       // Proceed even if denied or allowed; device provisioning handles availability cleanly.
-      val sched =
-        if (enableAlert) {
-          RouteSchedule(
-            direction = RouteDirection.OUTBOUND,
-            enabled = true,
-            weekdays = listOf(1, 2, 3, 4, 5),
-            skipFrHolidays = skipHolidays,
-            departureLocalTime = time.trim().ifEmpty { "08:00" },
-            timeZone = TimeZone.getDefault().id,
-            leadMinutes = lead,
-            suggestWindow30m = suggestWindow,
-            allowDuringQuietHours = quietAllowed,
-          )
-        } else null
-      onSave(name.trim().ifEmpty { defaultName }, sched)
+      onSave(name.trim().ifEmpty { defaultName }, schedule())
     }
 
   AlertDialog(
@@ -1013,6 +1015,7 @@ private fun RouteSaveDialog(
           Text(stringResource(R.string.route_save_enable_alert), color = VigieColors.Text, fontSize = 13.sp, modifier = Modifier.weight(1f))
           Switch(checked = enableAlert, onCheckedChange = { enableAlert = it })
         }
+        schedule()?.let { Text(stringResource(R.string.route_save_days, RouteFormat.scheduleDays(it)), color = VigieColors.Text2, fontSize = 12.5.sp) }
         if (enableAlert) {
           OutlinedTextField(
             value = time,
@@ -1060,21 +1063,7 @@ private fun RouteSaveDialog(
           if (!signedIn && canNotify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !VigieNotifications.allowed(context)) {
             askPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
           } else {
-            val sched =
-              if (enableAlert) {
-                RouteSchedule(
-                  direction = RouteDirection.OUTBOUND,
-                  enabled = true,
-                  weekdays = listOf(1, 2, 3, 4, 5),
-                  skipFrHolidays = skipHolidays,
-                  departureLocalTime = time.trim().ifEmpty { "08:00" },
-                  timeZone = TimeZone.getDefault().id,
-                  leadMinutes = lead,
-                  suggestWindow30m = suggestWindow,
-                  allowDuringQuietHours = quietAllowed,
-                )
-              } else null
-            onSave(name.trim().ifEmpty { defaultName }, sched)
+            onSave(name.trim().ifEmpty { defaultName }, schedule())
           }
         }
       ) {

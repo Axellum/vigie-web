@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.RouteGpxParser
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteRiskLevel
+import fr.auxfilsdesidees.vigie.data.RouteSchedule
 import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.RouteWindowSlot
 import java.io.File
@@ -175,6 +176,24 @@ class RouteLocalizationTest {
     assertEquals("Rando", readKey("values", "route_profile_foot"))
     assertEquals("Vélo · 12${nb}km", RouteFormat.savedRouteSubtitle(readKey("values", "route_profile_bike")!!, 12_000))
     assertEquals("Rando · 4,2${nb}km", RouteFormat.savedRouteSubtitle(readKey("values", "route_profile_foot")!!, 4_200))
+  }
+
+  @Test
+  fun `the days an alert watches a route are said, as they are kept`() {
+    fun said(vararg days: Int, skip: Boolean = false) = RouteFormat.scheduleDays(RouteSchedule(weekdays = days.toList(), skipFrHolidays = skip))
+    LangRes.french()
+    assertEquals("du lundi au vendredi", RouteFormat.scheduleDays(RouteSchedule()))
+    assertEquals("du lundi au vendredi, sauf jours fériés", said(1, 2, 3, 4, 5, skip = true))
+    assertEquals("tous les jours", said(7, 1, 2, 3, 4, 5, 6))
+    assertEquals("lundi, mercredi et samedi", said(6, 1, 3))
+    assertEquals("samedi et dimanche", said(6, 7))
+    assertEquals("mardi", said(2))
+    assertEquals("aucun jour", said(skip = true))
+    LangRes.english()
+    assertEquals("Monday to Friday, except French public holidays", said(1, 2, 3, 4, 5, skip = true))
+    assertEquals("Monday, Wednesday and Saturday", said(1, 3, 6))
+    assertEquals("every day", said(1, 2, 3, 4, 5, 6, 7))
+    LangRes.french()
   }
 
   @Test

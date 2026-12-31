@@ -713,12 +713,14 @@ private fun RegularRoutesSection(
             Modifier.fillMaxWidth().clickable { onToggleSchedule(saved, sched) }.padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Text(
-              stringResource(R.string.routes_schedule_line, dirLabel, sched.departureLocalTime, sched.leadMinutes),
-              color = if (sched.enabled) VigieColors.Text2 else VigieColors.Text3,
-              style = MaterialTheme.typography.bodyMedium,
-              modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f)) {
+              Text(
+                stringResource(R.string.routes_schedule_line, dirLabel, sched.departureLocalTime, sched.leadMinutes),
+                color = if (sched.enabled) VigieColors.Text2 else VigieColors.Text3,
+                style = MaterialTheme.typography.bodyMedium,
+              )
+              Text(RouteFormat.scheduleDays(sched).replaceFirstChar { it.uppercase() }, color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+            }
             Icon(
               painterResource(if (sched.enabled) R.drawable.ic_bell else R.drawable.ic_bell_off),
               contentDescription = null,

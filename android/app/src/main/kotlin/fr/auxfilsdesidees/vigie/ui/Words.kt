@@ -489,6 +489,16 @@ object Words {
   private val DAYS_EN = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
   private val DAYS_SHORT = listOf("Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim.")
 
+  /** Days of the week, Monday 1 to Sunday 7, in words: « du lundi au vendredi », « lundi, mercredi et samedi », « tous les jours ». */
+  fun weekdays(days: Collection<Int>): String {
+    val list = days.filter { it in 1..7 }.toSortedSet().toList()
+    if (list.isEmpty()) return Lang.pick("aucun jour", "no day")
+    if (list.size == 7) return Lang.pick("tous les jours", "every day")
+    val names = list.map { Lang.pick(DAYS[it - 1], DAYS_EN[it - 1]) }
+    if (list.size > 2 && list.last() - list.first() == list.size - 1) return Lang.pick("du ${names.first()} au ${names.last()}", "${names.first()} to ${names.last()}")
+    return if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + Lang.pick(" et ", " and ") + names.last()
+  }
+
   /** « lundi » … « dimanche » for a local day key (days since 1970-01-01, a Thursday); « Monday » … in English. */
   fun dayName(key: Long): String = Lang.pick(DAYS, DAYS_EN)[Math.floorMod(key + 3, 7L).toInt()]
 

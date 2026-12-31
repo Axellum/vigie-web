@@ -8,6 +8,7 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.RoutePlan
 import fr.auxfilsdesidees.vigie.data.RouteProfile
+import fr.auxfilsdesidees.vigie.data.RouteSchedule
 import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.RouteWindowSlot
 import fr.auxfilsdesidees.vigie.ui.Welcome
@@ -122,6 +123,10 @@ internal object RouteFormat {
 
   /** Subtitle of a saved route row, its profile's word ([profileRes]) and its length: « Vélo · 12 km », « Bike · 12 km ». */
   fun savedRouteSubtitle(profileWord: String, distanceM: Int): String = "$profileWord · ${Words.km(distanceM / 1000.0)}"
+
+  /** The days an alert watches a route: « du lundi au vendredi, sauf jours fériés », « Monday to Friday, except French public holidays ». */
+  fun scheduleDays(schedule: RouteSchedule): String =
+    Words.weekdays(schedule.weekdays) + if (schedule.skipFrHolidays && schedule.weekdays.isNotEmpty()) Lang.pick(", sauf jours fériés", ", except French public holidays") else ""
 
   /** Main metric under a departure-window chip, or null when neither rain nor gust is known. */
   fun windowSlotMetric(slot: RouteWindowSlot): String? =

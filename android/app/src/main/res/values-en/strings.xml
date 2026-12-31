@@ -497,6 +497,7 @@
     <string name="route_save_holidays">Skip French public holidays</string>
     <string name="route_save_quiet">Allow during quiet hours (10 pm–7 am)</string>
     <string name="route_save_enable_alert">Enable pre-departure alert</string>
+    <string name="route_save_days">Days watched: %1$s</string>
     <string name="route_save_window">Suggest ±30 min slot</string>
     <string name="route_save_confirm">Save</string>
     <string name="route_save_ok">Route saved.</string>

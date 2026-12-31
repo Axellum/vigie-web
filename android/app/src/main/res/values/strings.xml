@@ -515,6 +515,7 @@
     <string name="route_save_holidays">Ignorer jours fériés (FR)</string>
     <string name="route_save_quiet">Autoriser pendant les heures calmes (22h–7h)</string>
     <string name="route_save_enable_alert">Activer l\'alerte avant départ</string>
+    <string name="route_save_days">Jours surveillés : %1$s</string>
     <string name="route_save_window">Suggérer créneau ±30 min</string>
     <string name="route_save_confirm">Enregistrer</string>
     <string name="route_save_ok">Trajet enregistré.</string>
