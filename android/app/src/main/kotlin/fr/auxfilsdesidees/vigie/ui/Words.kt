@@ -663,13 +663,42 @@ object Words {
   /** From what speed the sentences call a gust strong (km/h). */
   const val STRONG_GUST_KMH = 50.0
 
-  /** « , rafales fortes vers 21 h »: the gusts of 50 km/h or more of [h], after a sentence; empty without. */
-  fun strongGusts(h: List<fr.auxfilsdesidees.vigie.data.HourWeather>, offsetS: Int): String {
-    val last = h.indexOfLast { (it.gustKmh ?: 0.0) >= STRONG_GUST_KMH }
+  /** From how many hours in a row without a strong gust there is a lull: a single hour just under 50 km/h is none. */
+  private const val LULL_HOURS = 2
+
+  /** The hour of the morning from which an end the next day is said with its day: « de 11 h à 2 h », but « de 11 h à demain 10 h ». */
+  private const val MORNING_HOUR = 6
+
+  /**
+   * The gusts of 50 km/h or more of the 12 hours from [now], after a sentence; empty without. [h] is every hour given, from the one under
+   * way. « , rafales fortes de 11 h à 23 h », « jusqu'à 23 h » when they blow already, « vers 21 h » for one hour. With a lull in the middle,
+   * « entre 11 h et 23 h », as the rain that stops and starts in [wholeDay], and « par moments jusqu'à 23 h ». The end said is that of the wind,
+   * past the 12 hours if need be, never that of the 12 hours; where the data stop before it, no end is said (« dès 11 h »).
+   */
+  fun strongGusts(h: List<fr.auxfilsdesidees.vigie.data.HourWeather>, now: Long, offsetS: Int): String {
+    val strong = mutableListOf<Int>()
+    for (i in h.indices) {
+      if (h[i].timeUtc >= now + 12 * 3600 && (strong.isEmpty() || i - strong.last() > LULL_HOURS)) break
+      if ((h[i].gustKmh ?: 0.0) >= STRONG_GUST_KMH) strong += i
+    }
+    if (strong.isEmpty()) return ""
+    val lull = strong.zipWithNext().any { (a, b) -> b - a > LULL_HOURS }
+    val ends = h.getOrNull(strong.last() + 1)?.gustKmh != null
+    val start = h[strong.first()].timeUtc
+    val blows = start <= now
+    val from = hour(start, offsetS)
+    // The hour alone where it can only be that of the same day or of the night that follows, else with its day.
+    val end = h[strong.last()].timeUtc + 3600
+    val near = dayKey(end, offsetS) == dayKey(start, offsetS) || (end - start < 24 * 3600 && localHour(end, offsetS) < MORNING_HOUR)
+    val to = if (near) hour(end, offsetS) else fr.auxfilsdesidees.vigie.ui.board.HomeBoard.dayWord(end, now, offsetS, true)
     return when {
-      last < 0 -> ""
-      (h[0].gustKmh ?: 0.0) >= STRONG_GUST_KMH -> hour(h[last].timeUtc + 3600, offsetS).let { Lang.pick(", rafales fortes jusqu'à $it", ", strong gusts until $it") }
-      else -> hour(h[last].timeUtc, offsetS).let { Lang.pick(", rafales fortes vers $it", ", strong gusts around $it") }
+      blows && !ends -> Lang.pick(", rafales fortes", ", strong gusts")
+      blows && lull -> Lang.pick(", rafales fortes par moments jusqu'à $to", ", strong gusts on and off until $to")
+      blows -> Lang.pick(", rafales fortes jusqu'à $to", ", strong gusts until $to")
+      strong.size == 1 -> Lang.pick(", rafales fortes vers $from", ", strong gusts around $from")
+      !ends -> Lang.pick(", rafales fortes dès $from", ", strong gusts from $from")
+      lull -> Lang.pick(", rafales fortes entre $from et $to", ", strong gusts between $from and $to")
+      else -> Lang.pick(", rafales fortes de $from à $to", ", strong gusts from $from to $to")
     }
   }
 

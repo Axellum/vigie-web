@@ -72,6 +72,7 @@ class PageWordsTest {
     assertEquals("Sec ces 12 prochaines heures.", said(dry))
     assertEquals("Sec jusqu'à ${hour(3)}.", said(with(3) { it.copy(rainMm = 0.4) }))
     assertEquals("Sec ces 12 prochaines heures, rafales fortes vers ${hour(5)}.", said(with(5) { it.copy(gustKmh = 62.0) }))
+    assertEquals("Sec ces 12 prochaines heures, rafales fortes de ${hour(1)} à ${hour(12)}.", said(dry.mapIndexed { k, h -> if (k in 1..11) h.copy(gustKmh = 72.0) else h }))
     // Never dry until where the data ends: an hour not given, few hours left.
     assertNull(said(with(6) { it.copy(rainMm = null) }))
     assertNull(said(dry.take(4)))
