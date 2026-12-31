@@ -119,7 +119,7 @@ class AppSettingsTest {
   @Test
   fun `the blocks of the Accueil keep their order, one of a later version finds its place`() {
     assertEquals(HomeLook.DEFAULT, HomeLook.decode("""{"hours":"clouds","days":"clouds"}"""))
-    val look = HomeLook(order = moved(HomeBlock.entries, 6, 0), hoursShown = 24, daysShown = 5).show(HomeBlock.Season, false)
+    val look = HomeLook(order = moved(HomeBlock.entries, HomeBlock.entries.indexOf(HomeBlock.Days), 0), hoursShown = 24, daysShown = 5).show(HomeBlock.Season, false)
     assertEquals(look, HomeLook.decode(HomeLook.encode(look)))
     assertEquals(HomeBlock.Days, look.drawn.first())
     assertFalse(HomeBlock.Season in look.drawn)

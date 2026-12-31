@@ -16,7 +16,7 @@ data class GoWarning(val level: String?, val phenomenon: String?, val event: Str
 /** One answer of « J'y vais ou pas ? »: at most « Plutôt oui », never beside an orange or red warning. */
 sealed interface GoAnswer {
   /** The last five are of a mountain ([GoMountain]): its bulletin; that there is none; its weather, its sky or its cold at the top. */
-  enum class Unread { Warnings, Rain, Gusts, Hail, Bulletin, NoBulletin, Top, Sky, Cold }
+  enum class Unread { Warnings, Rain, Gusts, Hail, Bulletin, BulletinTomorrow, NoBulletin, Top, Sky, Cold }
 
   /** The last four are of a mountain. */
   enum class Why { Rain, Storm, Gusts, Hail, Avalanche, Snow, Fog, Cold }

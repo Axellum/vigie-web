@@ -56,27 +56,36 @@ class CoverTest {
   private fun said(f: CoverFigure) = "${f.key} | ${f.value} | ${f.detail}"
 
   @Test
-  fun `the picture is 560 high on the phone of the sketch, less on a lower one, and none is made on a tablet or a phone laid flat`() {
-    val sketch = Cover.size(412f, 892f, 34f, false)!!
+  fun `the picture is 560 high on the phone of the sketch, less on a lower one, wider on a tablet and low on a phone laid flat`() {
+    val sketch = Cover.size(412f, 892f, 34f, false)
     assertEquals(560f, sketch.h, 0.01f)
     assertEquals(560.0, sketch.roomFor(sketch.h).height, 1e-3)
     assertEquals(160.0, sketch.roomFor(sketch.h).sky, 1e-3)
-    val mountain = Cover.size(412f, 892f, 34f, true)!!.let { it.roomFor(it.h) }
+    val mountain = Cover.size(412f, 892f, 34f, true).let { it.roomFor(it.h) }
     assertEquals(110.0, mountain.sky, 1e-3)
     assertEquals(50.0, mountain.foot, 1e-3)
     assertEquals(560.0, mountain.height, 1e-3)
-    assertEquals(440f, Cover.size(360f, 640f, 24f, false)!!.h, 0.01f)
+    assertEquals(440f, Cover.size(360f, 640f, 24f, false).h, 0.01f)
     // a higher status bar gives as much more sky, the drawing keeps its scale
-    val high = Cover.size(412f, 892f, 54f, false)!!
+    val high = Cover.size(412f, 892f, 54f, false)
     assertEquals(580f, high.h, 0.01f)
     assertEquals(560.0 / 560f, high.roomFor(high.h).height / high.h, 1e-3)
-    assertNull(Cover.size(800f, 1280f, 24f, false))
-    assertNull(Cover.size(500f, 400f, 24f, false))
+    // a tablet: as wide as its window, the drawing grown with it
+    val tablet = Cover.size(800f, 1280f, 24f, false)
+    assertTrue(tablet.h in 560f..(1280f * 0.62f))
+    assertTrue(tablet.roomFor(tablet.h).height < tablet.h)
+    assertFalse(tablet.beside)
+    // a phone laid flat: a low picture, its words in two columns; one too narrow for that keeps a single one
+    val flat = Cover.size(892f, 412f, 24f, false)
+    assertTrue(flat.h in 230f..320f)
+    assertTrue(flat.beside)
+    assertTrue(flat.h < 412f)
+    assertFalse(Cover.size(500f, 400f, 24f, false).beside)
   }
 
   @Test
   fun `a picture that grew for its words has more sky, its drawing is the same`() {
-    val size = Cover.size(412f, 892f, 34f, true)!!
+    val size = Cover.size(412f, 892f, 34f, true)
     val grown = size.roomFor(size.h + 40f)
     assertEquals(150.0, grown.sky, 1e-3)
     assertEquals(50.0, grown.foot, 1e-3)
@@ -163,6 +172,17 @@ class CoverTest {
     assertEquals(listOf("−8°", "Ciel clair en haut", "en bas 0°, couvert"), said(SkiCover.weather(h.copy(topCode = 0, footCode = 61), top, foot, true)))
     assertEquals(listOf("−8°", "Couvert en haut", "en bas 0°, orage"), said(SkiCover.weather(h.copy(footCode = 95, footMm = 2.0), top, foot, true)))
     assertEquals(listOf("−8°", "Neige en haut", "en bas 0°, ciel clair"), said(SkiCover.weather(h.copy(topCode = 73, topMm = 1.0, footCode = 0), top, foot, true)))
+  }
+
+  @Test
+  fun `the sky of now at the top is that of the sun itself, an hour to come keeps the day of its hour`() {
+    val at = top.copy(lat = 45.93, lon = 6.85)
+    val clear = hours[0].copy(topMm = 0.0, footMm = 0.0, topCode = 0, footCode = 0, day = true)
+    // Noon, then 17 h 30 in Chamonix in December: the sun is down, in an hour the forecast may still say of the day.
+    val noon = Math.floorDiv(now + offset, 86_400L) * 86_400L + 12 * 3600L - offset
+    assertEquals("Ciel clair", SkiCover.weather(clear.copy(ts = noon), at, foot, false).sky)
+    assertEquals("Nuit claire", SkiCover.weather(clear.copy(ts = noon + 5 * 3600L + 1800L), at, foot, false).sky)
+    assertEquals("Ciel clair", SkiCover.weather(clear.copy(ts = noon + 5 * 3600L + 1800L), at, foot, true).sky)
   }
 
   @Test

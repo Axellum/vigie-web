@@ -49,9 +49,8 @@ internal class CoverGo(val words: GoWords, val spoken: String, val saysDanger: B
 }
 
 /**
- * The Sea page under its cover: the drawing of the beach shown ([place]) at the top of the page, with the [head] of the page over it (given the
- * words of the hour chosen, null: now), the beaches, the weather, the answer ([go], now only) and three figures ([SeaCover]); then, in the card, the
- * [pages] of the app and what [SeaBoardView] has under its drawing, less what the cover says. The one cursor of the ribbon moves both.
+ * The Sea page under its cover: the drawing of the beach shown ([place]) at the top of the page, with the [head] of every page over it (given the
+ * words of the hour chosen, null: now), the beaches, the weather, the answer ([go], now only) and three figures ([SeaCover]); then, in the card, what [SeaBoardView] has under its drawing, less what the cover says. The one cursor of the ribbon moves both.
  * [foot]: what ends the card.
  */
 @Composable
@@ -72,7 +71,6 @@ internal fun SeaCoverPage(
   table: Boolean,
   onHours: (() -> Unit)?,
   head: @Composable (hour: String?) -> Unit,
-  pages: @Composable () -> Unit,
   foot: @Composable ColumnScope.() -> Unit,
 ) {
   val pal = BoardPalette.current
@@ -94,7 +92,7 @@ internal fun SeaCoverPage(
   CoverPage(
     size,
     veil = Cover.veil(ask, lat, lon, mountain = false),
-    picture = { h -> ScenePicture(place, ask, DrawnScenes.aria(place, label), size.w, h, pal, RectangleShape, onFailed, size.roomFor(h)) },
+    picture = { h, room -> ScenePicture(place, ask, DrawnScenes.aria(place, label), size.w, h, pal, RectangleShape, onFailed, room) },
     words = {
       head(label.takeIf { future })
       if (note != null) Text(note, fontSize = fs(13f), fontWeight = FontWeight.Medium)
@@ -102,12 +100,11 @@ internal fun SeaCoverPage(
         Spacer(Modifier.height(8.dp))
         CoverChips(tabs, selected, star, onSelect)
       }
-      CoverWeatherView(weather)
     },
+    weather = { CoverWeatherView(weather) },
     answer = go?.takeIf { !future }?.let { { CoverAnswer(it.words, it.spoken) } },
     figures = { CoverFigures(figures) },
   ) {
-    pages()
     ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
       BoxWithConstraints(Modifier.fillMaxWidth()) {
         val w = maxWidth.value

@@ -57,7 +57,7 @@ internal class SkiReads(
 
 /**
  * The page of a ski area under its cover, as [SeaCoverPage] for a beach: its drawing at the top of the page with the [head], the areas ([chips]), the
- * weather, the answer ([go]) and three figures ([SkiCover]); then in the card the [pages] of the app, its alert, the ribbon, the rest of the hour, the
+ * weather, the answer ([go]) and three figures ([SkiCover]); then in the card its alert, the ribbon, the rest of the hour, the
  * section, folded, and what [SkiBoardView] has under it.
  */
 @Composable
@@ -78,7 +78,6 @@ internal fun SkiCoverPage(
   snowAlert: SnowButton?,
   onBulletin: (String) -> Unit,
   head: @Composable (hour: String?) -> Unit,
-  pages: @Composable () -> Unit,
 ) {
   val pal = BoardPalette.current
   val top = reads.top
@@ -102,20 +101,19 @@ internal fun SkiCoverPage(
   CoverPage(
     size,
     veil = ask?.let { Cover.veil(it, area.lat, area.lon, mountain = true) } ?: Cover.WAITING_VEIL,
-    picture = { high ->
-      ScenePicture(place, ask, DrawnScenes.aria(place, "${MountainSection.whenLabel(h, now, off)} · ${DrawnScenes.mountainWords(h, foot != null)}"), size.w, high, pal, RectangleShape, onFailed, size.roomFor(high))
+    picture = { high, room ->
+      ScenePicture(place, ask, DrawnScenes.aria(place, "${MountainSection.whenLabel(h, now, off)} · ${DrawnScenes.mountainWords(h, foot != null)}"), size.w, high, pal, RectangleShape, onFailed, room)
     },
     words = {
       head(if (future) MountainSection.whenLabel(h, now, off) else null)
       reads.notes.forEach { Text(it, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
       Spacer(Modifier.height(8.dp))
       CoverChips(chips, selected, star, onSelect)
-      CoverWeatherView(said)
     },
+    weather = { CoverWeatherView(said) },
     answer = told?.let { { CoverAnswer(it.words, it.spoken) } },
     figures = { CoverFigures(figures) },
   ) {
-    pages()
     ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
       BoxWithConstraints(Modifier.fillMaxWidth()) {
         val w = maxWidth.value

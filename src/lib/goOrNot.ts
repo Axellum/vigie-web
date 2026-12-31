@@ -42,8 +42,9 @@ export type GoUnknown =
 	| 'rain'
 	| 'gusts'
 	| 'hail'
-	/** A mountain: its bulletin was not read, or is over; there is none; the weather of its top, its sky, its cold. */
+	/** A mountain: its bulletin was not read, or is over; that of tomorrow is not out, or not read yet; there is none; the weather of its top, its sky, its cold. */
 	| 'bulletin'
+	| 'bulletinTomorrow'
 	| 'noBulletin'
 	| 'top'
 	| 'sky'

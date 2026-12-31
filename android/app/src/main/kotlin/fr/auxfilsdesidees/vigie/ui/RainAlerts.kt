@@ -86,14 +86,14 @@ internal fun bellLabel(on: Int): String =
 @Composable
 internal fun HeadBell(on: Int, cover: Boolean = false, onClick: () -> Unit) {
   val label = bellLabel(on)
-  Box(Modifier.size(if (cover) CoverInk.BUTTON.dp else 30.dp)) {
+  Box(Modifier.size(HEAD_ROW.dp)) {
     Box(
       Modifier.matchParentSize().clip(CircleShape).background(if (cover) CoverInk.Button else VigieColors.Ink.copy(alpha = 0.12f)).clickable(role = Role.Button, onClick = onClick).semantics {
         contentDescription = label
       },
       contentAlignment = Alignment.Center,
     ) {
-      Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = if (cover) Color.White else VigieColors.Text, modifier = Modifier.size(if (cover) 20.dp else 18.dp))
+      Icon(painterResource(R.drawable.ic_bell), contentDescription = null, tint = if (cover) Color.White else VigieColors.Text, modifier = Modifier.size(20.dp))
     }
     if (on > 0) {
       Box(

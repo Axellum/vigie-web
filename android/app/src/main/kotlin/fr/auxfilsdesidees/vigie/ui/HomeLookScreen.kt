@@ -64,9 +64,9 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby:
     Pinned({ LookPreview(viewModel, sea, nearby, it) }) {
       BlocksChoice(home.choices.currentPlace, nearby, open)
 
-      // The same for every place, said under the temperature of now: nothing to say it under where no Accueil has that block.
+      // The same for every place, said under the temperature of now.
       LineList {
-        SwitchRow(stringResource(R.string.look_yesterday), look.againstYesterday, enabled = look.showsSomewhere(HomeBlock.Now, layouts), hint = stringResource(R.string.look_yesterday_hint)) {
+        SwitchRow(stringResource(R.string.look_yesterday), look.againstYesterday, hint = stringResource(R.string.look_yesterday_hint)) {
           store.set(look.copy(againstYesterday = it))
         }
       }

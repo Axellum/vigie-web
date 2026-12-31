@@ -570,7 +570,8 @@ class GoBlockTest {
   fun `the bulletin ends while everything else is read again`() {
     val answers = (9..40).associateWith { mountain(snowy(it), snowy(it), bulletin(1, snowy(18)))?.answer }
     assertEquals((9..14).toList(), answers.filterValues { it is GoAnswer.Yes }.keys.toList())
-    for (h in 15..40) assertEquals("$h", unknown(GoAnswer.Unread.Bulletin), answers[h])
+    // While it holds, only that of the day after is wanting; then none is read.
+    for (h in 15..40) assertEquals("$h", unknown(if (h < 18) GoAnswer.Unread.BulletinTomorrow else GoAnswer.Unread.Bulletin), answers[h])
     // That of the evening covers the day after.
     assertTrue(mountain(snowy(20), snowy(20), bulletin(2, snowy(42), from = snowy(16)))?.answer is GoAnswer.Yes)
   }

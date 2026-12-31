@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,18 +71,32 @@ internal fun AskCatalogues(place: Place, followsSpots: Boolean, nearby: NearbyVi
   }
 }
 
-/** What the fourth tab is at [place], from the catalogues read so far. */
+/** What the fourth tab is at a place: its [page], null where there is none; [known]: the catalogues that tell it have answered, or failed to. */
+internal data class FourthTab(val page: NearbyBoard.Fourth?, val known: Boolean)
+
+/** The fourth tab of [place], from the catalogues read so far: a town far from the sea and from the runs has none, rather than an empty page. */
 @Composable
-internal fun fourthOf(place: Place, followsSpots: Boolean, nearby: NearbyViewModel): NearbyBoard.Fourth {
-  val reads by nearby.reads.collectAsStateWithLifecycle()
-  if (followsSpots) return NearbyBoard.Fourth.Sea
-  val beaches = reads[NearbyReader.beaches(nearby.baseUrl, place.lat, place.lon).first].of<Catalogue<NearBeach>>()
-  val areas = reads[NearbyReader.areas(nearby.baseUrl, place.lat, place.lon).first].of<Catalogue<SkiArea>>()
-  return NearbyBoard.fourth(false, beaches?.items, areas?.items)
+internal fun fourthOf(place: Place, followsSpots: Boolean, nearby: NearbyViewModel): FourthTab {
+  val reads = nearby.reads.collectAsStateWithLifecycle()
+  // Read apart: the pages around are not drawn again at each read of a beach or of an area.
+  val tab by
+    remember(place.pointKey, followsSpots, nearby, reads) {
+      derivedStateOf {
+        if (followsSpots) FourthTab(NearbyBoard.Fourth.Sea, true)
+        else {
+          val beaches = reads.value[NearbyReader.beaches(nearby.baseUrl, place.lat, place.lon).first]
+          val areas = reads.value[NearbyReader.areas(nearby.baseUrl, place.lat, place.lon).first]
+          val page = NearbyBoard.fourth(false, beaches.of<Catalogue<NearBeach>>()?.items, areas.of<Catalogue<SkiArea>>()?.items)
+          // « Pistes » waits for the beaches, which come before it: the tab does not change its name under the finger.
+          if (beaches.waiting) FourthTab(null, false) else FourthTab(page, page != null || !areas.waiting)
+        }
+      }
+    }
+  return tab
 }
 
-/** What the page of a cover has from the app around: its head, at the [hour] chosen, and the bar of its pages. */
-internal class CoverFrame(val place: FollowedPlace, val head: @Composable (hour: String?) -> Unit, val pages: @Composable () -> Unit)
+/** What the page of a cover has from the app around: the top of every page, at the hour chosen. */
+internal class CoverFrame(val place: FollowedPlace, val head: @Composable (hour: String?) -> Unit)
 
 /**
  * The page of the fourth tab under the head of the card ([card]): its chips, then the page of the chip chosen. A ski area the app draws has its cover
@@ -106,8 +121,9 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
         var showAll by rememberSaveable(place.pointKey) { mutableStateOf(false) }
         // The beach « J'y vais ou pas ? » answered for, once.
         val askedBeach by nearby.askedBeach.collectAsStateWithLifecycle()
-        LaunchedEffect(askedBeach, items) {
-          if (items.any { it.id == askedBeach }) {
+        val pageShown = LocalPageShown.current
+        LaunchedEffect(askedBeach, items, pageShown) {
+          if (pageShown && items.any { it.id == askedBeach }) {
             selected = askedBeach
             nearby.beachShown()
           }
@@ -193,12 +209,16 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
  * be read again says its age, by the rule of that tab ([DrawnScenes.oldSince]). [placeReadUtc]: when the place of the page was read ([AskAgain]).
  */
 @Composable
-internal fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, placeReadUtc: Long, now: Long): SpotWaves {
+internal fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, placeReadUtc: Long, now: Long): SpotWaves = beach.sites.first().let { wavesOf(it.lat, it.lon, nearby, placeReadUtc, now) }
+
+/** The same for a shore at this point. */
+@Composable
+internal fun wavesOf(lat: Double, lon: Double, nearby: NearbyViewModel, placeReadUtc: Long, now: Long): SpotWaves {
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val spotsAsk = NearbyReader.spots(nearby.baseUrl)
   AskAgain(spotsAsk.first, placeReadUtc, nearby) { nearby.ask(spotsAsk, 24 * 60 * MIN, VigieParser::catalogue) }
   val spots = reads[spotsAsk.first]
-  val spot = spots.of<List<CatalogueSpot>>()?.let { DrawnScenes.spotOfWaves(it, beach) }
+  val spot = spots.of<List<CatalogueSpot>>()?.let { DrawnScenes.spotOfWaves(it, lat, lon) }
   val ask = spot?.let { NearbyReader.spotHours(nearby.baseUrl, it.id) }
   AskAgain(ask?.first, placeReadUtc, nearby) { pulled -> ask?.let { nearby.ask(it, 10 * MIN, BeachParser::spotHours, pulled) } }
   val read = if (ask == null) spots else reads[ask.first]
@@ -240,9 +260,10 @@ private fun SkiPage(
         var listOpen by rememberSaveable(place.pointKey) { mutableStateOf(false) }
         // The area a notification of fresh snow named, once.
         val askedArea by nearby.askedArea.collectAsStateWithLifecycle()
-        LaunchedEffect(askedArea, areas) {
+        val pageShown = LocalPageShown.current
+        LaunchedEffect(askedArea, areas, pageShown) {
           val asked = askedArea ?: return@LaunchedEffect
-          if (areas.any { it.id == asked }) {
+          if (pageShown && areas.any { it.id == asked }) {
             selected = asked
             listOpen = false
             nearby.areaShown()
@@ -294,13 +315,13 @@ private fun SkiPage(
           val notes = skiNotes(reads[topAsk.first], footAsk?.let { reads[it.first] }, reads[avAsk.first], snowAsk?.let { reads[it.first] }, now, (top ?: foot)?.utcOffsetS ?: 0)
           val onBulletin: (String) -> Unit = { url -> openHttpsUri(uri, url) }
           val snowAlert = link?.let { snowButton(it, a) }
-          // An area the app has a drawing for opens on it, once its top is read; the others, and a screen with no room for it, keep their page.
+          // An area the app has a drawing for opens on it, once its top is read; the others keep their page.
           val size = rememberCoverSize(mountain = true)
           val (drawn, undraw) = rememberDrawn(DrawnScenes.mountainOf(a.id) ?: MountainKinds.of(a))
           val hours = remember(top, foot, now) { MountainSection.hours(top, foot, now) }
           val footM = a.footM
           val topM = a.topM
-          if (size != null && drawn != null && top != null && footM != null && topM != null && MountainSection.draws(hours, footM, topM)) {
+          if (drawn != null && top != null && footM != null && topM != null && MountainSection.draws(hours, footM, topM)) {
             SkiCoverPage(
               size,
               drawn,
@@ -318,7 +339,6 @@ private fun SkiPage(
               snowAlert = snowAlert,
               onBulletin = onBulletin,
               head = cover.head,
-              pages = cover.pages,
             )
           } else framed {
             chipsView()

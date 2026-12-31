@@ -54,6 +54,9 @@ import kotlin.math.abs
 /** How far a strip may go past its column, up to the edge of the screen: the margin of a page; none in a sheet, a dialog or a small preview. */
 internal val LocalBleed = compositionLocalOf { 0.dp }
 
+/** How far down the head of a page starts (dp), under a status bar [bar] dp high: the same with a picture under it and without. */
+internal fun headTop(bar: Float): Float = maxOf(bar, 24f) + 2f
+
 /** The ground of a page: the sky under the tint of the cards, the grounds the colours of the boards are made for ([fr.auxfilsdesidees.vigie.ui.board.BoardPalette.grounds]). */
 internal fun Modifier.pageGround(): Modifier =
   background(Brush.verticalGradient(listOf(VigieColors.SkyTop, VigieColors.SkyBottom))).background(VigieColors.Glass)
@@ -61,12 +64,12 @@ internal fun Modifier.pageGround(): Modifier =
 /**
  * The scroll of a page, which passes under the clock and the buttons of the phone: their room is at its two ends, inside the scroll, and
  * what is brought into view (a field touched, the next button of a screen reader) stops clear of them. The keyboard alone stays out of the
- * scroll: a field under it would pass for one in sight. [side]: the margins; [gap]: between two parts; [overFoot]: the page ends over a
+ * scroll: a field under it would pass for one in sight. [side]: the margins; [ends]: at its two ends, [top] at the first one; [gap]: between two parts; [overFoot]: the page ends over a
  * foot, itself clear of the buttons; [cover]: whether the page has one, which takes the room of the clock and that of the margins.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun PageColumn(scroll: ScrollState, modifier: Modifier, side: Dp, ends: Dp, gap: Dp, overFoot: Boolean = false, cover: CoverSlot? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun PageColumn(scroll: ScrollState, modifier: Modifier, side: Dp, ends: Dp, gap: Dp, overFoot: Boolean = false, cover: CoverSlot? = null, top: Dp = ends, content: @Composable ColumnScope.() -> Unit) {
   val density = LocalDensity.current
   val bars = WindowInsets.safeDrawing
   val keyboard = WindowInsets.ime
@@ -80,7 +83,7 @@ internal fun PageColumn(scroll: ScrollState, modifier: Modifier, side: Dp, ends:
     }
   // Read as the page is laid out: the content that has a cover says so just before.
   val room = bars.exclude(keyboard).only(if (overFoot) WindowInsetsSides.Top else WindowInsetsSides.Vertical).asPaddingValues()
-  val margins = remember(cover, room, side, ends) { UnlessCover(cover, room, side, ends) }
+  val margins = remember(cover, room, side, ends, top) { UnlessCover(cover, room, side, ends, top) }
   CompositionLocalProvider(LocalBringIntoViewSpec provides clear) {
     Column(
       modifier.windowInsetsPadding(keyboard.only(WindowInsetsSides.Bottom)).verticalScroll(scroll).padding(margins),
@@ -93,11 +96,11 @@ internal fun PageColumn(scroll: ScrollState, modifier: Modifier, side: Dp, ends:
 }
 
 /** The room of the bars at the two ends of a page with its margins; under a [cover], that of the bar at its foot alone. */
-private class UnlessCover(private val cover: CoverSlot?, private val bars: PaddingValues, private val side: Dp, private val ends: Dp) : PaddingValues {
+private class UnlessCover(private val cover: CoverSlot?, private val bars: PaddingValues, private val side: Dp, private val ends: Dp, private val top: Dp) : PaddingValues {
   private val covered
     get() = cover?.on == true
 
-  override fun calculateTopPadding() = if (covered) 0.dp else bars.calculateTopPadding() + ends
+  override fun calculateTopPadding() = if (covered) 0.dp else bars.calculateTopPadding() + top
 
   override fun calculateBottomPadding() = bars.calculateBottomPadding() + if (covered) 0.dp else ends
 

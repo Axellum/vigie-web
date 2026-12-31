@@ -143,7 +143,7 @@ internal fun DayScreen(viewModel: HomeViewModel, page: DayPage, onBack: () -> Un
       is HomeState.Ready -> {
         val read = readNote(state)
         if (read.ownLine && read.text.isNotEmpty()) Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium)
-        DayView(state, followsSpots = place.spots.isNotEmpty(), day = day, hourUtc = hour) { d, h ->
+        DayView(state, followsSpots = place.spots.isNotEmpty(), day = day, hourUtc = hour, swipes = true) { d, h ->
           day = d
           hour = h
         }
@@ -156,21 +156,23 @@ internal fun DayScreen(viewModel: HomeViewModel, page: DayPage, onBack: () -> Un
  * A day hour by hour, the same on the « Heures » tab and on the page of a day: its date between two arrows, the band of the 14 days,
  * one sentence worked out on the hours drawn, the hour chosen, the frise, then the sun, the moon, the UV and the sunshine of the day.
  * [day] (days since 1970 at the place) null: today; [hourUtc] null: now for today, noon for another day. [onChoose] gives both back.
- * A swipe on the date and the sentence changes the day, never one on the frise, which moves the hour.
+ * [swipes]: on the page of a day a swipe on the date and the sentence changes the day, never one on the frise, which moves the hour; on the
+ * tab it changes the place, as on every other tab.
  */
 @Composable
-internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, hourUtc: Long?, onChoose: (Long, Long?) -> Unit) {
+internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, hourUtc: Long?, swipes: Boolean = false, onChoose: (Long, Long?) -> Unit) {
   val r = readDay(state, state.snapshot.favourite, followsSpots, day, hourUtc)
   val goTo = goToDay(r, onChoose)
   val p = r.p
-  Column(Modifier.daySwipe({ goTo(r.shown - 1) }, { goTo(r.shown + 1) }), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  val swipe = if (swipes) Modifier.daySwipe({ goTo(r.shown - 1) }, { goTo(r.shown + 1) }) else Modifier
+  Column(swipe, verticalArrangement = Arrangement.spacedBy(6.dp)) {
     DayTitle(r.shown, r.days, goTo)
   }
   DayBand(r.days, r.shown, r.today, r.daily, goTo)
   val sentence =
     if (r.isToday) PageWords.nextHours(p, r.now) ?: r.day?.let(Words::daySentence)
     else Words.wholeDay(r.hours.map { it.weather }, r.off, r.day) ?: r.day?.let(Words::daySentence)
-  PageSentence(sentence, Modifier.daySwipe({ goTo(r.shown - 1) }, { goTo(r.shown + 1) }))
+  PageSentence(sentence, swipe)
   CertaintySentence(r.day?.iconUnsure)
   r.knownUtc?.let { t -> LastKnownLine(t.takeIf { it > 0 }?.let { Words.readTime(it, r.vigilNow, r.off) }, inset = 0.dp) }
   DayFrise(r, onChoose) { head, body -> Pinned(head, body) }

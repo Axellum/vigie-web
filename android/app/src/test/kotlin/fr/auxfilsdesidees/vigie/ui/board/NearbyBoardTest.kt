@@ -72,12 +72,13 @@ class NearbyBoardTest {
     )
 
   @Test
-  fun `the fourth tab is Mer where spots are followed, else Plages by the sea, Pistes near an area`() {
+  fun `the fourth tab is Mer where spots are followed, else Plages by the sea, Pistes near an area, none elsewhere`() {
     assertEquals(NearbyBoard.Fourth.Sea, NearbyBoard.fourth(true, listOf(beach(0.5)), listOf(area(1.0))))
     assertEquals(NearbyBoard.Fourth.Beaches, NearbyBoard.fourth(false, listOf(beach(2.9)), listOf(area(1.0))))
     // A beach by a lake, or a sea beach farther than 3 km, does not make it « Plages ».
     assertEquals(NearbyBoard.Fourth.Ski, NearbyBoard.fourth(false, listOf(beach(1.0, sea = false), beach(3.5)), listOf(area(14.0))))
-    assertEquals(NearbyBoard.Fourth.Sea, NearbyBoard.fourth(false, null, null))
+    assertNull(NearbyBoard.fourth(false, listOf(beach(3.5)), emptyList()))
+    assertNull(NearbyBoard.fourth(false, null, null))
   }
 
   @Test

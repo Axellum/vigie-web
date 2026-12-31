@@ -83,7 +83,6 @@
     <string name="credits_places">Places: GeoNames (www.geonames.org), CC BY 4.0, via the Vigie site search and a short list in the app.</string>
     <string name="credits_ski_areas">Ski areas: © OpenStreetMap contributors (ODbL) and IGN (BD TOPO, RGE ALTI, Open Licence).</string>
     <string name="hours_no_spot">No spot followed here: the timeline shows weather only.</string>
-    <string name="sea_none_followed">No spot followed %1$s.</string>
     <string name="sea_choose">Choose spots</string>
     <string name="sea_loading">Loading…</string>
     <string name="sea_unread">Vigie data is not responding at the moment.</string>
@@ -548,7 +547,7 @@
     <string name="look_blocks">What the home page shows</string>
     <string name="look_block_go">Shall I go or not? (beach, mountain, trip)</string>
     <string name="look_block_go_name">Shall I go or not?</string>
-    <string name="look_block_now">Now and its gauges</string>
+    <string name="look_block_now">The gauges of now</string>
     <string name="look_block_sky_band">Sun and moon</string>
     <string name="look_block_rain_hour">Rain of the hour (or storm)</string>
     <string name="look_block_season">Line of the season</string>

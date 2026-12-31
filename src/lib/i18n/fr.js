@@ -2160,6 +2160,7 @@ export default {
 	'go.unread.gusts': 'Vent non lu',
 	'go.unread.hail': 'Grêle non lue',
 	'go.unread.bulletin': 'Bulletin d’avalanche pas lu',
+	'go.unread.bulletinTomorrow': 'Bulletin d’avalanche de demain pas encore connu',
 	'go.unread.noBulletin': 'Pas de bulletin d’avalanche',
 	'go.unread.top': 'Météo du sommet non lue',
 	'go.unread.sky': 'Ciel du sommet non lu',

@@ -45,14 +45,14 @@ object NearbyBoard {
 
   /**
    * « Mer » wherever spots are followed (the author's choice: they stay where they are); else « Plages » by the sea, « Pistes »
-   * near a ski area, « Mer » again elsewhere (its « Choisir des spots »). A catalogue not read yet counts as empty.
+   * near a ski area; null elsewhere, where the tab would have nothing to show. A catalogue not read yet counts as empty.
    */
-  fun fourth(followsSpots: Boolean, beaches: List<NearBeach>?, areas: List<SkiArea>?): Fourth =
+  fun fourth(followsSpots: Boolean, beaches: List<NearBeach>?, areas: List<SkiArea>?): Fourth? =
     when {
       followsSpots -> Fourth.Sea
       beaches.orEmpty().any { it.sea && it.distanceKm <= BEACH_KM } -> Fourth.Beaches
       areas.orEmpty().any { it.distanceKm <= SKI_KM } -> Fourth.Ski
-      else -> Fourth.Sea
+      else -> null
     }
 
   // --------------------------------------------------------------------------------------------------------- words

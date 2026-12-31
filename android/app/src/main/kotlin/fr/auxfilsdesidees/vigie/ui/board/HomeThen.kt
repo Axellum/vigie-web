@@ -15,9 +15,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
@@ -86,18 +88,21 @@ internal class HomeThen(val at: Long, val point: PointNow, val windOfDay: Boolea
   }
 }
 
-/** « Maintenant »: back from the hour chosen to the time it is. */
+/** « Maintenant »: back from the hour chosen to the time it is. [small]: in the thin line of the head, in the colour of its words where [ink] is given. */
 @Composable
-internal fun BackToNow(onNow: () -> Unit) {
+internal fun BackToNow(small: Boolean = false, ink: Color? = null, onNow: () -> Unit) {
   val pal = BoardPalette.current
   val shape = RoundedCornerShape(50)
+  val color = ink ?: pal.accent
   Text(
     stringResource(R.string.lines_now),
-    color = pal.accent,
-    fontSize = fs(14f),
+    color = color,
+    fontSize = fs(if (small) 12f else 14f),
+    lineHeight = if (small) fs(14f) else TextUnit.Unspecified,
     fontWeight = FontWeight.Bold,
     maxLines = 1,
-    modifier = Modifier.clip(shape).border(1.5.dp, pal.accent, shape).clickable(role = Role.Button, onClick = onNow).padding(horizontal = 14.dp, vertical = 8.dp),
+    modifier =
+      Modifier.clip(shape).border(if (small) 1.dp else 1.5.dp, color, shape).clickable(role = Role.Button, onClick = onNow).padding(horizontal = if (small) 9.dp else 14.dp, vertical = if (small) 2.dp else 8.dp),
   )
 }
 

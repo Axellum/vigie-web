@@ -111,22 +111,25 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
  * when null. [extras]: « J'y vais ou pas ? », the blocks of the day and its hours, of the sea and of the mountain; without them the board keeps to the
  * weather ([HomeLook.weatherOnly]). [then]: the hour chosen in the block of the hours, null for now: the weather, its gauges and the sun
  * are those of that hour, and what goes on saying now has the word on it ([StaysNow]). [place]: the place itself, from which the distance of a measured fog is counted; no such line when null.
- * [onTemperature]: what a touch on the temperature of now opens (the « Analyse » view of the place), nothing when null.
+ * [onTemperature]: what a touch on the temperature of now opens (the « Analyse » view of the place), nothing when null. [covered]: the picture over the page
+ * says the weather of now already, the block of now is its gauges.
  */
 @Composable
-internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null, extras: HomeExtras? = null, then: HomeThen? = null, onTemperature: (() -> Unit)? = null) {
+internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null, extras: HomeExtras? = null, then: HomeThen? = null, onTemperature: (() -> Unit)? = null, covered: Boolean = false) {
   val pal = BoardPalette.current
   val kept by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
   val l = (look ?: kept).let { if (extras == null) it.weatherOnly else it }
+  val dials = if (covered && HomeBlock.Now in l.drawn) HomeBoard.gauges(p, now) else emptyList()
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
     Column(verticalArrangement = Arrangement.spacedBy(gapDp(8))) {
-      HomeLook.rows(l.drawn.filter { it.filled || extras?.has(it) == true }).forEach { row ->
+      HomeLook.rows(l.drawn.filter { if (covered && it == HomeBlock.Now) dials.isNotEmpty() else it.filled || extras?.has(it) == true }).forEach { row ->
         val block = row.first()
         key(block) {
           when (block) {
             HomeBlock.Now ->
-              Column(Modifier.holdHeight(remember { intArrayOf(0) }, then != null), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              if (covered) GaugeGrid(then?.gauges(dials) ?: dials, 1f, w, pal)
+              else Column(Modifier.holdHeight(remember { intArrayOf(0) }, then != null), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val gauges = HomeBoard.gauges(p, now)
                 if (then == null) NowBlock(p, now, w, pal, gauges, onTemperature) else NowBlock(then.point, then.at, w, pal, then.gauges(gauges), null)
                 // Nor today against yesterday nor a fog measured now says anything of another hour.
@@ -212,51 +215,6 @@ internal fun toneColour(pal: BoardPalette, key: String): Color =
     "violet" -> pal.violet
     else -> pal.windStep(key) ?: pal.tone(key)
   }
-
-// ---------------------------------------------------------------------------------------------------------------- clock
-
-/**
- * The head of the home page (the card's `clockTop`): the time of the place, which ticks at each minute, and the day under it,
- * « Mardi » over « 1er décembre ». [offsetS]: the place's offset from UTC. [at]: the hour the page shows in place of now, in green,
- * with the button that goes back to now ([onNow]).
- */
-@Composable
-internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier, at: Long? = null, onNow: () -> Unit = {}) {
-  val pal = BoardPalette.current
-  val now by
-    produceState(System.currentTimeMillis() / 1000) {
-      while (true) {
-        val ms = System.currentTimeMillis()
-        delay(60_000 - ms % 60_000 + 50)
-        value = System.currentTimeMillis() / 1000
-      }
-    }
-  val c = HomeBoard.clock(at ?: now, offsetS)
-  val sup = fs(14f * 0.62f)
-  // « 1er décembre », « December 1 » (the card's `clockTop`).
-  val words = HomeBoard.clockDate(c)
-  val date = buildAnnotatedString {
-    append(words.day)
-    if (words.raised.isNotEmpty()) withStyle(SpanStyle(fontSize = sup, baselineShift = BaselineShift(0.5f))) { append(words.raised) }
-    append(words.rest)
-  }
-  Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    Text(
-      c.time,
-      color = if (at != null) pal.accent else pal.text,
-      style = TextStyle(fontSize = fs(40f), fontWeight = FontWeight.Bold, letterSpacing = fs(-1f), lineHeight = 1.em, fontFeatureSettings = "tnum"),
-      maxLines = 1,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-      Text(c.weekday, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.15.em)
-      Text(date, color = pal.t2, fontSize = fs(13f), maxLines = 1, lineHeight = 1.15.em)
-    }
-    if (at != null) {
-      Spacer(Modifier.weight(1f))
-      BackToNow(onNow)
-    }
-  }
-}
 
 // ---------------------------------------------------------------------------------------------------------------- now
 

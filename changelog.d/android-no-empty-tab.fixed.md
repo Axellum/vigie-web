@@ -1,0 +1,1 @@
+- App: a place with no beach followed and no ski area nearby no longer has an empty « Mer » tab.

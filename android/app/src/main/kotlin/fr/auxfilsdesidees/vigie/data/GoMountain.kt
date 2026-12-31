@@ -171,7 +171,11 @@ object GoMountain {
     if (dangers == GoDangers.None) return unknown(GoAnswer.Unread.NoBulletin)
     // One that ends before the hours told, or does not say when, says nothing of all of them; nor does one without its danger.
     val covered = inForce.any { (it.fromUtc ?: Long.MIN_VALUE) <= start && it.untilUtc != null && it.untilUtc >= end }
-    if (!covered || inForce.any { it.level == null }) return unknown(GoAnswer.Unread.Bulletin)
+    if (!covered || inForce.any { it.level == null }) {
+      // The one of today was read and still holds: only that of the day after is wanting, as every afternoon until it comes out.
+      val today = (dangers as? GoDangers.Read)?.bulletins.orEmpty().any { (it.fromUtc ?: Long.MIN_VALUE) <= now && it.untilUtc != null && it.untilUtc > now }
+      return unknown(if (tomorrow && today && inForce.isEmpty()) GoAnswer.Unread.BulletinTomorrow else GoAnswer.Unread.Bulletin)
+    }
 
     if (old) return unknown(GoAnswer.Unread.Top)
     val hours =

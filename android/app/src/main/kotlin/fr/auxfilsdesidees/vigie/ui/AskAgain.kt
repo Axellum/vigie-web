@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -53,3 +54,9 @@ internal fun AskAgain(key: Any?, placeReadUtc: Long, nearby: NearbyViewModel, as
   val before = remember(key) { pulls }
   LaunchedEffect(key, pulls) { if (pulls != before) latest(true) }
 }
+
+/**
+ * Whether the page is that of the place on show, and not one a finger is bringing in or that leaves: what a notification or an answer asked to open (a spot, a
+ * beach, a ski area) is for that one alone, and two places side by side may both have it.
+ */
+internal val LocalPageShown = compositionLocalOf { true }

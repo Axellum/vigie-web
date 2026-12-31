@@ -22,7 +22,7 @@ class HomeLookTest {
     val l = HomeLookStore(Memory()).look.value
     assertEquals(StripStyle.Clouds, l.hours)
     assertEquals(StripStyle.Clouds, l.days)
-    assertEquals(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.SkyBand, HomeBlock.RainHour, HomeBlock.Season, HomeBlock.Hours, HomeBlock.Days), l.drawn)
+    assertEquals(listOf(HomeBlock.Go, HomeBlock.RainHour, HomeBlock.Season, HomeBlock.Hours, HomeBlock.Days, HomeBlock.Now, HomeBlock.SkyBand), l.drawn)
   }
 
   @Test
@@ -31,7 +31,7 @@ class HomeLookTest {
     val l = HomeLook(hours = StripStyle.Classic, days = StripStyle.Clouds, blocks = setOf(HomeBlock.Days, HomeBlock.Now, HomeBlock.Go))
     HomeLookStore(kv).set(l)
     assertEquals(l, HomeLookStore(kv).look.value)
-    assertEquals("""{"hours":"classic","days":"clouds","blocks":["go","now","days"]}""", kv.map.values.single())
+    assertEquals("""{"hours":"classic","days":"clouds","blocks":["go","days","now"]}""", kv.map.values.single())
   }
 
   @Test
@@ -157,9 +157,9 @@ class HomeLookTest {
   @Test
   fun `a block moves among those shown, and those not shown keep their place`() {
     val l = HomeLook().show(HomeBlock.Season, false).show(HomeBlock.Tide, true)
-    assertEquals(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.SkyBand, HomeBlock.RainHour, HomeBlock.Hours, HomeBlock.Days, HomeBlock.Tide), l.drawn)
+    assertEquals(listOf(HomeBlock.Go, HomeBlock.RainHour, HomeBlock.Hours, HomeBlock.Days, HomeBlock.Now, HomeBlock.SkyBand, HomeBlock.Tide), l.drawn)
     val up = l.move(6, 2)
-    assertEquals(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Tide, HomeBlock.SkyBand, HomeBlock.RainHour, HomeBlock.Hours, HomeBlock.Days), up.drawn)
+    assertEquals(listOf(HomeBlock.Go, HomeBlock.RainHour, HomeBlock.Tide, HomeBlock.Hours, HomeBlock.Days, HomeBlock.Now, HomeBlock.SkyBand), up.drawn)
     assertEquals(l.order.indexOf(HomeBlock.Season), up.order.indexOf(HomeBlock.Season))
     assertEquals(l, up.move(2, 6))
   }
@@ -174,6 +174,50 @@ class HomeLookTest {
     }
     assertEquals(HomeLook.DEFAULT, HomeLook.DEFAULT.with(HomeTemplate.Surf.layout).with(HomeTemplate.Weather.layout))
     assertEquals(null, HomeTemplate.of(HomeLook().move(0, 1)))
+  }
+
+  @Test
+  fun `an Accueil ready made of before takes the order of now, one arranged by hand keeps its own`() {
+    // As version 1.8 wrote them, without the version of the order.
+    fun of(blocks: String, order: String) = HomeLook.decode("{\"blocks\":[$blocks],\"order\":[$order]}")
+    val rest = "\"sky_band\",\"rain_hour\",\"season\",\"hours\",\"days\""
+    val weather = of("\"now\",$rest", "\"now\",$rest,\"day_hours\",\"tide\"")
+    assertEquals(HomeLook.DEFAULT.drawn, weather.drawn)
+    assertEquals(HomeTemplate.Weather, HomeTemplate.of(weather))
+    assertEquals(listOf(HomeBlock.Now, HomeBlock.Go, HomeBlock.Hours), of("\"go\",\"now\",\"hours\"", "\"now\",\"go\",$rest").drawn)
+    // Written by this one, the same order is that arranged by hand.
+    val byHand = HomeLook().move(5, 1)
+    assertEquals(byHand.drawn, HomeLook.decode(HomeLook.encode(byHand)).drawn)
+    assertEquals(byHand.layout, HomeLook.decodeLayouts(HomeLook.encodeLayouts(mapOf("a" to byHand.layout))).getValue("a"))
+  }
+
+  @Test
+  fun `without a picture over the page now comes first, whatever the order under one`() {
+    assertEquals(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.SkyBand, HomeBlock.RainHour, HomeBlock.Season, HomeBlock.Hours, HomeBlock.Days), HomeLook().uncovered.drawn)
+    assertEquals(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Surf, HomeBlock.Tide, HomeBlock.Swell, HomeBlock.DayHours), HomeLook().with(HomeTemplate.Surf.layout).uncovered.drawn)
+    // Arranged by hand: the rest stays where it was put.
+    assertEquals(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Hours, HomeBlock.RainHour, HomeBlock.Season, HomeBlock.Days, HomeBlock.SkyBand), HomeLook().move(3, 1).uncovered.drawn)
+    assertEquals(listOf(HomeBlock.Now, HomeBlock.Days, HomeBlock.Go, HomeBlock.RainHour, HomeBlock.Season, HomeBlock.Hours, HomeBlock.SkyBand), HomeLook().move(4, 0).uncovered.drawn)
+    assertEquals(HomeLook().layout.blocks, HomeLook().uncovered.blocks)
+    // A block added stands under now, which nobody moved.
+    val added = HomeLook().move(3, 1).show(HomeBlock.Tide, true)
+    assertEquals(listOf(HomeBlock.Now, HomeBlock.SkyBand, HomeBlock.Tide), added.drawn.takeLast(3))
+    assertEquals(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Hours), added.uncovered.drawn.take(3))
+    // Now itself was put somewhere by hand: it stays there.
+    val byHand = HomeLook().move(5, 2)
+    assertEquals(HomeBlock.Now, byHand.drawn[2])
+    assertEquals(byHand, byHand.uncovered)
+    val before = HomeLook.decode("{\"blocks\":[\"hours\",\"days\",\"now\",\"go\"],\"order\":[\"hours\",\"days\",\"now\",\"go\"]}")
+    assertEquals(listOf(HomeBlock.Hours, HomeBlock.Days, HomeBlock.Now, HomeBlock.Go), before.uncovered.drawn)
+  }
+
+  @Test
+  fun `the sheet of a town on the map has now first, whatever blocks the Accueil has`() {
+    val first = listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.SkyBand)
+    for (look in listOf(HomeLook(), HomeLook().show(HomeBlock.Tide, true)) + HomeTemplate.entries.map { HomeLook().with(it.layout) }) {
+      // The board without the blocks of the sea and of the mountain keeps to the weather once more.
+      assertEquals(first, look.weatherOnly.uncovered.weatherOnly.drawn.take(3))
+    }
   }
 
   @Test
@@ -357,7 +401,7 @@ class HomeLookTest {
   fun `two small tiles that follow each other share a line, a third has its own`() {
     assertEquals(HomeBlock.START.map { listOf(it) }, HomeLook.rows(HomeBlock.START))
     assertEquals(
-      listOf(listOf(HomeBlock.Go), listOf(HomeBlock.Now), listOf(HomeBlock.Freezing, HomeBlock.Avalanches), listOf(HomeBlock.FreshSnow), listOf(HomeBlock.DayHours)),
+      listOf(listOf(HomeBlock.Go), listOf(HomeBlock.Freezing, HomeBlock.Avalanches), listOf(HomeBlock.Now), listOf(HomeBlock.FreshSnow), listOf(HomeBlock.DayHours)),
       HomeLook.rows(HomeTemplate.Mountain.blocks - HomeBlock.DayHours + HomeBlock.FreshSnow + HomeBlock.DayHours),
     )
     assertEquals(

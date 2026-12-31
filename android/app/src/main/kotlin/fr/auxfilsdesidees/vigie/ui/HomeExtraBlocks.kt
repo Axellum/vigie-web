@@ -50,6 +50,7 @@ import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.board.CoverGo
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
+import fr.auxfilsdesidees.vigie.ui.board.HomeCover
 import fr.auxfilsdesidees.vigie.ui.board.HomeExtras
 import fr.auxfilsdesidees.vigie.ui.board.HomeTileView
 import fr.auxfilsdesidees.vigie.ui.board.HomeTiles
@@ -301,10 +302,11 @@ private fun goCards(state: HomeState.Ready, place: FollowedPlace, choices: Choic
  * are those of [chosen], in every block: the tide, the surf, the swell and the 0 °C are those of the hour [then] when it is not now; the
  * water, the avalanches and the snow of the days to come go on saying now. Only what a block or a line of the hours shown needs is read, as often as the Mer and Pistes pages read it: an Accueil without them asks for nothing more than before. A place
  * by the sea without a beach followed offers to choose one; far from the sea or from the mountain, their blocks leave their room.
- * [choices]: every place followed, for the beach answered for from afar.
+ * [choices]: every place followed, for the beach answered for from afar. [drawing]: the picture over the page, which says the answer of what it shows
+ * in place of its card, and only while the page is that of now; that card waits while the picture is not known. [pictured]: who the values of that picture are from, credited with those of the blocks.
  */
 @Composable
-internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: HomeLook, now: Long, chosen: HomeHour, sea: SeaViewModel, nearby: NearbyViewModel, opens: HomeOpens?, choices: Choices, then: Long? = null): Pair<HomeExtras, List<String>> {
+internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: HomeLook, now: Long, chosen: HomeHour, sea: SeaViewModel, nearby: NearbyViewModel, opens: HomeOpens?, choices: Choices, then: Long? = null, drawing: HomeCover.Drawing = HomeCover.Drawing.None, pictured: PictureCredits? = null): Pair<HomeExtras, List<String>> {
   val snap = state.snapshot
   val bySea = BlockFamily.Sea in look.families || BlockFamily.Surf in look.families
   val seaBlocks = look.drawn.filter { it.family == BlockFamily.Sea || it.family == BlockFamily.Surf }
@@ -371,14 +373,17 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
     }
   val openSea = opens?.fourth?.takeIf { spot != null }
   val go = if (HomeBlock.Go in look.drawn) goCards(state, place, choices, now, nearby, look.farBeaches) else GoShown(emptyList())
+  val covered = go.cards.firstOrNull { HomeCover.answers(drawing, it) }
+  val cards = go.cards.filter { it != covered && (it.trip != null || drawing != HomeCover.Drawing.Reading) }
+  val openGo: ((GoBlock.Card) -> Unit)? = opens?.let { o -> { card -> card.trip?.let { o.trip(it, card.leavesUtc) } ?: card.area?.let(o.area) ?: card.followed?.let(o.beach) ?: o.fourth() } }
   // The Pistes page is the fourth one of a place near an area where no beach is followed.
-  val openSki = opens?.fourth?.takeIf { fourthOf(place.place, place.spots.isNotEmpty(), nearby) == NearbyBoard.Fourth.Ski }
+  val openSki = opens?.fourth?.takeIf { fourthOf(place.place, place.spots.isNotEmpty(), nearby).page == NearbyBoard.Fourth.Ski }
 
   val extras =
     HomeExtras(
       has = { block ->
         when {
-          block == HomeBlock.Go -> go.cards.isNotEmpty()
+          block == HomeBlock.Go -> cards.isNotEmpty()
           block == HomeBlock.DayHours -> true
           choose && block == seaBlocks.firstOrNull() -> true
           block == HomeBlock.Swell -> spot != null && (beach == null || SeaBoard.seaTiles(beach, now).isNotEmpty())
@@ -386,12 +391,14 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
         }
       },
       toldTrip = go.trip,
+      covered = covered,
+      open = openGo,
     ) { block, modifier ->
       when {
         // A trip answered for its departure, which it tells, is not « maintenant ».
         block == HomeBlock.Go ->
-          StaysNow(then != null && go.cards.any { it.leavesUtc == null }, modifier) {
-            GoBlockView(go.cards, off, open = opens?.let { o -> { card -> card.trip?.let { o.trip(it, card.leavesUtc) } ?: card.area?.let(o.area) ?: card.followed?.let(o.beach) ?: o.fourth() } })
+          StaysNow(then != null && cards.any { it.leavesUtc == null }, modifier) {
+            GoBlockView(cards, off, open = openGo)
           }
         block == HomeBlock.DayHours ->
           Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -422,7 +429,9 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
   val credits =
     listOfNotNull(
       beach?.let { SeaBoard.credits(it) },
-      area?.takeIf { top != null || foot != null || bulletin != null }?.let { NearbyBoard.skiCredit(bulletin?.attribution, null, (top ?: foot)?.provider) },
+      pictured?.sea,
+      if (top != null || foot != null || bulletin != null || pictured?.mountain == true) NearbyBoard.skiCredit(bulletin?.attribution, pictured?.snow, (top ?: foot)?.provider ?: pictured?.weather) else null,
     )
+      .distinct()
   return extras to credits
 }

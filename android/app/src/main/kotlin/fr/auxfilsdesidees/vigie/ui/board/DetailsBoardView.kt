@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.em
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.WindScale
+import fr.auxfilsdesidees.vigie.ui.CoverInk
 import fr.auxfilsdesidees.vigie.ui.PageSentence
 import fr.auxfilsdesidees.vigie.ui.PageWords
 import fr.auxfilsdesidees.vigie.ui.Units
@@ -73,22 +74,26 @@ import fr.auxfilsdesidees.vigie.ui.windArrow
 
 /**
  * The bar of pages of the Home Assistant card (« Accueil | Détails »), its narrow look: a track, the page shown in the green
- * of the hour. [selected] is the index of the page shown. The app's tabs use it too, in the head of its card.
+ * of the hour. [selected] is the index of the page shown. The app's tabs use it too, at the top of every page. [onPicture]: they are laid on
+ * a cover, dark whatever the theme.
  */
 @Composable
-fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-  val pal = BoardPalette.current
+fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, onPicture: Boolean = false) {
+  val pal = if (onPicture) BoardPalette.Dark else BoardPalette.current
   val track = RoundedCornerShape(12.dp)
   Row(
-    modifier.fillMaxWidth().background(VigieColors.Ink.copy(alpha = 0.04f), track).border(1.5.dp, pal.rule, track).padding(3.dp),
+    modifier.fillMaxWidth()
+      .background(if (onPicture) CoverInk.Track else VigieColors.Ink.copy(alpha = 0.04f), track)
+      .border(1.5.dp, if (onPicture) CoverInk.Edge else pal.rule, track)
+      .padding(3.dp),
     horizontalArrangement = Arrangement.spacedBy(3.dp),
   ) {
     labels.forEachIndexed { i, label ->
       val on = i == selected
       Box(
         Modifier.weight(1f)
-          .height(30.dp)
-          .clip(RoundedCornerShape(8.dp))
+          .height(36.dp)
+          .clip(RoundedCornerShape(9.dp))
           .background(if (on) pal.accent else Color.Transparent)
           .clickable { onSelect(i) }
           .semantics {
@@ -97,7 +102,7 @@ fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
           },
         contentAlignment = Alignment.Center,
       ) {
-        Text(label, color = if (on) pal.onPill else pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = if (on) pal.onPill else if (onPicture) Color.White else pal.t3, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
       }
     }
   }
