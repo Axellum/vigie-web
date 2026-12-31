@@ -15,6 +15,7 @@ import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.ui.CoverFigure
 import fr.auxfilsdesidees.vigie.ui.GoBlock
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnTown
 import fr.auxfilsdesidees.vigie.ui.scene.TownScene
 import org.junit.Assert.assertEquals
@@ -87,6 +88,15 @@ class HomeCoverTest {
     assertEquals(HomeCover.Shore(43.789, -1.405, openSea = true), drawing(shore, followed = read(along), beaches = read(beach)).of().shore)
     assertEquals(HomeCover.Drawing.Reading, drawing(shore, followed = read(along), beaches = reading()))
     assertEquals(HomeCover.Shore(43.69, -1.43, openSea = true, "far", afar = true), drawing(shore, followed = read(along)).of().shore)
+    // A beach the app draws keeps its drawing, with the waves of the spot followed there.
+    val drawn = DrawnScenes.BEACHES.first()
+    val at = Place("Plage", drawn.sites.first().lat, drawn.sites.first().lon)
+    assertEquals(drawn, drawing(at).of().place)
+    assertNull(drawing(at).of().shore?.spot)
+    val both = drawing(at, followed = read(spot.copy(lat = at.lat, lon = at.lon))).of()
+    assertEquals(drawn, both.place)
+    assertEquals("s", both.shore?.spot)
+    assertEquals(drawn, drawing(at, followed = reading()).of().place)
     // A spot followed from far inland is not the landscape of the place.
     assertEquals(city, drawing(nantes, followed = read(spot)).of().place)
   }

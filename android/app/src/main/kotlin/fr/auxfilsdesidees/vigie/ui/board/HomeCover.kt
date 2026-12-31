@@ -66,10 +66,11 @@ internal object HomeCover {
     val lon = place.lon
     if (!NearbyParser.hasBathingSites(lat, lon)) return Drawing.None
     val spot = followed.items?.firstOrNull()?.takeIf { Geo.km(lat, lon, it.lat, it.lon) <= FOLLOWED_KM }
-    DrawnScenes.beachSeen(lat, lon)?.let { return Drawing.Of(it, Shore(it.sites.first().lat, it.sites.first().lon, it.openSea)) }
+    val here = spot?.takeIf { GoOrNot.sameShore(place, it.lat, it.lon) }
+    DrawnScenes.beachSeen(lat, lon)?.let { b -> return Drawing.Of(b, here?.let { Shore(it.lat, it.lon, openSea = true, it.id) } ?: Shore(b.sites.first().lat, b.sites.first().lon, b.openSea)) }
     if (followed.reading) return Drawing.Reading
     fun at(s: CatalogueSpot, afar: Boolean) = Drawing.Of(DrawnScenes.beachAt(s.lat, s.lon) ?: BeachKinds.of(s.name, s.lat, s.lon), Shore(s.lat, s.lon, openSea = true, s.id, afar))
-    if (spot != null && GoOrNot.sameShore(place, spot.lat, spot.lon)) return at(spot, afar = false)
+    if (here != null) return at(here, afar = false)
 
     if (beaches.reading) return Drawing.Reading
     val list = beaches.items.orEmpty().filter { it.sea && it.french }.sortedBy { Geo.km(lat, lon, it.lat, it.lon) }

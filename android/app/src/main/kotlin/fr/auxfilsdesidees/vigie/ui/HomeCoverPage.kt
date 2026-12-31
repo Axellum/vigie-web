@@ -110,9 +110,8 @@ internal fun rememberHomeDrawing(place: FollowedPlace, readUtc: Long, sea: SeaVi
   val beaches by sea.beaches.collectAsStateWithLifecycle()
 
   val spot = place.spots.firstOrNull()
-  val readAt = remember(place.key) { readUtc }
-  LaunchedEffect(spot, readUtc) { if (spot != null) sea.ask(spot, if (readUtc == readAt) 10 * MIN else MIN) }
   val read = spot?.let { beaches[it] }
+  LaunchedEffect(spot, readUtc) { if (spot != null) sea.ask(spot, if (read?.failed == true) MIN else 10 * MIN) }
   val stands = read?.beach?.spot
   val lat = stands?.lat
   val lon = stands?.lon
@@ -144,8 +143,8 @@ internal fun rememberHomeDrawing(place: FollowedPlace, readUtc: Long, sea: SeaVi
         townKnown = town != null,
       )
     }
-  // A followed spot settles it: nothing of what is around is asked for it.
-  val asks = !followed.reading && drawing.let { it !is HomeCover.Drawing.Of || it.shore?.spot == null }
+  // A spot followed there settles it: nothing of what is around is asked for it. One along the coast does not: the place may be at a beach of its own.
+  val asks = !followed.reading && drawing.let { it !is HomeCover.Drawing.Of || it.shore?.spot == null || it.shore.afar }
   LaunchedEffect(at.pointKey, asks, readUtc) {
     if (!asks) return@LaunchedEffect
     nearby.ask(beachesAsk, 24 * 60 * MIN, NearbyParser::beaches)

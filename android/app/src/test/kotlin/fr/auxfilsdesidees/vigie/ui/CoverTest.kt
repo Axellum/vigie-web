@@ -175,6 +175,17 @@ class CoverTest {
   }
 
   @Test
+  fun `the sky of now at the top is that of the sun itself, an hour to come keeps the day of its hour`() {
+    val at = top.copy(lat = 45.93, lon = 6.85)
+    val clear = hours[0].copy(topMm = 0.0, footMm = 0.0, topCode = 0, footCode = 0, day = true)
+    // Noon, then 17 h 30 in Chamonix in December: the sun is down, in an hour the forecast may still say of the day.
+    val noon = Math.floorDiv(now + offset, 86_400L) * 86_400L + 12 * 3600L - offset
+    assertEquals("Ciel clair", SkiCover.weather(clear.copy(ts = noon), at, foot, false).sky)
+    assertEquals("Nuit claire", SkiCover.weather(clear.copy(ts = noon + 5 * 3600L + 1800L), at, foot, false).sky)
+    assertEquals("Ciel clair", SkiCover.weather(clear.copy(ts = noon + 5 * 3600L + 1800L), at, foot, true).sky)
+  }
+
+  @Test
   fun `a storm is told before the snow it brings, and snow is not said of the top alone where the foot is not known`() {
     val h = hours[2]
     assertEquals("Orage", SkiCover.weather(h.copy(topCode = 95), top, foot, true).sky)

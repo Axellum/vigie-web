@@ -30,11 +30,13 @@ internal object SkiCover {
     val code = DrawnScenes.skyCode(h, atFoot = false)
     val storm = SceneWeather.storms(code)
     val falls = ends.top?.takeUnless { storm }?.let(MountainSection::word)
-    val sky = Words.weatherAt(code, h.day)
+    // Now, the sun itself: the hour it sets in is one of the day to its end, over a drawing already in the dark.
+    val day = if (!future && top.lat != null && top.lon != null) HomeBoard.sunUp(top.lat, top.lon, h.ts) else h.day
+    val sky = Words.weatherAt(code, day)
     // The drawing has the sky of the village: its storm, or its dry sky where the top has another, are said too.
     val footCode = DrawnScenes.skyCode(h, atFoot = true)
     val village =
-      Words.weatherAt(footCode, h.day)?.takeIf {
+      Words.weatherAt(footCode, day)?.takeIf {
         footC != null && if (SceneWeather.storms(footCode)) !storm else ends.footKnown && ends.foot == null && (falls != null || sky != null && it != sky)
       }
     val below = ends.foot?.takeIf { village == null }?.let(MountainSection::word)
@@ -49,7 +51,7 @@ internal object SkiCover {
             below?.replaceFirstChar { it.lowercaseChar() }?.let { Lang.pick(" et $it", " and $it") to false },
             village?.replaceFirstChar { it.lowercaseChar() }?.let { ", $it" to false },
           )
-    return CoverWeather(topC?.let { Units.deg(it) }, HomeBoard.wmoKind(code)?.let { HomeBoard.atNight(it, h.day) }, if (up && said != null) Lang.pick("$said en haut", "$said up high") else said, under)
+    return CoverWeather(topC?.let { Units.deg(it) }, HomeBoard.wmoKind(code)?.let { HomeBoard.atNight(it, day) }, if (up && said != null) Lang.pick("$said en haut", "$said up high") else said, under)
   }
 
   /** The snow on the ground at the top, the snow of tomorrow there and the wind of the hour; the 0 °C where one of them is not known. */

@@ -199,6 +199,10 @@ class HomeLookTest {
     assertEquals(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Hours, HomeBlock.RainHour, HomeBlock.Season, HomeBlock.Days, HomeBlock.SkyBand), HomeLook().move(3, 1).uncovered.drawn)
     assertEquals(listOf(HomeBlock.Now, HomeBlock.Days, HomeBlock.Go, HomeBlock.RainHour, HomeBlock.Season, HomeBlock.Hours, HomeBlock.SkyBand), HomeLook().move(4, 0).uncovered.drawn)
     assertEquals(HomeLook().layout.blocks, HomeLook().uncovered.blocks)
+    // A block added stands under now, which nobody moved.
+    val added = HomeLook().move(3, 1).show(HomeBlock.Tide, true)
+    assertEquals(listOf(HomeBlock.Now, HomeBlock.SkyBand, HomeBlock.Tide), added.drawn.takeLast(3))
+    assertEquals(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Hours), added.uncovered.drawn.take(3))
     // Now itself was put somewhere by hand: it stays there.
     val byHand = HomeLook().move(5, 2)
     assertEquals(HomeBlock.Now, byHand.drawn[2])
