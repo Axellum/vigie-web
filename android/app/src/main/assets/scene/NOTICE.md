@@ -1,19 +1,6 @@
-# The mountains and the beaches drawn in the app
+# The places drawn in the app
 
-The site's files, copied as they are from `src/lib/scene/data/` (the mountains) and `src/lib/scene/coasts/` (the beaches): how each was made and what it holds is in the notice beside the originals. A test keeps the copies equal to them.
+The site's files, copied as they are. A test keeps the copies equal to them.
 
-| File                                                                                                          | What                                                             | Source                                                                 | Licence                               |
-| ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------- |
-| `alpe-d-huez.bin`, `avoriaz.bin`, `chamonix.bin`, `gavarnie.bin`, `gresse-en-vercors.bin`, `la-bresse.bin`, `la-clusaz.bin`, `la-grave.bin`, `la-mongie.bin`, `le-lioran.bin`, `mont-dore.bin` and `tignes.bin` | Ridges, faces, altitudes, forest                                 | IGN, RGE ALTI® and CoSIA, read in December 2026                        | Licence Ouverte 2.0 (Etalab)          |
-| `gavarnie.bin`                                                                                                | Waterfall                                                        | IGN, BD TOPO®                                                          | Licence Ouverte 2.0 (Etalab)          |
-| `la-clusaz.bin`                                                                                               | Ski runs                                                         | © OpenStreetMap contributors, extract of December 2026                 | Open Database License (ODbL) 1.0      |
-| `biarritz.bin`, `cassis.bin`, `collioure.bin`, `conche.bin`, `deauville.bin`, `envau.bin`, `etretat.bin`, `hossegor.bin`, `luz.bin`, `nice.bin`, `palombaggia.bin`, `pilat.bin`, `sables.bin`, `saintmalo.bin`, `stguirec.bin` and `wissant.bin`                                                                                                 | Land, roofs, trees, their cover, the lighthouses, the sand colour | IGN, RGE ALTI®, LiDAR HD, CoSIA, BD TOPO®, BD ORTHO®, in December 2026 | Licence Ouverte 2.0 (Etalab)          |
-| `biarritz.bin`, `collioure.bin`, `conche.bin`, `deauville.bin`, `envau.bin`, `etretat.bin`, `hossegor.bin`, `luz.bin`, `nice.bin`, `palombaggia.bin`, `pilat.bin`, `sables.bin`, `saintmalo.bin`, `stguirec.bin` and `wissant.bin`                                                                                                 | Relief farther than 16 km                                        | SRTM3 (NASA and NGA), as served by the IGN                             | NASA asks to be cited: see the notice |
-
-The runs, projected on the drawing, are offered under the ODbL 1.0 too: <https://opendatacommons.org/licenses/odbl/1-0/>. The far relief: NASA JPL (2013), NASA Shuttle Radar Topography Mission Global 3 arc second, <https://doi.org/10.5067/MEASURES/SRTM/SRTMGL3.003>.
-
-Cassis is composed by hand: `cassis.bin` holds the line of the shore and the lighthouses, no outline of the land, so its page credits no relief.
-
-## The made-up places
-
-`kinds/` holds the site's eight landscapes of no place in particular, copied as they are from `src/lib/scene/kinds/`: the beaches `sand.bin`, `cliff.bin`, `cove.bin`, `town.bin` and `tropical.bin`, the mountains `high.bin`, `forest.bin` and `gentle.bin`. Nothing in them comes from a map, a survey or a photograph, so there is no source to credit: the page says that the drawing is made up. How they were made is in the notice beside the originals. A test keeps the copies equal to them.
+- `place/`: the real places, copied from `src/lib/scene/place/views/`. Their sources and their licence are in `place/NOTICE.md`.
+- `kinds/`: the landscapes of no place in particular, copied from `src/lib/scene/kinds/`: the beaches `sand.bin`, `cliff.bin`, `cove.bin` and `town.bin`, the mountains `high.bin`, `forest.bin` and `gentle.bin`. Nothing in them comes from a map, a survey or a photograph, so there is no source to credit: the page says that the drawing is made up. How they were made is in the notice beside the originals.

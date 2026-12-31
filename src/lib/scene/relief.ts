@@ -1,23 +1,13 @@
-// A real mountain as its village sees it, from the IGN's relief worked out beforehand (`data/*.bin`): planes from the nearest to
-// the farthest, each with its ridge and, for every quarter of a degree, the altitude, the way the ground faces, its distance and
-// its forest. The snow, the light and the mist are laid here, for the hour asked: nothing of them is in the file.
-// Two steps, both without a canvas so that a worker can do them ($lib/scene/reliefWorker): the shape of the view, once; then its
-// colours, once an hour.
+// A made-up mountain, its relief worked out beforehand (`kinds/`): planes from the nearest to the farthest, each with its ridge and,
+// for every quarter of a degree, the altitude, the way the ground faces, its distance and its forest. The snow, the light and the mist
+// are laid here, for the hour asked: nothing of them is in the file. Two steps, both without a canvas so that a worker can do them
+// (`reliefWorker.ts`): the shape of the view, once; then its colours, once an hour.
 import { HEIGHT, chance, clamp, lerp, rgb } from './paint';
 import type { MountainColours, Position } from './light';
 
 /** The height the eye looks at, in points. */
 export const EYE_Y = 300;
 
-/** A run seen from the village: its distance (m), then its points: to the right of the view, above the eye (points), altitude (m). */
-export type Run = [distanceM: number, points: [right: number, up: number, altitudeM: number][]];
-export interface Landmark {
-	kind: 'needle' | 'cable' | 'waterfall' | 'observatory';
-	azimuth: number;
-	/** Degrees above the eye; `down` is the foot of a waterfall. */
-	up: number;
-	down?: number;
-}
 interface Plane {
 	nearM: number;
 	first: number;
@@ -44,8 +34,6 @@ export interface Mountain {
 	ridgeStep: number;
 	faceStep: number;
 	lowest: number;
-	landmarks: Landmark[];
-	runs: Run[];
 	planes: Plane[];
 	/** How steep the ground must be to be bare rock on this mountain (the upward share of its slope). */
 	steep: number;
@@ -53,8 +41,7 @@ export interface Mountain {
 	lowM: number;
 	highM: number;
 }
-type Header = Omit<Mountain, 'planes' | 'steep' | 'lowM' | 'highM' | 'runs'> & {
-	runs?: Run[];
+type Header = Omit<Mountain, 'planes' | 'steep' | 'lowM' | 'highM'> & {
 	planes: [number, number, number, number, number, number, number, number][];
 };
 
@@ -67,11 +54,7 @@ export function readMountain(file: ArrayBuffer): Mountain {
 	const view = new DataView(file),
 		bytes = new Uint8Array(file);
 	let p = 4 + view.getUint32(0, true);
-	const {
-		planes: heads,
-		runs = [],
-		...head
-	} = JSON.parse(new TextDecoder().decode(bytes.subarray(4, p))) as Header;
+	const { planes: heads, ...head } = JSON.parse(new TextDecoder().decode(bytes.subarray(4, p))) as Header;
 	const planes = heads.map(([nearM, , first, count, column0, columns, row0, rows]): Plane => {
 		const ridge = new Float32Array(count);
 		let sum = 0;
@@ -110,7 +93,6 @@ export function readMountain(file: ArrayBuffer): Mountain {
 	altitudes.sort(byValue);
 	return {
 		...head,
-		runs,
 		planes,
 		steep: slopes.length ? at(slopes, 0.2) : 0.6,
 		lowM: at(altitudes, 0.05),
@@ -157,17 +139,6 @@ export function seenAt(seen: [altitude: number, up: number][], altitude: number)
 	if (i === 0) return seen[0][1];
 	const [[from, a], [to, b]] = [seen[i - 1], seen[i]];
 	return lerp(a, b, (altitude - from) / (to - from));
-}
-
-/** The height, in the scene, of the highest ridge at an abscissa. */
-export function ridgeAt(m: Mountain, W: number, x: number): number {
-	const a = m.azimuth + (x - W / 2) / m.pxPerDeg;
-	let top = -90;
-	for (const p of m.planes) {
-		const i = Math.round((a - m.from) / m.ridgeStep) - p.first;
-		if (i >= 0 && i < p.ridge.length) top = Math.max(top, p.ridge[i]);
-	}
-	return EYE_Y - top * m.pxPerDeg;
 }
 
 // --- the two loops below go through every pixel: plain numbers only

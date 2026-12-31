@@ -48,7 +48,478 @@
 			"snowFromM": 1900
 		}
 	],
+	"beaches": [
+		{
+			"file": "hossegor",
+			"subject": { "fr": "La plage d’Hossegor", "en": "The beach of Hossegor" }
+		},
+		{
+			"file": "biarritz",
+			"subject": { "fr": "La Grande Plage de Biarritz", "en": "The Grande Plage of Biarritz" }
+		},
+		{
+			"file": "pilat",
+			"subject": { "fr": "La dune du Pilat", "en": "The Dune of Pilat" }
+		},
+		{
+			"file": "etretat",
+			"subject": { "fr": "Les falaises d’Étretat", "en": "The cliffs of Étretat" }
+		},
+		{
+			"file": "stguirec",
+			"subject": { "fr": "L’anse de Saint-Guirec", "en": "The cove of Saint-Guirec" }
+		},
+		{
+			"file": "sables",
+			"subject": { "fr": "La Grande Plage des Sables-d’Olonne", "en": "The Grande Plage of Les Sables-d’Olonne" }
+		},
+		{
+			"file": "envau",
+			"subject": { "fr": "La calanque d’En-Vau", "en": "The Calanque d’En-Vau" }
+		},
+		{
+			"file": "palombaggia",
+			"subject": { "fr": "La plage de Palombaggia", "en": "Palombaggia beach" }
+		},
+		{
+			"file": "saintmalo",
+			"subject": { "fr": "Les remparts de Saint-Malo", "en": "The ramparts of Saint-Malo" }
+		},
+		{
+			"file": "deauville",
+			"subject": { "fr": "La plage de Deauville", "en": "The beach of Deauville" }
+		},
+		{
+			"file": "wissant",
+			"subject": { "fr": "Le cap Blanc-Nez, vu de Wissant", "en": "Cap Blanc-Nez, seen from Wissant" }
+		},
+		{
+			"file": "conche",
+			"subject": { "fr": "La Conche des Baleines, sur l’île de Ré", "en": "The Conche des Baleines, on the Île de Ré" }
+		},
+		{
+			"file": "luz",
+			"subject": { "fr": "La baie de Saint-Jean-de-Luz", "en": "The bay of Saint-Jean-de-Luz" }
+		},
+		{
+			"file": "collioure",
+			"subject": { "fr": "Le clocher de Collioure", "en": "The bell tower of Collioure" }
+		},
+		{
+			"file": "cassis",
+			"subject": { "fr": "Le cap Canaille, à Cassis", "en": "Cap Canaille, at Cassis" }
+		},
+		{
+			"file": "nice",
+			"subject": { "fr": "La baie des Anges, à Nice", "en": "The Baie des Anges, in Nice" }
+		},
+		{
+			"file": "baule",
+			"subject": { "fr": "La baie de La Baule", "en": "The bay of La Baule" }
+		},
+		{
+			"file": "arcachon",
+			"subject": { "fr": "La jetée Thiers, à Arcachon", "en": "The Thiers pier, in Arcachon" }
+		},
+		{
+			"file": "cannes",
+			"subject": { "fr": "La Croisette, à Cannes", "en": "La Croisette, in Cannes" }
+		},
+		{
+			"file": "pampelonne",
+			"subject": { "fr": "La plage de Pampelonne", "en": "Pampelonne beach" }
+		},
+		{
+			"file": "argeles",
+			"subject": { "fr": "Les Albères, vues d’Argelès", "en": "The Albères, seen from Argelès" }
+		},
+		{
+			"file": "dinard",
+			"subject": { "fr": "La plage de l’Écluse, à Dinard", "en": "The Plage de l’Écluse, in Dinard" }
+		},
+		{
+			"file": "touquet",
+			"subject": { "fr": "La plage du Touquet", "en": "The beach of Le Touquet" }
+		},
+		{
+			"file": "salines",
+			"subject": { "fr": "La Grande Anse des Salines", "en": "The Grande Anse des Salines" }
+		},
+		{
+			"file": "boucan",
+			"subject": { "fr": "Boucan Canot", "en": "Boucan Canot" }
+		},
+		{
+			"file": "calvi",
+			"subject": { "fr": "La citadelle de Calvi", "en": "The citadel of Calvi" }
+		}
+	],
+	"mountains": [
+		{
+			"areas": [ "ski-brevent-flegere-chamonix-b29b", "ski-aiguille-du-midi-chamonix-5b6c" ],
+			"file": "chamonix",
+			"subject": { "fr": "Le mont Blanc", "en": "Mont Blanc" },
+			"villageM": 1035
+		},
+		{
+			"areas": [ "ski-la-grave-bc6c" ],
+			"file": "la-grave",
+			"subject": { "fr": "La Meije", "en": "La Meije" },
+			"villageM": 1870
+		},
+		{
+			"areas": [ "ski-la-clusaz-74f9" ],
+			"file": "la-clusaz",
+			"subject": { "fr": "La chaîne des Aravis", "en": "The Aravis range" },
+			"villageM": 1040
+		},
+		{
+			"areas": [ "ski-gavarnie-gedre-ec30" ],
+			"file": "gavarnie",
+			"subject": { "fr": "Le cirque de Gavarnie", "en": "The cirque of Gavarnie" },
+			"villageM": 1365
+		},
+		{
+			"areas": [ "ski-gresse-en-vercors-c3db" ],
+			"file": "gresse-en-vercors",
+			"subject": { "fr": "Le mont Aiguille", "en": "Mont Aiguille" },
+			"villageM": 1205
+		},
+		{
+			"areas": [ "ski-le-grand-sancy-6945" ],
+			"file": "mont-dore",
+			"subject": { "fr": "Le puy de Sancy", "en": "Puy de Sancy" },
+			"villageM": 1050
+		},
+		{
+			"areas": [ "ski-grand-tourmalet-2f2a" ],
+			"file": "la-mongie",
+			"subject": { "fr": "Le pic du Midi", "en": "Pic du Midi" },
+			"villageM": 1800
+		},
+		{
+			"areas": [ "ski-avoriaz-b83a" ],
+			"file": "avoriaz",
+			"subject": { "fr": "Les Hauts-Forts", "en": "Les Hauts-Forts" },
+			"villageM": 1800
+		},
+		{
+			"areas": [ "ski-tignes-val-d-isere-7747" ],
+			"file": "tignes",
+			"subject": { "fr": "La Grande Motte", "en": "La Grande Motte" },
+			"villageM": 2100
+		},
+		{
+			"areas": [ "ski-alpe-d-huez-grand-domaine-fd9f" ],
+			"file": "alpe-d-huez",
+			"subject": { "fr": "Les Grandes Rousses", "en": "The Grandes Rousses" },
+			"villageM": 1860
+		},
+		{
+			"areas": [ "ski-le-lioran-69b4" ],
+			"file": "le-lioran",
+			"subject": { "fr": "Le puy Griou", "en": "Puy Griou" },
+			"villageM": 1160
+		},
+		{
+			"areas": [ "ski-la-bresse-hohneck-2812" ],
+			"file": "la-bresse",
+			"subject": { "fr": "Le Hohneck", "en": "The Hohneck" },
+			"villageM": 900
+		},
+		{
+			"areas": [ "ski-la-plagne-6f35" ],
+			"file": "la-plagne",
+			"subject": { "fr": "Le sommet de Bellecôte", "en": "The Sommet de Bellecôte" },
+			"villageM": 1970
+		},
+		{
+			"areas": [ "ski-les-arcs-peisey-vallandry-5161" ],
+			"file": "les-arcs",
+			"subject": { "fr": "L’aiguille Rouge", "en": "The Aiguille Rouge" },
+			"villageM": 1800
+		},
+		{
+			"areas": [ "ski-val-thorens-c7bc" ],
+			"file": "val-thorens",
+			"subject": { "fr": "L’aiguille de Péclet", "en": "The Aiguille de Péclet" },
+			"villageM": 2300
+		},
+		{
+			"areas": [ "ski-les-3-vallees-e0f4" ],
+			"file": "courchevel",
+			"subject": { "fr": "La Saulire", "en": "La Saulire" },
+			"villageM": 1750
+		},
+		{
+			"areas": [ "ski-les-deux-alpes-ec45" ],
+			"file": "les-deux-alpes",
+			"subject": { "fr": "La roche de la Muzelle", "en": "The Roche de la Muzelle" },
+			"villageM": 1850
+		},
+		{
+			"areas": [ "ski-serre-chevalier-3bc2" ],
+			"file": "serre-chevalier",
+			"subject": { "fr": "Le Grand Aréa", "en": "The Grand Aréa" },
+			"villageM": 1400
+		},
+		{
+			"areas": [ "ski-font-romeu-pyrenees-2000-3859" ],
+			"file": "font-romeu",
+			"subject": { "fr": "Le Cambre d’Aze", "en": "The Cambre d’Aze" },
+			"villageM": 1800
+		},
+		{
+			"areas": [ "ski-domaine-de-saint-lary-6f5e" ],
+			"file": "saint-lary",
+			"subject": { "fr": "Le pic de l’Arbizon", "en": "The Pic de l’Arbizon" },
+			"villageM": 830
+		},
+		{
+			"areas": [ "ski-metabief-2915" ],
+			"file": "metabief",
+			"subject": { "fr": "Le mont d’Or", "en": "The Mont d’Or" },
+			"villageM": 1000
+		},
+		{
+			"areas": [ "ski-station-de-ski-de-super-besse-b8b6" ],
+			"file": "super-besse",
+			"subject": { "fr": "Le puy Ferrand", "en": "Puy Ferrand" },
+			"villageM": 1350
+		}
+	],
 	"places": [
+		{
+			"name": "calvi",
+			"style": { "seed": 12, "town": { "walls": [ "#f0d9b5", "#e8c08e", "#f3e6cf", "#dfa67c", "#f6eede", "#e9cfa4", "#d9b48f" ], "roofs": [ "#c8714a", "#b8623f", "#d58358", "#a95a41" ], "shade": "#5b6a8c" }, "tones": { "rockLit": "#ecd3ac", "rockShade": "#8b8494", "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 87, 11, 678, 387, 3 ],
+			"village": 19,
+			"seen": [ 290.681, 241.466, 194.846, 185.005 ],
+			"houses": [ 3774, 5741043.8, 59941, 1740369.9, 727009 ],
+			"forest": { "count": 674, "some": [ [ 25.2, 184.8, 3, 6, 1347 ] ] },
+			"surf": { "edges": [ [ 14, 215.727 ], [ 403, 3555.514 ], [ 18, 547.579 ] ], "glints": [ 170, 132849.936 ] },
+			"hours": [ { "mean": [ 67.3, 94.864, 91.162, 136.52 ] }, { "mean": [ 84.517, 58.447, 68.166, 136.52 ] }, { "mean": [ 16.909, 29.205, 49.589, 136.52 ] }, { "mean": [ 56.672, 67.4, 70.51, 136.52 ] } ]
+		},
+		{
+			"name": "arcachon",
+			"style": { "seed": 5, "town": { "walls": [ "#f4ead8", "#f7f2e8", "#e9d3b4", "#efe0c6", "#fbf8f1", "#d9b99a" ], "roofs": [ "#c4714d", "#b3644a", "#cf8259", "#8d8a90", "#a86047" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 33, 11, 900, 387, 3 ],
+			"village": 4,
+			"seen": [ 280.314, 263.525, 246.737, 224.353 ],
+			"houses": [ 5341, 7780791.7, 86972, 1233618.9, 705440 ],
+			"forest": { "count": 1158, "some": [ [ 46.074, 188.708, 2.63, 5, 3007.545 ] ] },
+			"surf": { "edges": [ [ 115, 247.068 ], [ 15, 79.679 ], [ 32, 316.664 ] ], "glints": [ 170, 134520.409 ] },
+			"hours": [ { "mean": [ 90.43, 100.758, 90.745, 136.224 ] }, { "mean": [ 84.271, 63.293, 68.983, 136.224 ] }, { "mean": [ 18.202, 29.133, 48.834, 136.224 ] }, { "mean": [ 58.246, 67.744, 70.65, 136.224 ] } ]
+		},
+		{
+			"name": "baule",
+			"style": { "seed": 9, "town": { "walls": [ "#fbf8f1", "#f7f1e6", "#efe6d6", "#f3ead9", "#e8dcc6" ], "roofs": [ "#6b7685", "#7d8590", "#b9714f", "#cfc8be", "#5e6a7a" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 45, 12, 900, 467, 1 ],
+			"village": 7,
+			"seen": [ 281.839, 257.773, 233.707, 201.62 ],
+			"houses": [ 5375, 7205548.9, 84034, 1243179.7, 891567 ],
+			"forest": { "count": 1658, "some": [ [ 85.319, 188.169, 3.293, 5, 2889.618 ] ] },
+			"surf": { "edges": [ [ 132, 459.393 ] ], "glints": [ 170, 139872.642 ] },
+			"hours": [ { "mean": [ 88.571, 101.727, 93.859, 136.474 ] }, { "mean": [ 85.142, 62.945, 69.543, 136.474 ] }, { "mean": [ 21.321, 32.964, 53.322, 136.474 ] }, { "mean": [ 58.323, 68.822, 72.348, 136.474 ] } ]
+		},
+		{
+			"name": "cannes",
+			"style": { "seed": 14, "town": { "walls": [ "#f7f1e6", "#fbf8f1", "#efe3cf", "#f4ead8", "#e6d3b6", "#fdfbf6" ], "roofs": [ "#cfc4b8", "#c97a55", "#b96a48", "#d9d2c8", "#d58e66" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "rockLit": "#e2a47e", "rockShade": "#8d6f78" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 2, 944, 12, 899, 210, 3 ],
+			"village": 4,
+			"seen": [ 287.747, 178.296, 166.4, 166.4 ],
+			"houses": [ 5421, 16049747.5, 93273, 4906143.9, 777834 ],
+			"forest": { "count": 781, "some": [ [ 620.178, 174.185, 2.847, 5, 2562.861 ] ] },
+			"surf": { "edges": [ [ 28, 373.392 ], [ 36, 509.273 ], [ 406, 4815.94 ] ], "glints": [ 170, 67898.545 ] },
+			"hours": [ { "mean": [ 94.529, 112.257, 104.315, 146.528 ] }, { "mean": [ 99.907, 68.383, 71.962, 146.528 ] }, { "mean": [ 20.425, 33.236, 55.537, 146.528 ] }, { "mean": [ 65.543, 75.174, 78.987, 146.528 ] } ]
+		},
+		{
+			"name": "pampelonne",
+			"style": { "seed": 17, "town": { "walls": [ "#f0d9b5", "#e8c08e", "#f3e6cf", "#dfa67c", "#f6eede", "#e9cfa4", "#d9b48f" ], "roofs": [ "#c8714a", "#b8623f", "#d58358", "#a95a41" ], "shade": "#5b6a8c" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#a6e6d8", "sea": "#38b2c4" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 192, 11, 233, 389, 1 ],
+			"village": 4,
+			"seen": [ 286.502, 186.811, 181.574, 181.574 ],
+			"houses": [ 1319, 3507614.1, 20069, 311790.3, 351391 ],
+			"forest": { "count": 1654, "some": [ [ 311.94, 191.521, 2.678, 5, 3258.035 ] ] },
+			"surf": { "edges": [ [ 136, 392.028 ] ], "glints": [ 170, 69360.094 ] },
+			"hours": [ { "mean": [ 76.914, 100.885, 91.185, 140.763 ] }, { "mean": [ 86.509, 64.466, 71.914, 140.763 ] }, { "mean": [ 18.559, 31.135, 52.022, 140.763 ] }, { "mean": [ 59.774, 72.129, 73.744, 140.763 ] } ]
+		},
+		{
+			"name": "argeles",
+			"style": { "seed": 19, "town": { "walls": [ "#f6e6cb", "#f3d3ac", "#fbf5ea", "#eec29a", "#e9b184", "#f7efe0" ], "roofs": [ "#cf7a4e", "#bd6a44", "#d98d61" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 3, 1104, 10, 479, 529, 3 ],
+			"village": 3,
+			"seen": [ 290.538, 166.897, 153.767, 132.8 ],
+			"houses": [ 2682, 7960365.9, 42645, 1511411.7, 422083 ],
+			"forest": { "count": 2467, "some": [ [ 140.96, 193.208, 3.556, 5, 2462.37 ], [ 604, 225.6, 10, 6, 746 ] ] },
+			"surf": { "edges": [ [ 251, 4768.654 ], [ 6, 65.729 ], [ 132, 918.303 ] ], "glints": [ 170, 67437.837 ] },
+			"hours": [ { "mean": [ 96.544, 114.276, 100.02, 158.796 ] }, { "mean": [ 98.982, 69.767, 77.894, 158.796 ] }, { "mean": [ 21.79, 35.891, 59.621, 158.796 ] }, { "mean": [ 67.863, 79.211, 81.236, 158.796 ] } ]
+		},
+		{
+			"name": "dinard",
+			"style": { "seed": 23, "town": { "walls": [ "#e6ddcc", "#f2ece0", "#cfc3b0", "#f6f1e6", "#d8cbb6", "#bfb3a3" ], "roofs": [ "#5e6a7a", "#6b7685", "#525d6d", "#77808c" ], "shade": "#55637f" }, "tones": { "grassLit": "#aec178", "grassShade": "#4f7f63", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b2ddc8", "sea": "#4aa3a5", "seaDeep": "#2a6c84", "rockLit": "#d9c7ae", "rockShade": "#767b8a" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 2, 46, 12, 109, 73, 6 ],
+			"village": 27,
+			"seen": [ 282.811, 260.14, 237.469, 207.241 ],
+			"houses": [ 870, 2595054.4, 14360, 798749.4, 51278 ],
+			"forest": { "count": 401, "some": [ [ 607.508, 192.89, 3.399, 5, 2016.018 ] ] },
+			"surf": { "edges": [ [ 30, 832.363 ], [ 23, 597.504 ], [ 56, 1348.674 ], [ 89, 2491.686 ], [ 174, 1097.166 ], [ 8, 30.661 ] ], "glints": [ 170, 77597.72 ] },
+			"hours": [ { "mean": [ 79.405, 93.906, 79.248, 136.248 ] }, { "mean": [ 81.025, 60.472, 66.549, 136.248 ] }, { "mean": [ 18.142, 29.703, 49.614, 136.248 ] }, { "mean": [ 55.96, 67.057, 67.614, 136.248 ] } ]
+		},
+		{
+			"name": "touquet",
+			"style": { "seed": 27, "town": { "walls": [ "#f7f1e6", "#e9dcc6", "#c98d72", "#fbf8f1", "#b9785e", "#efe4d0" ], "roofs": [ "#a8573f", "#93503f", "#6b7685", "#b9684a" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b9d6c4", "sea": "#69a7a6", "seaDeep": "#3c7686", "sandLit": "#efdfbd", "sandShade": "#bfa684" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 2, 148, 11, 900, 178, 1 ],
+			"village": 13,
+			"seen": [ 279.481, 198.47, 184.927, 184.243 ],
+			"houses": [ 4691, 15242554.2, 70448, 833750.6, 951690 ],
+			"forest": { "count": 248, "some": [ [ 543.851, 191.714, 2.945, 5, 3007.545 ] ] },
+			"surf": { "edges": [ [ 140, 575.58 ] ], "glints": [ 170, 66589.677 ] },
+			"hours": [ { "mean": [ 93.102, 99.499, 86.799, 137.554 ] }, { "mean": [ 88.825, 66.103, 69.616, 137.554 ] }, { "mean": [ 18.963, 29.803, 49.506, 137.554 ] }, { "mean": [ 63.464, 71.267, 71.635, 137.554 ] } ]
+		},
+		{
+			"name": "salines",
+			"style": { "seed": 31, "town": { "walls": [ "#f7f1e6", "#fbf8f1", "#efe3cf", "#f4ead8", "#e6d3b6", "#fdfbf6" ], "roofs": [ "#cfc4b8", "#c97a55", "#b96a48", "#d9d2c8", "#d58e66" ], "shade": "#61708f" }, "tones": { "seaShallow": "#a9ecd8", "sea": "#35bcc4", "seaDeep": "#1477a6", "sandLit": "#fdf0d2", "sandShade": "#d8c098", "grassLit": "#c4cf77", "grassShade": "#4c8a5c", "woodLit": "#6fb05c", "woodShade": "#1c5a42" }, "trees": { "dark": "#1c5a42", "mid": "#3a8650", "lit": "#8cc060" }, "leaf": 6 },
+			"read": [ 1, 97, 11, 3, 1496, 3 ],
+			"village": 37,
+			"seen": [ 284.708, 232.437, 190.454, 172.742 ],
+			"houses": [ 17, 26465.7, 250, 0, 6046 ],
+			"forest": { "count": 4479, "some": [ [ 402.206, 193.016, 2.613, 6, 2667.453 ], [ 153.48, 175.958, 8.652, 6, 870.336 ], [ 197.4, 269.8, 14, 8, 234 ] ] },
+			"surf": { "edges": [ [ 199, 1488.748 ], [ 31, 578.532 ], [ 19, 190.774 ] ], "glints": [ 170, 138668.154 ] },
+			"hours": [ { "mean": [ 77.106, 59.796, 70.226, 139.35 ], "light": [ 0.08, 1, 0, 0.62, 0, -165.119, 0.299 ], "tones": { "snowLit": "#ffd9ae", "snowHalf": "#f7a898", "snowShade": "#a884b4", "snowDeep": "#74609f", "rockLit": "#d97f6c", "rockShade": "#5b4585", "grassLit": "#ce9878", "grassShade": "#68587c", "woodLit": "#8b657a", "woodShade": "#353359", "iceLit": "#ffd9ae", "iceShade": "#a884b4", "waterLit": "#cf8fa6", "waterShade": "#5b4585", "far": "#cf8fa6", "mist": "#f6b7a0", "townLit": "#ac6f70", "townShade": "#5b4585", "sandLit": "#b7918c", "sandShade": "#976e75", "seaShallow": "#c69597", "sea": "#a77d95", "seaDeep": "#3c3e70", "seaFar": "#da9e8e", "foam": "#eaaf98", "glint": "#ffb066" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 4c40629c 00000000 00000000 554565ff 00000000 00000000 403a5dff 00000000 00000000 504364ff 00000000 00000000 433b5fff 00000000 00000000 00000000 00000000 473e617c 00000000 a37a8dd6 9b787cff 6f5c7fff a47c84ff c1907bff 4b4675ff ac827cff 544565ff 444273ff a8807bff 544565ff 7f6686ff 453c5fff 9c787aff 8e6e8dff 9b7691ff 947377ff 4f4977ff 9b7691ff 99777aff 404172ff 9e7892ff 5e4d67ff 574e79ff b48795ff a77f7aff 5f537cff bb8d96ff 6d566bff 5d527bff c09096ff 67536cff 8a6c8bff a98282ff 63516cff 997590ff 64516aff 68546cff 866a8aff 69546bff 6d576cff 8e6e8cff 69556bff 62557bff 9d7791ff 6a556cff 90708aff b58794ff 6b566cff 745f83ff a57c94ff 69556cff 846889ff a37c91ff 6b566cff 8c6e8aff c19095ff 6c576cff a27b8dff c29094ff 6d576cff 806687ff c59394ff 6a556cff a07992ff be8f96ff 68546cff a87e93ff bf9096ff 66536dff a27a93ff c59497ff 65526dff af8393ff c79596ff 65536dff a37b94ff c69597ff 68556cff b08392ff c69597ff 68546cff a27a93ff a1787cff 6f586cff a67e92ff a98182ff 96738fff b08495ff a78081ff 997590ff aa8094ff 6d576cff 906f8dff b38696ff 68546cff 9e7892ff b58895ff 69556cff 997590ff c39295ff 6d586cff a97e94ff c69496ff 715a6cff 997590ff c19196ff 70596cff b78894ff c49397ff 6d576cff bb8c95ff c69597ff 6a556cff bb8b95ff c69597ff 69556cff a98094ff a67f80ff 65526dff ba8b94ff a78081ff 65526dff a57e91ff 7f6473ff 69556cff bb8c96ff 6c576cff 68546cff c49295ff 6c576cff 62516dff c69395ff 6f586cff b68995ff c69395ff 6f596cff bb8a93ff ca9694ff 6e586cff b78995ff c69597ff 69556cff b58994ff c79597ff 6b566cff af8593ff c99696ff 6b566cff b28695ff 9e767aff 6a566cff b98b95ff a47c7eff 68546cff bb8d96ff a67f80ff 69556cff bc8d96ff a88182ff 69556cff c69394ff" }, { "mean": [ 56.832, 96.89, 84.467, 139.35 ], "light": [ 0.92, 1, 0, 0.62, 0, 764.672, 0.261 ], "tones": { "snowLit": "#fffdf5", "snowHalf": "#e4edf7", "snowShade": "#a3c1e4", "snowDeep": "#6c93c6", "rockLit": "#f0dcc0", "rockShade": "#64789a", "grassLit": "#c4cf77", "grassShade": "#4c8a5c", "woodLit": "#6fb05c", "woodShade": "#1c5a42", "iceLit": "#f7fafc", "iceShade": "#a4c4e2", "waterLit": "#7fb9cf", "waterShade": "#2f6d8e", "far": "#a5c9e8", "mist": "#e6f1f6", "townLit": "#e6dac6", "townShade": "#8f9bab", "sandLit": "#fdf0d2", "sandShade": "#d8c098", "seaShallow": "#a9ecd8", "sea": "#35bcc4", "seaDeep": "#1477a6", "seaFar": "#8fc4dc", "foam": "#ffffff", "glint": "#fff6d8" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 3c7b4d9c 00000000 00000000 4c8b52ff 00000000 00000000 41814fff 00000000 00000000 509053ff 00000000 00000000 407f4eff 00000000 00000000 00000000 00000000 3674507c 00000000 70adcfd6 9eba74ff 4292baff 9cc2abff 92b371ff 227fadff 94b473ff 5e9e57ff 1b7ba9ff 9cb972ff 4f8f52ff 31a0baff 32704bff a1bb6fff 2facbdff 32b4c1ff 98b56bff 1b83acff 31b4c1ff 9ab76eff 167aa7ff 32b6c2ff 518953ff 1c88adff 5ecbccff 98b66dff 1f8eb0ff 87ddd2ff 5a8f57ff 208cb0ff 91e2d4ff 5a8f57ff 2caabcff f0e0beff 578e57ff 31b3c0ff 5c9157ff 5d9158ff 2ba7bbff 5d9158ff 63955aff 2dacbdff 5d9158ff 258eb1ff 32b5c1ff 5d9158ff 38aabfff 57c5cbff 5e9259ff 269bb6ff 39bcc4ff 609359ff 2aa5baff 50c1c6ff 63965aff 31aabdff 85d8d3ff 65965aff 47b2c5ff 7dd2d3ff 66975bff 29a3b9ff 8cd8d5ff 63965aff 34b7c2ff 90e1d3ff 61945aff 3dbac5ff 99e4d5ff 5f9359ff 33b9c3ff a6ebd7ff 5e9259ff 46bdc8ff a6e8d8ff 5e9359ff 34b9c3ff a9ecd8ff 5d9159ff 4abcc9ff a9ecd8ff 5d9158ff 3bbac3ff e5d1adff 609259ff 51c3c7ff f2e2c1ff 32b2bfff 5bcbcaff efe0bfff 31b3c0ff 4dc4c7ff 67985bff 2faebeff 60cdcbff 5f9259ff 33b6c2ff 77d5ceff 5e9259ff 32b4c0ff 90ddd5ff 64955aff 3abcc5ff 9be2d7ff 68985bff 31b3c0ff 9ae5d5ff 67975bff 5fc8cdff a3e9d7ff 63945aff 72d1d0ff a9ecd8ff 609359ff 70d0cfff a9ecd8ff 5b8f58ff 4fc4c7ff eedcbaff 568c57ff 6ccecfff f0dfbdff 598f58ff 60c6c8ff 95af7eff 5e9259ff 7ad7d0ff 65975bff 598e58ff 8edbd5ff 65965aff 538a56ff 8fdad6ff 6c9b5cff 6ad0ceff 95dfd6ff 6d9c5cff 5fc4ceff 9cdfd8ff 6b9b5cff 69cfceff a6ead8ff 65975bff 7ad6cfff a8ead8ff 67985bff 74d1cdff a6e7d9ff 67985bff 6bd1cdff e2cda7ff 66985bff 72d3cfff ebd9b6ff 67995bff 7fdad1ff efddbbff 699a5cff 81dbd1ff f3e3c3ff 699a5cff 8ed9d5ff" }, { "mean": [ 72.266, 77.653, 78.234, 139.35 ], "light": [ 0.92, 1, 0, 0.62, 0, 1320.336, 0 ], "tones": { "snowLit": "#ffebd3", "snowHalf": "#f0cbc9", "snowShade": "#a9a5cd", "snowDeep": "#757eb4", "rockLit": "#dfa790", "rockShade": "#5f5f90", "grassLit": "#c6b27a", "grassShade": "#617473", "woodLit": "#7f8774", "woodShade": "#2e4854", "iceLit": "#fdebd5", "iceShade": "#aaa6cc", "waterLit": "#b7abc0", "waterShade": "#535d8c", "far": "#c1afc8", "mist": "#f1d5cc", "townLit": "#c59f91", "townShade": "#6b6a95", "sandLit": "#d6bbaa", "sandShade": "#b89788", "seaShallow": "#b6b8b5", "sea": "#8399ab", "seaDeep": "#335684", "seaFar": "#bfb3b2", "foam": "#ecd1c6", "glint": "#ffd39d" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 4d60619c 00000000 00000000 5d6c67ff 00000000 00000000 536463ff 00000000 00000000 617069ff 00000000 00000000 516362ff 00000000 00000000 00000000 00000000 485c617c 00000000 9494abd6 a79f7bff 637598ff a39d99ff 9d997bff 415f8bff 9f9a7cff 6e7a6dff 3a5b87ff a59e7aff 606f68ff 68809cff 44595eff a8a078ff 7189a2ff 7a91a7ff a09a75ff 41628bff 7a91a6ff a39c78ff 365986ff 7c94a8ff 606e65ff 47678eff 97a4afff a19b77ff 4e6c91ff a6aeb1ff 697468ff 4d6b90ff acb2b3ff 697469ff 6e87a1ff ccaf9eff 667369ff 7890a6ff 6a7569ff 6c7669ff 6a849fff 6b7669ff 71796aff 7089a2ff 6c7669ff 516d91ff 7b93a7ff 6c766aff 758aa1ff 96a2aeff 6d776aff 5d7998ff 8398aaff 6e786aff 68839eff 889aa9ff 717a6bff 7088a1ff a9afb2ff 727b6bff 8594a6ff a8adb1ff 737b6bff 66809dff afb1b2ff 717a6bff 7e94a8ff aab1b2ff 6f796bff 8699aaff adb2b3ff 6e786bff 7f96a9ff b5b7b5ff 6c776bff 8e9dacff b6b7b5ff 6d776bff 8096a9ff b6b8b5ff 6c776aff 8f9dacff b6b8b5ff 6c766aff 8196a9ff c3a494ff 6e786aff 8a9caaff cdb0a0ff 768ea5ff 93a3aeff cbaf9fff 7990a6ff 8b9dacff 747c6bff 728ba3ff 96a4afff 6d776aff 7c93a8ff 9da8afff 6d776aff 7991a6ff aeb2b3ff 717a6aff 859aabff b2b4b4ff 757c6bff 7890a6ff afb3b3ff 747b6bff 99a5aeff b3b6b4ff 71796aff a1aab0ff b6b8b5ff 6e786aff a0a9b0ff b6b8b5ff 6a7569ff 8b9dacff c9ac9cff 657269ff 9fa8b0ff cbae9eff 68746aff 8d9daaff 908c7dff 6d776aff a2acb1ff 737b6bff 687469ff aeb1b3ff 737b6bff 637169ff afb2b3ff 787f6cff 9ba7afff b1b3b3ff 7a7f6cff 9ca5aeff b6b5b4ff 787e6cff 9ca7afff b5b7b5ff 737b6bff 9ea9afff b6b8b5ff 757c6bff 98a4adff b7b7b5ff 757c6bff 99a6afff c0a091ff 747c6bff 9fa9b0ff c7aa9aff 747c6cff a4adb1ff caad9dff 777e6cff a5adb2ff ceb1a1ff 767e6cff afb1b2ff" }, { "mean": [ 52.024, 67.372, 69.466, 139.35 ], "light": [ 0.08, 0.28, 0, 0.92, 0, 149.144, 0 ], "tones": { "snowLit": "#f2f5f7", "snowHalf": "#dbe3ea", "snowShade": "#b3c2d0", "snowDeep": "#8fa3b6", "rockLit": "#8f98a2", "rockShade": "#5e6d7d", "grassLit": "#97a991", "grassShade": "#607e74", "woodLit": "#5b7a76", "woodShade": "#2d494e", "iceLit": "#f2f5f7", "iceShade": "#b3c2d0", "waterLit": "#b9c5ce", "waterShade": "#5e6d7d", "far": "#b9c5ce", "mist": "#d5dde2", "townLit": "#7c8487", "townShade": "#5e6d7d", "sandLit": "#a0a3a0", "sandShade": "#7d7e7a", "seaShallow": "#8ca7ab", "sea": "#698e98", "seaDeep": "#2f4d5c", "seaFar": "#9babb1", "foam": "#bdc9ce", "glint": "#dfe4e2" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 2f4b509c 00000000 00000000 334f53ff 00000000 00000000 2f4a4fff 00000000 00000000 314d52ff 00000000 00000000 2e4a4fff 00000000 00000000 00000000 00000000 3752577c 00000000 92a3add6 6c887dff 657c88ff 7d8f91ff 779083ff 425e6cff 728c81ff 345054ff 395664ff 6d887dff 314e52ff 587884ff 314d52ff 658277ff 5d808bff 638792ff 5f7c72ff 3a5967ff 628791ff 668377ff 32505fff 648993ff 3a5657ff 3d5d6bff 7798a0ff 698579ff 426370ff 819fa4ff 435f5eff 42616fff 85a2a7ff 435f5eff 597d88ff 82837fff 425f5eff 618590ff 3f5b5bff 43605eff 577a86ff 425e5dff 44605fff 5c7f8aff 435f5eff 456471ff 638892ff 44605fff 60808bff 77979fff 45615fff 4e6f7bff 698d97ff 44615fff 567884ff 6c8d96ff 456160ff 5c7e89ff 85a1a7ff 456260ff 6c8a94ff 85a0a7ff 456260ff 547682ff 89a3a9ff 45615fff 668a94ff 84a1a6ff 44615fff 6c8e98ff 86a2a7ff 44615fff 668b95ff 8ba6aaff 44615fff 72939cff 8da7abff 44615fff 678b96ff 8ca7abff 44615fff 73939cff 8ca7abff 44615fff 678b95ff 7f817dff 466260ff 6d8f98ff 80827eff 60848eff 74969eff 7f817dff 618690ff 6f919aff 44615fff 5c808bff 76979fff 44605fff 648993ff 7b9aa1ff 44605fff 628690ff 88a3a8ff 44615fff 6b8f99ff 8ba5aaff 45615fff 618590ff 87a3a8ff 44615fff 7a99a1ff 8aa5aaff 44615fff 7f9da4ff 8ca7abff 44615fff 7e9ca3ff 8ca7abff 44605fff 6f919aff 81827eff 44605fff 7e9ca3ff 80817dff 43605eff 6f8f98ff 586b69ff 43605fff 7f9da4ff 44605fff 43605fff 88a3a8ff 43605fff 43605fff 8aa4a9ff 43605fff 7a9aa1ff 8aa4aaff 43605eff 7d9aa2ff 8ea7acff 435f5eff 7b9aa1ff 8ca7abff 425f5eff 7c9aa1ff 8da7abff 425f5eff 77969dff 8ea8acff 425f5eff 78989fff 7e7f7bff 425f5eff 7d9ca3ff 80817dff 425f5eff 809ea4ff 80817dff 425f5eff 809fa5ff 80817dff 425f5eff 8aa4a9ff" } ]
+		},
+		{
+			"name": "boucan",
+			"style": { "seed": 35, "town": { "walls": [ "#fdfbf6", "#f7f1e6", "#f4e3c0", "#e9f0ea", "#f2d9b8" ], "roofs": [ "#b5543f", "#d9d2c8", "#c46a4b", "#8f9aa3" ], "shade": "#61708f" }, "tones": { "seaShallow": "#a9ecd8", "sea": "#35bcc4", "seaDeep": "#1477a6", "sandLit": "#fdf0d2", "sandShade": "#d8c098", "grassLit": "#cdc67c", "grassShade": "#66855c", "rockLit": "#c9a88a", "rockShade": "#6d6470", "woodLit": "#7bb05c", "woodShade": "#20563f" }, "trees": { "dark": "#1c5a42", "mid": "#3a8650", "lit": "#8cc060" }, "leaf": 6 },
+			"read": [ 2, 1136, 11, 290, 369, 3 ],
+			"village": 7,
+			"seen": [ 288.81, 181.95, 171.6, 157.824 ],
+			"houses": [ 1568, 4418140, 23944, 968583.3, 308183 ],
+			"forest": { "count": 1477, "some": [ [ 625.125, 178.4, 3.513, 6, 2183.926 ] ] },
+			"surf": { "edges": [ [ 13, 83.364 ], [ 58, 647.885 ], [ 85, 132.87 ] ], "glints": [ 170, 70044.705 ] },
+			"hours": [ { "mean": [ 77.145, 101.951, 88.553, 140.831 ] }, { "mean": [ 17.456, 30.195, 51.264, 140.831 ] }, { "mean": [ 18.478, 31.636, 52.903, 140.831 ] }, { "mean": [ 63.9, 69.268, 72.711, 140.831 ] } ]
+		},
+		{
+			"name": "val-thorens",
+			"style": { "seed": 21, "town": { "walls": [ "#a2683f", "#8b573a", "#b98458", "#cdb294", "#76492f", "#dccbb0" ], "roofs": [ "#6b5a55", "#7a675c", "#5c5458" ], "shade": "#33435c" }, "tones": {}, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 2224, 3392, 8, 286, 0, 0 ],
+			"village": 2272,
+			"seen": [ 366.778, 211.256, 166.817, 102.147 ],
+			"houses": [ 3425, 7690951.4, 43970, 1344590.8, 363602 ],
+			"forest": { "count": 0, "some": [] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 107.84, 121.293, 101.961, 178.72 ], "light": [ 0.92, 1, 0, 0.62, 0.35, 696.184, 0.35 ], "tones": { "snowLit": "#fffdf5", "snowHalf": "#e4edf7", "snowShade": "#a3c1e4", "snowDeep": "#6c93c6", "rockLit": "#f0dcc0", "rockShade": "#64789a", "grassLit": "#c9cd7e", "grassShade": "#4f8872", "woodLit": "#6aa57c", "woodShade": "#1c4a57", "iceLit": "#f7fafc", "iceShade": "#a4c4e2", "waterLit": "#7fb9cf", "waterShade": "#2f6d8e", "far": "#a5c9e8", "mist": "#e6f1f6", "townLit": "#e6dac6", "townShade": "#8f9bab", "sandLit": "#f8e6bd", "sandShade": "#c9ae86", "seaShallow": "#a4e0d3", "sea": "#3fa9bd", "seaDeep": "#1f6c9c", "seaFar": "#8fc4dc", "foam": "#ffffff", "glint": "#fff6d8" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 c2d8ecb4 00000000 00000000 9faebfff 00000000 00000000 97a6b7ff 00000000 00000000 acb0b6ff 00000000 00000000 8393aaff 00000000 00000000 6c83a3ff 9ea4aeff 929eb0ff 8293aaff 949dabff c0bebbff 96a1afff 939cabff 7a8da7ff 6d83a5ff 00000000 8393a9ff 939eafff 00000000 8997abff 919dafff 00000000 7f90a8ff 929eafff 00000000 6c82a3ff 7085a658 00000000 6a81a2ff b4b6b838 00000000 c7dbebff a3aab3ff 00000000 8c98aaff c1bfbbff 00000000 677e9fff cac6bdff 00000000 657c9cff e3d5c0ff adb2b6ff 677e9fff c6c0b8ff afb2b6ff 7688a3ff a5a8afff 909cadff 687f9fff 919aa9ff 8493a8ff 6a80a2ff a2a6aeff acafb3ff 8a97aaff a7aaafff 667d9eff 98a1aeff 6a82a2ff 667d9eff 9fa5afff 909dafff 7da380ff 78a07eff 8292abff 78a07eff 8bab7fff 919daeff 8592a7ff 9eb680ff 95b185ff 8dac7fff c9c2b8ff 8190a8ff 909aaaff 82a57cff 939eadff 99a0acff 81a57bff 93a696ff 7fa47dff 749e7aff 697e9fff 558c79ff a4a7aeff 909aaaff 528978ff c7c994ff 86a87fff 85a87eff b0bf7cff 979eabff 677c9dff aabc7bff 8f99a9ff 95b180ff a9bb7bff 6b7f9fff a4b880ff bbc57dff 6b7f9fff 80a47bff c0c87dff 607897ff 80a57bff 81a57fff 99b37fff 88a97cff 63947cff 548b77ff 779f7aff 80a57eff 538b77ff beb9b4ff 8bab7eff 689779ff 96b07cff 8eac7eff 89a97cff aabb8bff 89a97dff 94b07eff c3c97dff 7fa47bff 94b07dff b6c27cff 83a67bff 99b27dff a6b97bff 83a382ff c5c7b0ff a8ba7bff 7ea37aff b4c27fff 97b179ff 789f79ff a0b67cff 92ae79ff 7ca279ff d0ccbcff adbd7bff 7ca279ff d1cdbcff 9fb57aff 759e78ff d0ccbcff 8caa78ff 869a96ff d0ccbcff 508973ff 79a079ff 9db47aff 6b9876ff 739d78ff 96b079ff 6d9976ff 84a679ff 9ab279ff 859995ff 95b07aff 8aaa78ff 889999ff a4b87bff a2b77aff 729c76ff 89a978ff 9db47aff 8ba387ff a0b48aff a1b67aff 598e74ff aabb7bff b8c37cff 639375ff c9c8b3ff 9eb47aff 92ae79ff b8c1a0ff 89a978ff 8fa093ff c4c6aaff 85a677ff 92ae79ff c7cc7eff 7fa377ff bdc49cff 9eb57aff 85a777ff b6c09aff b5c27cff 8aaa78ff a6b794ff bac47cff 9bb379ff d1ccbcff b6c27cff 91ad79ff d0ccbcff a9ba7bff 92a689ff d4cebcff 9db479ff 95a988ff dad2beff a4b77aff 8ba386ff d0ccbaff bfc77dff b7c37cff d9d2bbff c0c87dff 8dab78ff 9cb37bff b7c37cff a3b580ff a8ba7bff a0b57aff 9fb28dff b7c37cff 91ad78ff aebb9eff 9bb379ff 9cb379ff 8cab78ff" }, { "mean": [ 123.887, 95.187, 123.292, 178.72 ], "light": [ 0.92, 1, 2747.255, 0.62, 0.35, 1947.195, 0 ], "tones": { "snowLit": "#ffd9ae", "snowHalf": "#f7a898", "snowShade": "#a884b4", "snowDeep": "#74609f", "rockLit": "#d97f6c", "rockShade": "#5b4585", "grassLit": "#cf8d78", "grassShade": "#6b4d80", "woodLit": "#8c567d", "woodShade": "#372a5c", "iceLit": "#ffd9ae", "iceShade": "#a884b4", "waterLit": "#cf8fa6", "waterShade": "#5b4585", "far": "#cf8fa6", "mist": "#f6b7a0", "townLit": "#ac6f70", "townShade": "#5b4585", "sandLit": "#aa8080", "sandShade": "#8b5f6e", "seaShallow": "#c7848c", "sea": "#b0708c", "seaDeep": "#3c3366", "seaFar": "#da9e8e", "foam": "#eaaf98", "glint": "#ffb066" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 e8a09db4 00000000 00000000 f1a49aff 00000000 00000000 f1a49aff 00000000 00000000 b07483ff 00000000 00000000 d898a2ff 00000000 00000000 75578eff f5ac9cff f1a49aff 8c6189ff f4a799ff f5bca4ff f2a89cff f4a699ff c891a6ff ad85b2ff 00000000 db9aa1ff f1a59aff 00000000 e39e9fff f1a49aff 00000000 d195a4ff f1a59aff 00000000 ac84b0ff b288b058 00000000 a882b0ff f4b6a238 00000000 f1a49aff f3ad9eff 00000000 e09da0ff f6bda5ff 00000000 a681b0ff f7c2a7ff 00000000 a17daeff 6c528cff f4b3a1ff a681b0ff a984b3ff f4b4a1ff b086adff a984b3ff f2a59aff a781b0ff a984b3ff d195a4ff ac85b2ff a984b3ff b187b1ff b689afff a984b3ff 6c528cff ce95a6ff a882b0ff a681b1ff ab85b2ff eba29cff aa84b2ff aa84b3ff c38faaff aa84b3ff aa84b3ff dc9ba1ff aa84b3ff aa84b3ff b488afff ab85b3ff aa84b3ff ac85b2ff aa84b3ff aa84b3ff ac85b2ff ab85b3ff aa84b3ff ac85b2ff aa84b3ff a984b3ff 6d528dff a883b2ff a984b3ff aa85b3ff a581b1ff a984b3ff aa85b3ff aa84b3ff a784b4ff aa85b3ff a783b2ff a784b4ff aa84b3ff aa85b3ff a784b4ff aa84b3ff aa84b3ff a783b4ff aa84b3ff a984b3ff a784b4ff 664e88ff a984b3ff ab85b3ff aa84b3ff a984b3ff ab85b3ff a984b3ff a984b3ff ab85b3ff a984b3ff a984b3ff aa85b3ff a984b3ff a984b3ff aa84b3ff a984b3ff a884b3ff a984b3ff a984b3ff a784b4ff a984b3ff a984b3ff a784b4ff aa84b3ff a984b3ff a784b4ff a984b4ff a984b3ff a784b4ff a984b4ff a884b3ff a784b4ff a984b4ff a884b4ff a784b4ff a984b4ff a884b4ff a784b4ff a884b3ff a884b4ff a784b4ff a884b3ff a884b4ff a784b4ff a984b4ff a884b4ff a884b4ff a984b4ff a784b4ff a884b4ff a984b4ff a784b4ff a884b4ff a884b4ff a784b4ff a884b4ff a884b4ff a884b4ff a884b4ff a884b4ff a884b4ff a884b4ff a884b4ff a884b4ff a884b4ff a784b4ff a884b4ff a884b4ff a784b4ff a784b4ff a884b4ff a784b4ff a784b4ff a884b4ff a784b4ff a784b4ff a884b4ff a784b4ff a784b4ff a884b4ff a784b4ff a784b4ff a884b4ff a784b4ff a784b4ff a884b4ff a784b4ff a784b4ff a884b4ff a784b4ff a784b4ff a884b4ff a784b4ff a784b4ff a884b4ff a280b2ff a784b4ff a884b4ff a280b2ff a784b4ff a784b4ff a280b2ff a884b4ff a784b4ff a280b2ff a884b4ff a784b4ff a280b2ff a884b4ff a784b4ff a280b2ff a784b4ff a784b4ff a280b2ff a784b4ff a784b4ff a280b2ff a784b4ff a784b4ff a280b2ff a784b4ff" }, { "mean": [ 74.448, 99.467, 136.601, 178.72 ], "light": [ 0.92, 0.85, 0, 0.62, 0.35, 474.547, 0.767 ], "tones": { "snowLit": "#a9c6ea", "snowHalf": "#6d92c8", "snowShade": "#3d61a0", "snowDeep": "#274580", "rockLit": "#41598c", "rockShade": "#1b2f5c", "grassLit": "#34547f", "grassShade": "#1a3157", "woodLit": "#1d3a5e", "woodShade": "#0c1c38", "iceLit": "#a9c6ea", "iceShade": "#3d61a0", "waterLit": "#2f5389", "waterShade": "#1b2f5c", "far": "#2f5389", "mist": "#527ab0", "townLit": "#26385e", "townShade": "#1b2f5c", "sandLit": "#39496a", "sandShade": "#141f3d", "seaShallow": "#28456f", "sea": "#1c365f", "seaDeep": "#081430", "seaFar": "#2c4771", "foam": "#5f7ea7", "glint": "#93b2dd" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 577bb3b4 00000000 00000000 6388beff 00000000 00000000 6489bfff 00000000 00000000 334c7dff 00000000 00000000 4e72abff 00000000 00000000 213969ff 6a8fc4ff 6489bfff 284171ff 698ec4ff 7295c7ff 6489bfff 698ec4ff 466aa5ff 3b5f9cff 00000000 4f73adff 6489bfff 00000000 5478b1ff 5f84bbff 00000000 4a6ea9ff 6489bfff 00000000 3a5e9bff 3c609e58 00000000 395c9aff 6d91c438 00000000 5f84bbff 678cc1ff 00000000 5c80b9ff 7396c8ff 00000000 395d9aff 789acbff 00000000 375a97ff 486292ff 6a8ec3ff 395d9aff 7a9dceff 6c90c4ff 4468a4ff 6e92c7ff 668bc1ff 395d9aff 6a8fc5ff 5175afff 3b5f9dff 6d91c7ff 6e92c6ff 577cb5ff 6e93c7ff 203767ff 678cc2ff 395c99ff 395d9bff 698ec3ff 5d82b9ff 688dc3ff 688dc3ff 4c70abff 5d81baff 6c91c6ff 658ac0ff 5478b2ff 799ccdff 6b8fc4ff 698ec4ff 7c9ecfff 4d71acff 698ec4ff 6d91c7ff 668bc1ff 6a8ec4ff 6b90c6ff 668bc1ff 698ec4ff 6186beff 213868ff 3c609eff 6e92c8ff 698ec4ff 3a5d9bff 86a8d5ff 698ec4ff 6287beff 7ea1d2ff 6a8fc5ff 3b5f9dff 7ea1d2ff 678cc2ff 6b90c5ff 7da0d1ff 3e62a0ff 799ccdff 8bacd9ff 3e62a0ff 6b90c6ff 8bacd9ff 1e3563ff 668bc2ff 698ec4ff 7094c8ff 6b90c6ff 486ca8ff 3d619fff 6b90c6ff 698ec4ff 3c609fff 789bcdff 6c90c5ff 4d71adff 7498cbff 6b90c5ff 6a8fc5ff 7397cbff 6a8fc5ff 668bc2ff 94b3deff 6b90c6ff 6b90c6ff 85a7d6ff 6b90c6ff 6c91c6ff 7b9ed0ff 6b90c6ff 6b90c6ff 7ea1d2ff 6b90c6ff 7ea0d1ff 7b9ed0ff 6b90c6ff 779bcdff 7398ccff 6b90c6ff 6c91c7ff 7da0d1ff 6b90c6ff 6d92c7ff 7599ccff 6b90c6ff 6d92c8ff 7296cbff 6c91c7ff 6d92c8ff 3d619fff 6c91c7ff 83a5d4ff 5377b2ff 6c91c7ff 7c9fd0ff 6c91c7ff 6d91c7ff 769acdff 6c91c7ff 769acdff 6d92c8ff 6489c1ff 7b9ed0ff 789bceff 577cb6ff 6e93c9ff 7b9ed0ff 6c91c7ff 6d92c8ff 7da0d1ff 4266a4ff 7da0d1ff 8bacd9ff 496daaff 6d92c8ff 769acdff 6d92c8ff 6e93c9ff 6d92c8ff 6d92c8ff 6e93c9ff 6d92c8ff 6d92c8ff 81a4d4ff 6d92c8ff 7397cbff 6f94c9ff 7397cbff 6f94c9ff 83a5d4ff 7296cbff 6d92c8ff 92b2ddff 769acdff 6e93c9ff 94b3deff 6d92c8ff 6d92c8ff 93b3ddff 6d92c8ff 7196caff 83a5d4ff 6d92c8ff 7c9fd0ff 88a9d7ff 6d92c8ff 6e93c9ff 8fafdbff 82a4d4ff 80a2d2ff 8bacd9ff 6d92c8ff 779bceff 83a5d4ff 7195caff 87a8d7ff 7398ccff 6e93c8ff 89abd8ff 6d92c8ff 6d92c8ff 7599ccff 7196caff 6d92c8ff" }, { "mean": [ 133.512, 142.437, 150.587, 178.72 ], "light": [ 0.92, 0.28, 0, 0.92, 0.7, 1640.826, 0 ], "tones": { "snowLit": "#f2f5f7", "snowHalf": "#dbe3ea", "snowShade": "#b3c2d0", "snowDeep": "#8fa3b6", "rockLit": "#8f98a2", "rockShade": "#5e6d7d", "grassLit": "#8fa294", "grassShade": "#637c78", "woodLit": "#587079", "woodShade": "#2f4650", "iceLit": "#f2f5f7", "iceShade": "#b3c2d0", "waterLit": "#b9c5ce", "waterShade": "#5e6d7d", "far": "#b9c5ce", "mist": "#d5dde2", "townLit": "#7c8487", "townShade": "#5e6d7d", "sandLit": "#909597", "sandShade": "#6d7274", "seaShallow": "#869ba3", "sea": "#6d8590", "seaDeep": "#30454f", "seaFar": "#9babb1", "foam": "#bdc9ce", "glint": "#dfe4e2" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 b5c3d0b4 00000000 00000000 b7c4d1ff 00000000 00000000 b5c3d0ff 00000000 00000000 818e9cff 00000000 00000000 b1c0cdff 00000000 00000000 798896ff c0ccd8ff b7c5d1ff 7a8896ff bdcad6ff c6d1dbff bbc8d4ff bcc9d5ff b1c0cdff b4c2cfff 00000000 b1c0cdff bbc8d4ff 00000000 b3c2cfff b5c4d0ff 00000000 b1c0ceff bac8d3ff 00000000 b2c1ceff b4c3d058 00000000 b1c0cdff c4d0da38 00000000 b4c2cfff c0ccd7ff 00000000 b4c3d0ff c7d2dcff 00000000 b0bfcdff cad4deff 00000000 adbccaff 828f9cff c1cdd8ff b0bfcdff cad4deff c3cfd9ff b0bfcdff c2ced9ff b9c7d3ff b0bfcdff bbc9d5ff b1c0cdff b4c2cfff c1cdd9ff c4d0daff b4c3d0ff c3cfdaff 71808fff bdcad6ff b1c0cdff b0bfcdff c0ccd7ff b5c3d0ff b8c6d3ff bdcad6ff b4c2cfff b4c3d0ff c2ced9ff b7c5d2ff b3c2d0ff c9d4deff c2ced9ff bac8d4ff cad5dfff b3c2cfff bbc8d4ff c1ced9ff bcc9d5ff bfcbd7ff becbd7ff bac8d4ff b9c7d3ff b4c3d0ff 728190ff b2c1cfff c2ced9ff b7c5d2ff b0bfcdff cfd9e2ff bcc9d5ff b5c3d1ff cbd6e0ff becbd7ff b2c1ceff cbd6e0ff b5c4d1ff c0cdd8ff cad5dfff b3c2d0ff c8d3ddff d1dbe4ff b3c2d0ff bcc9d6ff d1dbe4ff 6b7b89ff b5c3d1ff b9c7d3ff c1ced9ff bfccd8ff b4c2d0ff b3c2d0ff bbc8d5ff b8c6d3ff b3c2d0ff c8d3ddff c0cdd8ff b3c2d0ff c6d1dcff bfccd8ff bcc9d6ff c6d1dcff bfcbd7ff b5c3d1ff d4dde6ff bdcad6ff becbd7ff cfd9e2ff bbc8d5ff bfcbd7ff c9d4deff bac8d4ff becbd7ff cbd6e0ff b9c7d4ff cbd6dfff c9d4deff b8c6d3ff c8d3ddff c5d1dcff b7c5d2ff bdcad7ff cad5dfff b8c6d3ff becbd7ff c5d1dcff bbc9d5ff becbd7ff c3cfdbff b9c7d4ff bbc9d5ff b3c2d0ff bdcad6ff cdd7e1ff b3c2d0ff bccad6ff cad5dfff b6c4d2ff bfccd7ff c6d2dcff b7c5d3ff c7d2ddff becbd7ff b4c3d1ff cad5dfff c8d4deff b3c2d0ff c0cdd8ff c9d4deff b6c4d2ff becbd7ff cad5dfff b3c2d0ff cbd6e0ff d1dbe4ff b3c2d0ff becbd7ff c6d2dcff bac8d4ff c0ccd8ff bdcad7ff bbc9d5ff c1cdd9ff bbc9d5ff bdcad6ff cdd7e1ff bfccd8ff c4d0dbff c1ced9ff c4d0dbff c2cedaff ced8e1ff c3cfdbff b9c7d4ff d4dde5ff c6d2dcff c0cdd8ff d4dde6ff bac8d4ff bfccd8ff d3dce5ff b8c6d3ff c4d0dbff ccd7e0ff bccad6ff cad5dfff ced9e2ff b9c7d4ff c0ccd8ff d1dbe4ff cdd7e1ff ccd6e0ff cfd9e2ff bcc9d6ff c7d3ddff cbd6e0ff c2cfdaff cfd9e2ff c3cfdaff bfccd8ff d0dae3ff bbc9d5ff bbc9d5ff c5d1dcff c1ced9ff b9c7d4ff" } ]
+		},
+		{
+			"name": "les-arcs",
+			"style": { "seed": 33, "town": { "walls": [ "#a5714a", "#8d6040", "#bd9468", "#75533a", "#d9c6a6", "#9a6b48" ], "roofs": [ "#77695f", "#6a5f5c", "#857367" ], "shade": "#36465f" }, "tones": {}, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1024, 3824, 12, 154, 763, 0 ],
+			"village": 1728,
+			"seen": [ 305.656, 245.802, 171.611, 157.257 ],
+			"houses": [ 1253, 3019830.6, 17020, 841672, 157572 ],
+			"forest": { "count": 4295, "some": [ [ 25.096, 364.781, 2.757, 5, 5265.227 ], [ 674.853, 187.336, 4.782, 5, 2365.819 ], [ 413.1, 332.5, 22, 5, 845 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 76.079, 97.189, 85.402, 153.63 ] }, { "mean": [ 96.865, 73.232, 97.342, 153.63 ] }, { "mean": [ 49.357, 70.146, 101.442, 153.63 ] }, { "mean": [ 78.662, 89.906, 91.991, 153.63 ] } ]
+		},
+		{
+			"name": "la-plagne",
+			"style": { "seed": 41, "town": { "walls": [ "#a5714a", "#8d6040", "#bd9468", "#75533a", "#d9c6a6", "#9a6b48" ], "roofs": [ "#77695f", "#6a5f5c", "#857367" ], "shade": "#36465f" }, "tones": {}, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1888, 3408, 11, 268, 547, 0 ],
+			"village": 2000,
+			"seen": [ 377.104, 171.466, 149.76, 134.207 ],
+			"houses": [ 2078, 6187917.6, 27121, 1965572.2, 411505 ],
+			"forest": { "count": 8547, "some": [ [ 227.209, 217.019, 3.519, 5, 3529.387 ], [ 16.125, 263.23, 5.054, 5, 2562.861 ], [ 273.706, 265.795, 5.296, 5, 1717.937 ], [ 40.201, 342.047, 6.703, 5, 1463.929 ], [ 451.779, 370.299, 11.996, 5, 1247.478 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 82.133, 104.524, 90.89, 173.091 ] }, { "mean": [ 107.264, 82.387, 112.014, 173.091 ] }, { "mean": [ 58.169, 81.263, 116.025, 173.091 ] }, { "mean": [ 108.052, 118.618, 126.203, 173.091 ] } ]
+		},
+		{
+			"name": "courchevel",
+			"style": { "seed": 43, "town": { "walls": [ "#b98a5e", "#a06e48", "#d9c6a6", "#8d6040", "#c9a47a", "#e6dac6" ], "roofs": [ "#6e625c", "#7b6d62", "#5f585a" ], "shade": "#3a4a62" }, "tones": {}, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1744, 2848, 10, 387, 842, 0 ],
+			"village": 1776,
+			"seen": [ 355.518, 190.237, 147.331, 123.836 ],
+			"houses": [ 2773, 5195530.3, 34491, 1578114.3, 407526 ],
+			"forest": { "count": 4552, "some": [ [ 141.971, 187.312, 3.566, 5, 3823.339 ], [ 501.191, 160.901, 4.339, 5, 2365.819 ], [ 308.074, 228.35, 15.448, 5, 870.336 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 98.382, 116.732, 96.043, 179.329 ] }, { "mean": [ 116.909, 90.342, 120.838, 179.329 ] }, { "mean": [ 69.792, 94.461, 131.071, 179.329 ] }, { "mean": [ 81.968, 95.668, 99.326, 179.329 ] } ]
+		},
+		{
+			"name": "les-deux-alpes",
+			"style": { "seed": 45, "town": { "walls": [ "#efe6d6", "#d9c6a6", "#a5714a", "#f4ecde", "#bd9468", "#e0d0b6" ], "roofs": [ "#7a6a60", "#8a5f4c", "#6a6468" ], "shade": "#3f4d68" }, "tones": {}, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1632, 3120, 9, 684, 534, 0 ],
+			"village": 1856,
+			"seen": [ 320.584, 199.458, 161.448, 135.027 ],
+			"houses": [ 4378, 11704477.7, 53837, 2296915.2, 1368258 ],
+			"forest": { "count": 3177, "some": [ [ 339.216, 178.245, 2.613, 5, 5936.526 ], [ 484.924, 208.16, 5.608, 5, 2462.37 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 93.796, 113.605, 99.352, 176.451 ] }, { "mean": [ 116.091, 88.741, 115.891, 176.451 ] }, { "mean": [ 59.842, 83.636, 119.857, 176.451 ] }, { "mean": [ 91.955, 104.648, 107.627, 176.451 ] } ]
+		},
+		{
+			"name": "serre-chevalier",
+			"style": { "seed": 47, "town": { "walls": [ "#eadfca", "#d9c4a2", "#c9ad86", "#f2eadb", "#a98260" ], "roofs": [ "#7d6f66", "#8f6a55", "#6c6a70" ], "shade": "#46546c" }, "tones": {}, "trees": { "dark": "#28504a", "mid": "#4a7a55", "lit": "#93b56c" }, "leaf": 5 },
+			"read": [ 1360, 3264, 12, 849, 841, 0 ],
+			"village": 1376,
+			"seen": [ 322.964, 171.616, 156.827, 156.584 ],
+			"houses": [ 4636, 13687023.6, 55719, 2752319.3, 1067042 ],
+			"forest": { "count": 8841, "some": [ [ 435.678, 181.374, 2.601, 5, 4669.837 ], [ 406.939, 219.656, 3.914, 5, 2462.37 ], [ 407.56, 237.426, 5.177, 5, 1861.019 ], [ 307.586, 220.281, 6.842, 5, 1198.564 ], [ 142.185, 234.834, 11.844, 5, 771.919 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 77.969, 101.128, 83.769, 172.419 ] }, { "mean": [ 72.085, 52.921, 85.674, 172.419 ] }, { "mean": [ 58.803, 81.677, 115.98, 172.419 ] }, { "mean": [ 65.42, 80.226, 81.835, 172.419 ] } ]
+		},
+		{
+			"name": "font-romeu",
+			"style": { "seed": 49, "town": { "walls": [ "#e0d3bd", "#cbbba2", "#eee4d2", "#b9a78e", "#d9c4a2", "#a98c6c" ], "roofs": [ "#5a6472", "#66707c", "#6e6a6a", "#515a68" ], "shade": "#46546c" }, "tones": {}, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1184, 2272, 12, 887, 787, 0 ],
+			"village": 1712,
+			"seen": [ 162.436, 162.436, 160.481, 116.622 ],
+			"houses": [ 5546, 12363511, 68526, 3222319.3, 1097301 ],
+			"forest": { "count": 7913, "some": [ [ 386.015, 182.943, 2.631, 5, 4669.837 ], [ 205.856, 211.575, 3.777, 5, 3130.285 ], [ 255.403, 228.078, 2.925, 5, 3007.545 ], [ 415.303, 249.692, 2.99, 6, 1936.969 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 96.646, 118.817, 99.101, 182.621 ] }, { "mean": [ 148.033, 103.182, 104.886, 182.621 ] }, { "mean": [ 66.475, 91.281, 127.509, 182.621 ] }, { "mean": [ 79.957, 94.432, 96.459, 182.621 ] } ]
+		},
+		{
+			"name": "saint-lary",
+			"style": { "seed": 51, "town": { "walls": [ "#e0d3bd", "#cbbba2", "#eee4d2", "#b9a78e", "#d9c4a2", "#a98c6c" ], "roofs": [ "#5a6472", "#66707c", "#6e6a6a", "#515a68" ], "shade": "#46546c" }, "tones": { "grassLit": "#b7cc78", "grassShade": "#47806a" }, "trees": { "dark": "#24524a", "mid": "#3f7852", "lit": "#88b566" }, "leaf": 5 },
+			"read": [ 800, 2608, 8, 730, 682, 0 ],
+			"village": 816,
+			"seen": [ 350.497, 196.983, 136.446, 132.549 ],
+			"houses": [ 4864, 10023335.9, 59444, 1767414.4, 935798 ],
+			"forest": { "count": 8682, "some": [ [ 293.907, 208.852, 4.388, 5, 3529.387 ], [ 85.317, 200.814, 5.176, 5, 2183.926 ], [ 266.639, 285.933, 5.016, 5, 1936.969 ], [ 691.993, 193.064, 5.907, 6, 1650.576 ], [ 519.166, 296.216, 9.354, 5, 1351.377 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 67.942, 96.177, 83.917, 178.212 ] }, { "mean": [ 87.793, 66.199, 84.012, 178.212 ] }, { "mean": [ 50.205, 71.566, 103.93, 178.212 ] }, { "mean": [ 61.726, 77.821, 80.737, 178.212 ] } ]
+		},
+		{
+			"name": "metabief",
+			"style": { "seed": 53, "town": { "walls": [ "#f4ecde", "#e6d8bf", "#fbf6ec", "#d6c3a4", "#efe2ca" ], "roofs": [ "#a5604a", "#8f5546", "#b87258", "#7b6a66" ], "shade": "#4c5a72" }, "tones": { "grassLit": "#b9cf74", "grassShade": "#4a8562" }, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 960, 1360, 10, 511, 464, 0 ],
+			"village": 1008,
+			"seen": [ 338.506, 186.727, 157.889, 143.786 ],
+			"houses": [ 3057, 8964784.4, 36872, 2164575, 581653 ],
+			"forest": { "count": 8464, "some": [ [ 668.26, 169.785, 3.218, 5, 3673.424 ], [ 422.635, 133.039, 5.288, 5, 2273.054 ], [ 176.789, 143.954, 5.606, 5, 1936.969 ], [ 283.063, 159.314, 5.578, 5, 1788.047 ], [ 148.703, 186.58, 6.136, 5, 1463.929 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 79.228, 106.635, 76.736, 172.869 ] }, { "mean": [ 68.351, 55.054, 82.06, 172.869 ] }, { "mean": [ 65.267, 88.932, 123.745, 172.869 ] }, { "mean": [ 64.787, 82.65, 79.388, 172.869 ] } ]
+		},
+		{
+			"name": "super-besse",
+			"style": { "seed": 55, "town": { "walls": [ "#efe3cb", "#e2cfae", "#f6efe0", "#c9ab84", "#b08a66" ], "roofs": [ "#5f5b62", "#6d666a", "#7d6a60" ], "shade": "#46546c" }, "tones": { "grassLit": "#b5cc72", "grassShade": "#47815f" }, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1264, 1808, 7, 374, 496, 0 ],
+			"village": 1312,
+			"seen": [ 334.779, 200.462, 141.976, 122.244 ],
+			"houses": [ 1958, 6042263.9, 24038, 2327466, 426628 ],
+			"forest": { "count": 6797, "some": [ [ 405.211, 153.689, 4.21, 5, 2562.861 ], [ 577.239, 179.424, 7.353, 5, 2016.018 ], [ 89.623, 210.632, 7.845, 5, 1717.937 ], [ 158.119, 315.306, 9.231, 5, 1063.031 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 76.154, 104.911, 79.451, 176.016 ] }, { "mean": [ 91.941, 68.657, 85.779, 176.016 ] }, { "mean": [ 64.788, 88.779, 124.282, 176.016 ] }, { "mean": [ 66.097, 83.49, 81.619, 176.016 ] } ]
+		},
+		{
+			"name": "hossegor",
+			"style": { "seed": 61, "town": { "walls": [ "#fbf8f1", "#f7f1e6", "#e9d3b4", "#f3ead9", "#fdfbf6" ], "roofs": [ "#c4714d", "#b3644a", "#cf8259", "#b9714f" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 2, 48, 12, 779, 177, 4 ],
+			"village": 10,
+			"seen": [ 282.226, 256.557, 230.888, 196.664 ],
+			"houses": [ 4088, 12962775.6, 61643, 1372961.5, 1058609 ],
+			"forest": { "count": 1082, "some": [ [ 622.865, 191.619, 2.651, 5, 3529.387 ] ] },
+			"surf": { "edges": [ [ 30, 205.407 ], [ 130, 288.667 ], [ 21, 316.845 ], [ 33, 536.274 ] ], "glints": [ 170, 69004.234 ] },
+			"hours": [ { "mean": [ 86.129, 97.775, 86.726, 136.156 ] }, { "mean": [ 83.676, 65.748, 70.709, 136.156 ] }, { "mean": [ 18.098, 28.99, 48.337, 136.156 ] }, { "mean": [ 58.564, 68.261, 70.036, 136.156 ] } ]
+		},
 		{
 			"name": "biarritz",
 			"style": { "seed": 62, "town": { "walls": [ "#fbf8f1", "#f4ead8", "#e6d3b6", "#f7f1e6", "#d9b99a", "#fdfbf6" ], "roofs": [ "#b3644a", "#c4714d", "#7d8590", "#a86047", "#cfc8be" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396", "rockLit": "#e6cda6", "rockShade": "#857b85" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
@@ -56,9 +527,185 @@
 			"village": 22,
 			"seen": [ 287.323, 258.234, 229.146, 195.849 ],
 			"houses": [ 6147, 17659545.6, 98752, 2745961.6, 859401 ],
-			"forest": { "count": 718, "some": [ [ 419.7, 186, 3, 6, 1827 ], [ 395.421, 188.339, 3.869, 6, 1198.564 ] ] },
+			"forest": { "count": 718, "some": [ [ 419.7, 186, 3, 6, 1827 ] ] },
 			"surf": { "edges": [ [ 161, 941.427 ] ], "glints": [ 170, 67594.315 ] },
-			"hours": [ { "light": [ 0.92, 1, 0, 0.62, 0, 1047.964, 0 ], "tones": { "snowLit": "#fffdf5", "snowHalf": "#e4edf7", "snowShade": "#a3c1e4", "snowDeep": "#6c93c6", "rockLit": "#e6cda6", "rockShade": "#857b85", "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "iceLit": "#f7fafc", "iceShade": "#a4c4e2", "waterLit": "#7fb9cf", "waterShade": "#2f6d8e", "far": "#a5c9e8", "mist": "#e6f1f6", "townLit": "#e6dac6", "townShade": "#8f9bab", "sandLit": "#f8e6bd", "sandShade": "#c9ae86", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396", "seaFar": "#8fc4dc", "foam": "#ffffff", "glint": "#fff6d8" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 c7c1b4f7 98a972ff a5b28bff 527b53ff 9bab72ff b9bd78ff 97a876ff d3cdbbff 77a060ff 46704dff bdc0a0ff b2a395ff d2ccbbff d0cbbbff b1dacbff bbbe9eff d2ccbbff 569eb0ff d4cebcff d0cbbbff 397f9dff d2ccbbff c6bd95ff 3f85a0ff d3cdbbff d0cbbbff 458ca5ff d4cebcff e1caa2ff 377e9cff d3cdbbff abd7ceff 3f88a1ff d1ccbbff acd7c8ff 5ea1b7ff d0cabaff 9ecfc8ff 4f9babff d0cabaff 8cc5c3ff 4b93a9ff 7a9465ff 6eb4b8ff d1ccbbff d2ccbbff 72b4b7ff cfcabaff d6cebeff 57a5b0ff cfcabaff d8cfbfff 63adb9ff cfcabaff e4cea6ff 5aa7b1ff d0cbbbff e4cea6ff 59a6b2ff cfcabaff e4cea6ff 5aa8b2ff d0cbbaff dcc59cff 4e9aaaff d2ccbbff b2dbccff 4994a7ff d1cbbbff b1dacaff 5ba9b3ff d0cbbbff aad6caff 60aab7ff d0cbbbff a0d0cdff 5aa9b3ff d1ccbbff 98cbc3ff 67afbcff d2ccbbff 87c2beff 5da9b5ff d7cfbfff 8bc3bfff 519eacff e4cea5ff 9acdc4ff d2ccbbff e5d0a7ff 94c8c1ff d2ccbbff e1cba2ff 78b8b9ff d2cdbbff e2cca3ff 8dc6c4ff d2ccbbff e4cea6ff 82bfbdff d2ccbbff e4cea6ff 77b9bbff d2ccbbff e4cea5ff 6bb2b7ff d2ccbbff e4cea5ff 67aeb4ff d2ccbbff dec79eff 7dbdbdff d1ccbbff d5bc94ff 73b7bbff d8cfbfff b3dbccff 89c3c2ff e3cda5ff b4dccbff 79babdff e4cea6ff b3dccbff 64acb3ff e4cea6ff b3dbcbff 74b7b9ff e5d0a7ff b1dacaff 65a9b2ff e5d0a7ff b1dacbff 64aeb6ff e5cfa7ff abd6c8ff d3cdbbff e5d0a7ff abd7c9ff d2ccbbff e3cda4ff aad6caff d2ccbbff e4cea6ff a4d2cbff d5cebdff dfc9a0ff 9dcfc4ff ddcdb1ff e3cda5ff 9bcdcaff e3cda4ff e1caa2ff 95cac5ff e2cca4ff e3cca4ff 8fc6c0ff e5d0a7ff e0c9a1ff 91c8c5ff e6d1a8ff e3cda5ff 85c0bdff e4cfa6ff" }, { "light": [ 0.08, 1, 0, 0.62, 0, -1137.402, 0 ], "tones": { "snowLit": "#ffddb7", "snowHalf": "#f5b1a4", "snowShade": "#a98cba", "snowDeep": "#7567a4", "rockLit": "#dd937b", "rockShade": "#645386", "grassLit": "#ca9a79", "grassShade": "#695e7b", "woodLit": "#8a6b79", "woodShade": "#343558", "iceLit": "#ffddb8", "iceShade": "#a98cba", "waterLit": "#ca96ac", "waterShade": "#5a4b87", "far": "#cc97ae", "mist": "#f5beaa", "townLit": "#b37a78", "townShade": "#5f4d88", "sandLit": "#b38b88", "sandShade": "#936972", "seaShallow": "#c49a9c", "sea": "#a17f96", "seaDeep": "#3b4270", "seaFar": "#d4a397", "foam": "#eab7a3", "glint": "#ffb873" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 a4747ef7 a5837bff a47e7cff 715c70ff a5837bff 8b737bff 9d7d7bff a7757aff 544965ff 514763ff ac7d7aff a57681ff a5747bff b17a79ff c3999cff a57a7aff a6747aff 8d748cff a7757aff b07a79ff 525079ff a5747aff aa827eff 5d567cff a7757aff b07a79ff 6a5e80ff a6757aff a87f80ff 4f4e77ff a4737bff c79c9bff 62597fff a4737aff bf969bff 93788bff a9767aff bf969aff 866f8cff ad7879ff b89099ff 786786ff 866e75ff a98597ff a6747aff a8767aff a38295ff ac7879ff a9767aff 997a93ff b07a79ff a9767aff a98596ff a9767aff aa8182ff 9a7b93ff ab7779ff a98081ff 9c7c94ff ae7879ff a98081ff 9e7e94ff a9767aff a37a7dff 846d8bff a5747aff c59a9cff 796787ff a8757aff c2999cff a07f95ff a7757aff c2989bff a48294ff a7757aff c4999aff a07f95ff a7757aff b69099ff ac8796ff a6747aff b08b98ff a28094ff a9767aff ae8a97ff 8c738eff a98081ff b9929aff a6747aff a87f80ff b28d98ff a4737aff a57c7eff a78596ff a5747aff a77e80ff b99199ff a6747aff a87f80ff ae8998ff a5747aff a87f80ff ad8898ff a4737aff a98081ff a78497ff a4737aff aa8182ff 9f7f94ff a4737aff a47b7eff b08a98ff a6747aff 9d7379ff ad8898ff a9767bff c59a9cff b68f99ff aa8182ff c49a9cff b08a98ff a98081ff c39a9cff 9e7e94ff a77e80ff c49a9cff a88596ff a87f80ff c3999cff 93788fff a77e80ff c3999cff a78397ff a77e7fff be969aff a5747aff a87f80ff c1979bff a5747aff a77e80ff c2989bff a5747aff a98081ff c3999aff a7757aff a57c7fff ba929aff a97b7eff a87f80ff c1979aff aa8282ff a57c7eff bb939aff a98081ff a77f80ff b28d98ff a87f80ff a67d7fff ba9299ff a77e80ff a98181ff ae8a97ff a67d7fff" }, { "light": [ 0.92, 0.85, 0, 0.62, 0, 915.559, 0.104 ], "tones": { "snowLit": "#a9c6ea", "snowHalf": "#6d92c8", "snowShade": "#3d61a0", "snowDeep": "#274580", "rockLit": "#41598c", "rockShade": "#1b2f5c", "grassLit": "#34547f", "grassShade": "#1a3157", "woodLit": "#1d3a5e", "woodShade": "#0c1c38", "iceLit": "#a9c6ea", "iceShade": "#3d61a0", "waterLit": "#2f5389", "waterShade": "#1b2f5c", "far": "#2f5389", "mist": "#527ab0", "townLit": "#26385e", "townShade": "#1b2f5c", "sandLit": "#39496a", "sandShade": "#141f3d", "seaShallow": "#28456f", "sea": "#1c365f", "seaDeep": "#081430", "seaFar": "#2c4771", "foam": "#5f7ea7", "glint": "#93b2dd" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 253963f7 28446dff 263f68ff 142a4aff 29456eff 32517cff 264169ff 24385fff 1a3457ff 112544ff 263c64ff 293e6dff 24375eff 23375eff 28456fff 253b63ff 24375fff 192f55ff 24375fff 24375fff 0d1c3bff 24375eff 253659ff 0f1f3fff 24375eff 24375fff 122445ff 24375fff 263353ff 0c1b39ff 24375eff 29456fff 102142ff 24375eff 27436dff 1b3157ff 24375eff 26426cff 172d52ff 24375eff 243f69ff 14284cff 20395fff 1f3963ff 24375eff 24375fff 1e3860ff 24375eff 24375dff 1a335bff 23365eff 24365dff 1f3962ff 24375eff 283656ff 1b345cff 24375eff 283656ff 1b345dff 24375eff 283656ff 1c355dff 24375eff 23304fff 162c52ff 24375eff 28456fff 14294dff 24375eff 27446eff 1c365eff 24375eff 27446eff 1e375fff 24375eff 28446eff 1c365eff 24375eff 243f69ff 203a63ff 24375eff 223d66ff 1d365fff 24365dff 223c65ff 182f55ff 283656ff 24406aff 24375eff 293656ff 233e67ff 24375eff 263352ff 1f3962ff 24375eff 273454ff 244069ff 24375eff 283656ff 213c65ff 24375eff 283656ff 203b64ff 24375eff 283656ff 1e3962ff 24375eff 283656ff 1d365eff 24375eff 243150ff 213c66ff 24375eff 1d2948ff 203b64ff 24365dff 28456fff 233f68ff 283656ff 28456fff 213c65ff 283656ff 28456fff 1c355dff 283655ff 28456fff 1f3962ff 293656ff 28446eff 1a3258ff 283656ff 28456fff 1e3861ff 283656ff 26436cff 24375fff 293656ff 27436dff 24375fff 283555ff 27446eff 24375eff 283656ff 27446eff 24375eff 253252ff 25416aff 263559ff 283555ff 27436cff 283656ff 263353ff 25416aff 273555ff 273554ff 223e67ff 293656ff 263352ff 24406aff 293756ff 283656ff 213c65ff 283555ff" }, { "light": [ 0.92, 0.28, 0, 0.92, 0, 1726.947, 0 ], "tones": { "snowLit": "#f2f5f7", "snowHalf": "#dbe3ea", "snowShade": "#b3c2d0", "snowDeep": "#8fa3b6", "rockLit": "#9ca0a3", "rockShade": "#646f7e", "grassLit": "#95a690", "grassShade": "#627d75", "woodLit": "#5e7977", "woodShade": "#2e484e", "iceLit": "#f2f5f7", "iceShade": "#b3c2d0", "waterLit": "#b9c5ce", "waterShade": "#5e6d7d", "far": "#b9c5ce", "mist": "#d5dde2", "townLit": "#7c8487", "townShade": "#5e6d7d", "sandLit": "#909597", "sandShade": "#6d7274", "seaShallow": "#8da5a9", "sea": "#6b8b95", "seaDeep": "#314c5a", "seaFar": "#9babb1", "foam": "#bdc9ce", "glint": "#dfe4e2" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 6b7984f7 6f887dff 708582ff 3e575cff 6f877dff 7b9183ff 6d857dff 67757fff 466062ff 344e53ff 687a7dff 6d7884ff 677580ff 5f6f7dff 8da5a9ff 697b7eff 66747fff 637f8aff 687680ff 61707dff 3f5b68ff 67757fff 6b7777ff 45616dff 67757fff 60707dff 4d6975ff 687680ff 717678ff 3c5866ff 67757fff 90a6aaff 476471ff 66747fff 89a1a6ff 69828cff 62717eff 88a0a6ff 5c7a85ff 60707dff 819ba2ff 55727dff 5c756fff 739199ff 66747fff 65737fff 718e96ff 61717dff 65727eff 668690ff 5f6f7dff 64727eff 739099ff 63727eff 727779ff 688791ff 64737eff 727779ff 698892ff 61707dff 727779ff 6a8993ff 64727eff 707577ff 5a7984ff 67757fff 8ea5a9ff 55737eff 65737fff 8ca4a8ff 6b8a94ff 65737fff 8ba3a8ff 708d96ff 65737eff 8da4a9ff 6b8a94ff 65737fff 819ba1ff 76929bff 66747fff 7b969dff 6d8b95ff 64717eff 7b969cff 5f7e89ff 727779ff 839da3ff 67757fff 73787aff 7e999fff 67757fff 727779ff 749099ff 67757fff 727779ff 829ca3ff 67757fff 727779ff 79959cff 67757fff 727779ff 77949cff 67757fff 717678ff 719099ff 67757fff 717678ff 6c8a94ff 67757fff 707577ff 79969dff 66747fff 6f7476ff 77949cff 65727eff 8da5a9ff 7f9aa1ff 717678ff 8da5a9ff 7a969eff 727779ff 8da5a9ff 6b8a93ff 73787aff 8da5a9ff 739199ff 73787aff 8ca4a8ff 66838dff 73787aff 8ca4a9ff 708f98ff 73787aff 88a1a6ff 67757fff 73787aff 8aa2a7ff 66747fff 727779ff 8ba3a8ff 66747fff 727779ff 8ca3a8ff 66737fff 717678ff 849ea3ff 6b747bff 727779ff 89a1a7ff 707577ff 717678ff 849ea4ff 717678ff 727779ff 7d989fff 73787aff 717678ff 839da3ff 74797bff 717678ff 79959cff 73787aff" } ]
+			"hours": [ { "mean": [ 90.922, 102.874, 94.915, 136.799 ], "light": [ 0.92, 1, 0, 0.62, 0, 1047.964, 0 ], "tones": { "snowLit": "#fffdf5", "snowHalf": "#e4edf7", "snowShade": "#a3c1e4", "snowDeep": "#6c93c6", "rockLit": "#e6cda6", "rockShade": "#857b85", "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "iceLit": "#f7fafc", "iceShade": "#a4c4e2", "waterLit": "#7fb9cf", "waterShade": "#2f6d8e", "far": "#a5c9e8", "mist": "#e6f1f6", "townLit": "#e6dac6", "townShade": "#8f9bab", "sandLit": "#f8e6bd", "sandShade": "#c9ae86", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396", "seaFar": "#8fc4dc", "foam": "#ffffff", "glint": "#fff6d8" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 c7c1b4f7 98a972ff a5b28bff 527b53ff 9bab72ff b9bd78ff 97a876ff d3cdbbff 77a060ff 46704dff bdc0a0ff b2a395ff d2ccbbff d0cbbbff b1dacbff bbbe9eff d2ccbbff 569eb0ff d4cebcff d0cbbbff 397f9dff d2ccbbff c6bd95ff 3f85a0ff d3cdbbff d0cbbbff 458ca5ff d4cebcff e1caa2ff 377e9cff d3cdbbff abd7ceff 3f88a1ff d1ccbbff acd7c8ff 5ea1b7ff d0cabaff 9ecfc8ff 4f9babff d0cabaff 8cc5c3ff 4b93a9ff 7a9465ff 6eb4b8ff d1ccbbff d2ccbbff 72b4b7ff cfcabaff d6cebeff 57a5b0ff cfcabaff d8cfbfff 63adb9ff cfcabaff e4cea6ff 5aa7b1ff d0cbbbff e4cea6ff 59a6b2ff cfcabaff e4cea6ff 5aa8b2ff d0cbbaff dcc59cff 4e9aaaff d2ccbbff b2dbccff 4994a7ff d1cbbbff b1dacaff 5ba9b3ff d0cbbbff aad6caff 60aab7ff d0cbbbff a0d0cdff 5aa9b3ff d1ccbbff 98cbc3ff 67afbcff d2ccbbff 87c2beff 5da9b5ff d7cfbfff 8bc3bfff 519eacff e4cea5ff 9acdc4ff d2ccbbff e5d0a7ff 94c8c1ff d2ccbbff e1cba2ff 78b8b9ff d2cdbbff e2cca3ff 8dc6c4ff d2ccbbff e4cea6ff 82bfbdff d2ccbbff e4cea6ff 77b9bbff d2ccbbff e4cea5ff 6bb2b7ff d2ccbbff e4cea5ff 67aeb4ff d2ccbbff dec79eff 7dbdbdff d1ccbbff d5bc94ff 73b7bbff d8cfbfff b3dbccff 89c3c2ff e3cda5ff b4dccbff 79babdff e4cea6ff b3dccbff 64acb3ff e4cea6ff b3dbcbff 74b7b9ff e5d0a7ff b1dacaff 65a9b2ff e5d0a7ff b1dacbff 64aeb6ff e5cfa7ff abd6c8ff d3cdbbff e5d0a7ff abd7c9ff d2ccbbff e3cda4ff aad6caff d2ccbbff e4cea6ff a4d2cbff d5cebdff dfc9a0ff 9dcfc4ff ddcdb1ff e3cda5ff 9bcdcaff e3cda4ff e1caa2ff 95cac5ff e2cca4ff e3cca4ff 8fc6c0ff e5d0a7ff e0c9a1ff 91c8c5ff e6d1a8ff e3cda5ff 85c0bdff e4cfa6ff" }, { "mean": [ 88.896, 67.614, 72.292, 136.799 ], "light": [ 0.08, 1, 0, 0.62, 0, -1137.402, 0 ], "tones": { "snowLit": "#ffddb7", "snowHalf": "#f5b1a4", "snowShade": "#a98cba", "snowDeep": "#7567a4", "rockLit": "#dd937b", "rockShade": "#645386", "grassLit": "#ca9a79", "grassShade": "#695e7b", "woodLit": "#8a6b79", "woodShade": "#343558", "iceLit": "#ffddb8", "iceShade": "#a98cba", "waterLit": "#ca96ac", "waterShade": "#5a4b87", "far": "#cc97ae", "mist": "#f5beaa", "townLit": "#b37a78", "townShade": "#5f4d88", "sandLit": "#b38b88", "sandShade": "#936972", "seaShallow": "#c49a9c", "sea": "#a17f96", "seaDeep": "#3b4270", "seaFar": "#d4a397", "foam": "#eab7a3", "glint": "#ffb873" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 a4747ef7 a5837bff a47e7cff 715c70ff a5837bff 8b737bff 9d7d7bff a7757aff 544965ff 514763ff ac7d7aff a57681ff a5747bff b17a79ff c3999cff a57a7aff a6747aff 8d748cff a7757aff b07a79ff 525079ff a5747aff aa827eff 5d567cff a7757aff b07a79ff 6a5e80ff a6757aff a87f80ff 4f4e77ff a4737bff c79c9bff 62597fff a4737aff bf969bff 93788bff a9767aff bf969aff 866f8cff ad7879ff b89099ff 786786ff 866e75ff a98597ff a6747aff a8767aff a38295ff ac7879ff a9767aff 997a93ff b07a79ff a9767aff a98596ff a9767aff aa8182ff 9a7b93ff ab7779ff a98081ff 9c7c94ff ae7879ff a98081ff 9e7e94ff a9767aff a37a7dff 846d8bff a5747aff c59a9cff 796787ff a8757aff c2999cff a07f95ff a7757aff c2989bff a48294ff a7757aff c4999aff a07f95ff a7757aff b69099ff ac8796ff a6747aff b08b98ff a28094ff a9767aff ae8a97ff 8c738eff a98081ff b9929aff a6747aff a87f80ff b28d98ff a4737aff a57c7eff a78596ff a5747aff a77e80ff b99199ff a6747aff a87f80ff ae8998ff a5747aff a87f80ff ad8898ff a4737aff a98081ff a78497ff a4737aff aa8182ff 9f7f94ff a4737aff a47b7eff b08a98ff a6747aff 9d7379ff ad8898ff a9767bff c59a9cff b68f99ff aa8182ff c49a9cff b08a98ff a98081ff c39a9cff 9e7e94ff a77e80ff c49a9cff a88596ff a87f80ff c3999cff 93788fff a77e80ff c3999cff a78397ff a77e7fff be969aff a5747aff a87f80ff c1979bff a5747aff a77e80ff c2989bff a5747aff a98081ff c3999aff a7757aff a57c7fff ba929aff a97b7eff a87f80ff c1979aff aa8282ff a57c7eff bb939aff a98081ff a77f80ff b28d98ff a87f80ff a67d7fff ba9299ff a77e80ff a98181ff ae8a97ff a67d7fff" }, { "mean": [ 18.423, 29.794, 50.213, 136.799 ], "light": [ 0.92, 0.85, 0, 0.62, 0, 915.559, 0.104 ], "tones": { "snowLit": "#a9c6ea", "snowHalf": "#6d92c8", "snowShade": "#3d61a0", "snowDeep": "#274580", "rockLit": "#41598c", "rockShade": "#1b2f5c", "grassLit": "#34547f", "grassShade": "#1a3157", "woodLit": "#1d3a5e", "woodShade": "#0c1c38", "iceLit": "#a9c6ea", "iceShade": "#3d61a0", "waterLit": "#2f5389", "waterShade": "#1b2f5c", "far": "#2f5389", "mist": "#527ab0", "townLit": "#26385e", "townShade": "#1b2f5c", "sandLit": "#39496a", "sandShade": "#141f3d", "seaShallow": "#28456f", "sea": "#1c365f", "seaDeep": "#081430", "seaFar": "#2c4771", "foam": "#5f7ea7", "glint": "#93b2dd" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 253963f7 28446dff 263f68ff 142a4aff 29456eff 32517cff 264169ff 24385fff 1a3457ff 112544ff 263c64ff 293e6dff 24375eff 23375eff 28456fff 253b63ff 24375fff 192f55ff 24375fff 24375fff 0d1c3bff 24375eff 253659ff 0f1f3fff 24375eff 24375fff 122445ff 24375fff 263353ff 0c1b39ff 24375eff 29456fff 102142ff 24375eff 27436dff 1b3157ff 24375eff 26426cff 172d52ff 24375eff 243f69ff 14284cff 20395fff 1f3963ff 24375eff 24375fff 1e3860ff 24375eff 24375dff 1a335bff 23365eff 24365dff 1f3962ff 24375eff 283656ff 1b345cff 24375eff 283656ff 1b345dff 24375eff 283656ff 1c355dff 24375eff 23304fff 162c52ff 24375eff 28456fff 14294dff 24375eff 27446eff 1c365eff 24375eff 27446eff 1e375fff 24375eff 28446eff 1c365eff 24375eff 243f69ff 203a63ff 24375eff 223d66ff 1d365fff 24365dff 223c65ff 182f55ff 283656ff 24406aff 24375eff 293656ff 233e67ff 24375eff 263352ff 1f3962ff 24375eff 273454ff 244069ff 24375eff 283656ff 213c65ff 24375eff 283656ff 203b64ff 24375eff 283656ff 1e3962ff 24375eff 283656ff 1d365eff 24375eff 243150ff 213c66ff 24375eff 1d2948ff 203b64ff 24365dff 28456fff 233f68ff 283656ff 28456fff 213c65ff 283656ff 28456fff 1c355dff 283655ff 28456fff 1f3962ff 293656ff 28446eff 1a3258ff 283656ff 28456fff 1e3861ff 283656ff 26436cff 24375fff 293656ff 27436dff 24375fff 283555ff 27446eff 24375eff 283656ff 27446eff 24375eff 253252ff 25416aff 263559ff 283555ff 27436cff 283656ff 263353ff 25416aff 273555ff 273554ff 223e67ff 293656ff 263352ff 24406aff 293756ff 283656ff 213c65ff 283555ff" }, { "mean": [ 59.248, 69.309, 72.979, 136.799 ], "light": [ 0.92, 0.28, 0, 0.92, 0, 1726.947, 0 ], "tones": { "snowLit": "#f2f5f7", "snowHalf": "#dbe3ea", "snowShade": "#b3c2d0", "snowDeep": "#8fa3b6", "rockLit": "#9ca0a3", "rockShade": "#646f7e", "grassLit": "#95a690", "grassShade": "#627d75", "woodLit": "#5e7977", "woodShade": "#2e484e", "iceLit": "#f2f5f7", "iceShade": "#b3c2d0", "waterLit": "#b9c5ce", "waterShade": "#5e6d7d", "far": "#b9c5ce", "mist": "#d5dde2", "townLit": "#7c8487", "townShade": "#5e6d7d", "sandLit": "#909597", "sandShade": "#6d7274", "seaShallow": "#8da5a9", "sea": "#6b8b95", "seaDeep": "#314c5a", "seaFar": "#9babb1", "foam": "#bdc9ce", "glint": "#dfe4e2" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 6b7984f7 6f887dff 708582ff 3e575cff 6f877dff 7b9183ff 6d857dff 67757fff 466062ff 344e53ff 687a7dff 6d7884ff 677580ff 5f6f7dff 8da5a9ff 697b7eff 66747fff 637f8aff 687680ff 61707dff 3f5b68ff 67757fff 6b7777ff 45616dff 67757fff 60707dff 4d6975ff 687680ff 717678ff 3c5866ff 67757fff 90a6aaff 476471ff 66747fff 89a1a6ff 69828cff 62717eff 88a0a6ff 5c7a85ff 60707dff 819ba2ff 55727dff 5c756fff 739199ff 66747fff 65737fff 718e96ff 61717dff 65727eff 668690ff 5f6f7dff 64727eff 739099ff 63727eff 727779ff 688791ff 64737eff 727779ff 698892ff 61707dff 727779ff 6a8993ff 64727eff 707577ff 5a7984ff 67757fff 8ea5a9ff 55737eff 65737fff 8ca4a8ff 6b8a94ff 65737fff 8ba3a8ff 708d96ff 65737eff 8da4a9ff 6b8a94ff 65737fff 819ba1ff 76929bff 66747fff 7b969dff 6d8b95ff 64717eff 7b969cff 5f7e89ff 727779ff 839da3ff 67757fff 73787aff 7e999fff 67757fff 727779ff 749099ff 67757fff 727779ff 829ca3ff 67757fff 727779ff 79959cff 67757fff 727779ff 77949cff 67757fff 717678ff 719099ff 67757fff 717678ff 6c8a94ff 67757fff 707577ff 79969dff 66747fff 6f7476ff 77949cff 65727eff 8da5a9ff 7f9aa1ff 717678ff 8da5a9ff 7a969eff 727779ff 8da5a9ff 6b8a93ff 73787aff 8da5a9ff 739199ff 73787aff 8ca4a8ff 66838dff 73787aff 8ca4a9ff 708f98ff 73787aff 88a1a6ff 67757fff 73787aff 8aa2a7ff 66747fff 727779ff 8ba3a8ff 66747fff 727779ff 8ca3a8ff 66737fff 717678ff 849ea3ff 6b747bff 727779ff 89a1a7ff 707577ff 717678ff 849ea4ff 717678ff 727779ff 7d989fff 73787aff 717678ff 839da3ff 74797bff 717678ff 79959cff 73787aff" } ]
+		},
+		{
+			"name": "pilat",
+			"style": { "seed": 63, "town": { "walls": [ "#a5714a", "#8d6040", "#bd9468", "#75533a", "#d9c6a6", "#9a6b48" ], "roofs": [ "#77695f", "#6a5f5c", "#857367" ], "shade": "#36465f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396", "sandLit": "#f7e0ae", "sandShade": "#c9a272", "rockLit": "#f7e0ae", "rockShade": "#c9a272" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 22, 99, 12, 6, 444, 1 ],
+			"village": 59,
+			"seen": [ 228.865, 228.865, 228.865, 228.865 ],
+			"houses": [ 53, 183345.5, 835, 59226.3, 2053 ],
+			"forest": { "count": 4876, "some": [ [ 534.312, 199.229, 2.613, 5, 3529.387 ], [ 650.657, 223.731, 4.056, 5, 1585.856 ], [ 632.001, 272.97, 10.781, 5, 631.994 ] ] },
+			"surf": { "edges": [ [ 133, 4488.333 ] ], "glints": [ 149, 61357.177 ] },
+			"hours": [ { "mean": [ 87.383, 92.195, 72.934, 135.158 ] }, { "mean": [ 73.966, 57.131, 62.697, 135.158 ] }, { "mean": [ 18.345, 28.311, 46.297, 135.158 ] }, { "mean": [ 53.781, 60.711, 60.593, 135.158 ] } ]
+		},
+		{
+			"name": "etretat",
+			"style": { "seed": 64, "town": { "walls": [ "#e6ddcc", "#f2ece0", "#cfc3b0", "#f6f1e6", "#d8cbb6", "#bfb3a3" ], "roofs": [ "#5e6a7a", "#6b7685", "#525d6d", "#77808c" ], "shade": "#55637f" }, "tones": { "seaShallow": "#b9d6c4", "sea": "#69a7a6", "seaDeep": "#3c7686", "sandLit": "#d9d2c2", "sandShade": "#a09c9a", "grassLit": "#b3c672", "grassShade": "#538562", "rockLit": "#fbf4e2", "rockShade": "#a3a3ad", "woodLit": "#7fa861", "woodShade": "#26503f" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 6, 92, 11, 0, 58, 1 ],
+			"village": 6,
+			"seen": [ 302.755, 257.852, 214.87, 196.315 ],
+			"houses": [ 0, 0, 0, 0, 0 ],
+			"forest": { "count": 60, "some": [ [ 180, 179.1, 6, 5, 1703 ] ] },
+			"surf": { "edges": [ [ 170, 945.651 ] ], "glints": [ 170, 126987.667 ] },
+			"hours": [ { "mean": [ 61.699, 86.3, 85.215, 137.19 ], "light": [ 0.08, 1, 0, 0.62, 0, -1021.22, 0 ], "tones": { "snowLit": "#fffdf5", "snowHalf": "#e4edf7", "snowShade": "#a3c1e4", "snowDeep": "#6c93c6", "rockLit": "#fbf4e2", "rockShade": "#a3a3ad", "grassLit": "#b3c672", "grassShade": "#538562", "woodLit": "#7fa861", "woodShade": "#26503f", "iceLit": "#f7fafc", "iceShade": "#a4c4e2", "waterLit": "#7fb9cf", "waterShade": "#2f6d8e", "far": "#a5c9e8", "mist": "#e6f1f6", "townLit": "#e6dac6", "townShade": "#8f9bab", "sandLit": "#d9d2c2", "sandShade": "#a09c9a", "seaShallow": "#b9d6c4", "sea": "#69a7a6", "seaDeep": "#3c7686", "seaFar": "#8fc4dc", "foam": "#ffffff", "glint": "#fff6d8" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 517a51ff 00000000 7fa36bff 8cac6cff 00000000 7ba06aff 00000000 00000000 789e69ff 00000000 00000000 799f69ff 00000000 00000000 80a36aff 00000000 00000000 87a86bff 00000000 a5a5aeff 88a96bff 70a2b9ff b0afb5ff 85a76aff 53899cff b2b1b6ff 7da269ff 4b8395ff e3ded3ff 7ca169ff 467e8fff d0cec6ff 86a86bff 457d8eff 999fa1ff 7da169ff 4f8995ff b3b4b3ff 7ea269ff 528c99ff acb0aeff 7ea269ff 5b969dff a8adabff 82a56aff 6ca9acff a0a5a6ff 88a57dff 6da9a8ff 9aa1a2ff 749b67ff 6aa7a8ff 9aa0a1ff 58929fff 69a5abff 899296ff 49848fff 9fa1a9ff a3a3adff 659fabff 9499a0ff b9b9b9ff 629ea3ff 8a9297ff b7b8b6ff 629fa2ff 92999cff 8a9296ff 619ea0ff b9d6c4ff a09c9aff 63a0a1ff 97c4c3ff beb9afff 62a0a1ff 74aeaeff bfbab0ff 5e9b9fff 72adaeff a7af96ff 629ea4ff 6aa7a8ff b5b0a9ff 5e9b9fff 63a0a2ff aea9a4ff 59969bff 6daaabff b8d6c4ff 619da5ff 67a4a4ff b9d6c4ff 65a0a8ff 62a0a1ff b9d6c4ff 579399ff 6daaadff 3d7787ff 518d95ff 5f9c9fff 558e9eff 5a969cff 609da0ff 4b8691ff 579399ff 69a7a6ff 549099ff 5a969bff 6aa7a6ff 49848fff 609da0ff 65a3a3ff 57929cff 68a4a9ff 65a3a3ff 47818fff 5b989cff 65a2a3ff 4a8591ff 5b989eff 70acadff 518d95ff 5d999dff 69a7a6ff 59949dff 649fa9ff 6ba9aaff 619ca6ff 5e9c9fff 6aa7a7ff 57929bff 6aa7abff 67a3a4ff 57919fff 639fa5ff 6aa8a6ff 4c8792ff 629ea4ff 68a6a5ff 5d99a1ff 619ea1ff 65a3a3ff 59959bff 629fa2ff 47828eff 4f8a94ff 5d9a9eff 4d8992ff 619da3ff 609d9fff 4b8691ff 619da1ff 629fa1ff 538e9aff 4f8b94ff 5b989cff 4a8591ff 538f96ff 609d9fff 427d8aff 609da1ff 5b989cff 4f8a95ff 5a979cff 68a6a6ff 569299ff 5d9a9eff 65a2a5ff 609ca2ff 5f9c9fff 6ca8aeff 518d95ff" }, { "mean": [ 83.841, 62.282, 69.618, 137.19 ], "light": [ 0.892, 1, 0, 0.62, 0, 432.048, 1 ], "tones": { "snowLit": "#ffd9ae", "snowHalf": "#f7a898", "snowShade": "#a884b4", "snowDeep": "#74609f", "rockLit": "#e0917e", "rockShade": "#65548c", "grassLit": "#cc9677", "grassShade": "#69577c", "woodLit": "#8c647a", "woodShade": "#353158", "iceLit": "#ffd9ae", "iceShade": "#a884b4", "waterLit": "#cf8fa6", "waterShade": "#5b4585", "far": "#cf8fa6", "mist": "#f6b7a0", "townLit": "#ac6f70", "townShade": "#5b4585", "sandLit": "#b28c8a", "sandShade": "#8f6875", "seaShallow": "#c79195", "sea": "#a87a90", "seaDeep": "#3e3e6b", "seaFar": "#da9e8e", "foam": "#eaaf98", "glint": "#ffb066" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 614b69ff 00000000 94737aff a87f79ff 00000000 a47d7aff 00000000 00000000 af8479ff 00000000 00000000 bb8b78ff 00000000 00000000 c29078ff 00000000 00000000 b38678ff 00000000 b67c83ff a57d79ff 916f85ff b47b83ff ad8379ff 5f5177ff ac7784ff b08478ff 554b73ff 695589ff ad8279ff 4c4670ff 605085ff ab8179ff 4b4670ff a17080ff a87f79ff 645478ff 946a82ff ac8279ff 6b5879ff 926980ff a57d79ff 846683ff a4727fff af8378ff ab7d8dff 9a6d80ff a87c7cff ad7d8dff a07080ff ac8279ff b2808aff 8c6680ff 79617cff b18185ff bc7e7fff 5c4f75ff 916a85ff d48b7fff 937083ff b67c81ff 8c6786ff 936f87ff c3827fff 896583ff 967089ff d1897eff d38a7eff 956f89ff ce958fff a68083ff 99718bff c58f91ff aa8385ff 98718aff b08090ff ab8586ff 8e6c87ff b08090ff ad847fff 946f87ff a67a8eff a27b80ff 8f6c86ff 99728bff 9c757dff 98727eff ac7d90ff c79195ff 967183ff a2778eff c79195ff 9f7783ff 98718aff c79195ff c88f72ff ad7e8fff 403f6cff 9a7476ff 916d88ff 6e5b77ff aa7c7aff 926e88ff 615277ff ffb066ff a7798fff 755e7dff faad67ff a3788eff 5d4f76ff a27784ff 9f758dff 79607dff a97c87ff 9f758dff 554c72ff a4797eff 9e748cff 5f5176ff 8b6a82ff ae7f90ff 715b7cff 916d84ff a6798fff 80647fff 957184ff aa7c8fff 906e82ff 946f86ff a87a8fff 80647dff a67a8dff 9d748cff 806579ff 957087ff a87a90ff 725c76ff 926f86ff a6798fff 97727fff 946f89ff 9f758dff 94707dff 957088ff 574c74ff 836676ff 8c6a86ff 665579ff a47980ff 926d88ff 615277ff a57a82ff 96708aff 705b7aff 866877ff 876784ff 5d5075ff a07776ff 926e88ff 4d4770ff 9d7583ff 876885ff 6a5778ff 9c747fff a5788eff 80637fff 946f84ff 9d748bff 926f85ff 9d7484ff a77b8cff 967176ff" }, { "mean": [ 14.219, 26.066, 46.824, 137.19 ], "light": [ 0.08, 0.85, 0, 0.62, 0, -1233.283, 0 ], "tones": { "snowLit": "#a9c6ea", "snowHalf": "#6d92c8", "snowShade": "#3d61a0", "snowDeep": "#274580", "rockLit": "#41598c", "rockShade": "#1b2f5c", "grassLit": "#34547f", "grassShade": "#1a3157", "woodLit": "#1d3a5e", "woodShade": "#0c1c38", "iceLit": "#a9c6ea", "iceShade": "#3d61a0", "waterLit": "#2f5389", "waterShade": "#1b2f5c", "far": "#2f5389", "mist": "#527ab0", "townLit": "#26385e", "townShade": "#1b2f5c", "sandLit": "#39496a", "sandShade": "#141f3d", "seaShallow": "#28456f", "sea": "#1c365f", "seaDeep": "#081430", "seaFar": "#2c4771", "foam": "#5f7ea7", "glint": "#93b2dd" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 142949ff 00000000 243e66ff 27436cff 00000000 243e66ff 00000000 00000000 243e66ff 00000000 00000000 243e66ff 00000000 00000000 26416aff 00000000 00000000 26426aff 00000000 1b2f5cff 26416aff 1d345bff 1f3361ff 27426aff 112243ff 203462ff 254068ff 0e1d3dff 2f4575ff 253f67ff 0c1a38ff 2a3f6dff 26416aff 0b1937ff 1c2f5aff 243f67ff 102142ff 243966ff 253f67ff 122344ff 243865ff 243f67ff 152b4fff 213561ff 264169ff 1d375fff 1e325dff 243d66ff 1c365fff 1c305bff 233d65ff 1c365fff 1c305aff 14274aff 1c345cff 182b55ff 0e1e3dff 1b2f5bff 1b2f5cff 1a3055ff 192d58ff 263b69ff 193056ff 182b55ff 253a67ff 193057ff 1a2d57ff 182b55ff 183057ff 28456fff 141f3dff 193158ff 26426bff 283555ff 193158ff 1f3962ff 283656ff 172e54ff 1f3962ff 253759ff 193055ff 1c365eff 222e4eff 172e53ff 193158ff 1d2948ff 152a4fff 1d3861ff 28456fff 182e54ff 1b345dff 28456fff 1a3056ff 193158ff 28456fff 14284cff 1e3861ff 081531ff 112446ff 182f55ff 132444ff 152a4fff 182f55ff 0f1f40ff 14284cff 1c365eff 132648ff 152b4fff 1b355dff 0e1e3eff 182f56ff 1a335bff 14274aff 1b335bff 1a335bff 0d1c3aff 162c51ff 1a335aff 0e1f3fff 162b50ff 1e3861ff 112446ff 162c52ff 1c355eff 15294cff 1a2f55ff 1d3760ff 182d52ff 172e54ff 1c365fff 14274aff 1d355eff 1a335aff 142648ff 193056ff 1c365fff 0f2040ff 192f55ff 1c355eff 172c50ff 183056ff 1a335bff 15294dff 193056ff 0d1c3bff 102243ff 172d53ff 102142ff 182e54ff 182f55ff 0f1f3fff 182f56ff 193057ff 122446ff 102244ff 162b50ff 0e1e3eff 122548ff 182f55ff 0b1936ff 182f54ff 162c51ff 102243ff 162b50ff 1c355eff 14284bff 172d53ff 1a325aff 182e54ff 182f55ff 1d365eff 112446ff" }, { "mean": [ 52.583, 65.707, 69.941, 137.19 ], "light": [ 0.08, 0.28, 0, 0.92, 0, 11.914, 0 ], "tones": { "snowLit": "#f2f5f7", "snowHalf": "#dbe3ea", "snowShade": "#b3c2d0", "snowDeep": "#8fa3b6", "rockLit": "#9fa6ac", "rockShade": "#687584", "grassLit": "#94a890", "grassShade": "#617d75", "woodLit": "#5e7977", "woodShade": "#2e484e", "iceLit": "#f2f5f7", "iceShade": "#b3c2d0", "waterLit": "#b9c5ce", "waterShade": "#5e6d7d", "far": "#b9c5ce", "mist": "#d5dde2", "townLit": "#7c8487", "townShade": "#5e6d7d", "sandLit": "#9b9e9e", "sandShade": "#75787a", "seaShallow": "#8ea4a8", "sea": "#6d8a93", "seaDeep": "#324c57", "seaFar": "#9babb1", "foam": "#bdc9ce", "glint": "#dfe4e2" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 3a5458ff 00000000 69847aff 6b857bff 00000000 688379ff 00000000 00000000 658178ff 00000000 00000000 637f76ff 00000000 00000000 668178ff 00000000 00000000 698379ff 00000000 687584ff 6a847aff 82939dff 687584ff 678278ff 596f79ff 677483ff 658177ff 4d646fff 707c89ff 668178ff 435c66ff 6a7784ff 698379ff 415a64ff 5c6c79ff 678278ff 4d6671ff 62707eff 678278ff 516a74ff 5e6d7aff 678278ff 5c7780ff 5c6c79ff 678278ff 728c95ff 5c6c79ff 677e7bff 6f8b94ff 5c6c79ff 648077ff 6f8a93ff 5c6c79ff 577079ff 6d8790ff 5c6c79ff 435e68ff 657381ff 687584ff 677f88ff 61707dff 687584ff 637e88ff 5c6c79ff 667481ff 637f89ff 5c6c79ff 5c6c79ff 627f88ff 8ea4a8ff 75787aff 65818aff 899fa5ff 787b7dff 64818aff 748f98ff 777a7cff 5f7b85ff 759098ff 707b7aff 647e88ff 6d8992ff 777a7cff 5f7b84ff 65818bff 76797bff 58747eff 718d96ff 8ea4a8ff 627d86ff 6a8790ff 8ea4a8ff 668089ff 64808aff 8ea4a8ff 55717bff 728d96ff 334d58ff 4e6973ff 607c86ff 516973ff 59757fff 617d87ff 45606bff 55717aff 6d8992ff 526c76ff 59757fff 6b8891ff 435e68ff 617e87ff 68858eff 556f79ff 6b868fff 68858eff 405a64ff 5b7781ff 67848dff 455f6aff 5b7680ff 738e97ff 4d6973ff 5d7982ff 6c8992ff 57727bff 667f87ff 708c94ff 627b84ff 5f7b85ff 6e8a93ff 556f79ff 6e8992ff 68848dff 556e77ff 657f88ff 6d8a93ff 47616cff 637e87ff 6c8992ff 5d7781ff 627e88ff 68858eff 57737cff 637f88ff 405b65ff 4b656fff 5d7a83ff 48646eff 627c86ff 617d86ff 45606bff 627e87ff 638089ff 506a73ff 4b6670ff 5a7680ff 445e69ff 506b75ff 617d87ff 3a545fff 617d86ff 5b7781ff 4b656fff 5a7680ff 6c8891ff 54707aff 5e7a84ff 68848dff 617c85ff 607d86ff 708a93ff 4e6973ff" } ]
+		},
+		{
+			"name": "stguirec",
+			"style": { "seed": 65, "town": { "walls": [ "#e6ddcc", "#f2ece0", "#cfc3b0", "#f6f1e6", "#d8cbb6", "#bfb3a3" ], "roofs": [ "#5e6a7a", "#6b7685", "#525d6d", "#77808c" ], "shade": "#55637f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#a9ddcc", "sea": "#43a3ad", "seaDeep": "#246a8a", "rockLit": "#f0b795", "rockShade": "#9a6f78", "sandLit": "#f5dcbc", "sandShade": "#c99f86" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 40, 11, 11, 51, 8 ],
+			"village": 14,
+			"seen": [ 281.172, 259.234, 237.296, 208.046 ],
+			"houses": [ 101, 324076.4, 1561, 114678.9, 4074 ],
+			"forest": { "count": 178, "some": [ [ 48.8, 218.1, 3, 7, 624 ] ] },
+			"surf": { "edges": [ [ 19, 311.694 ], [ 86, 690.213 ], [ 6, 15.215 ], [ 8, 18.22 ], [ 16, 31.419 ], [ 9, 27.175 ], [ 97, 233.675 ], [ 19, 261.645 ] ], "glints": [ 170, 90233.34 ] },
+			"hours": [ { "mean": [ 71.597, 92.113, 84.786, 136.209 ] }, { "mean": [ 84.493, 64.757, 71.037, 136.209 ] }, { "mean": [ 17.249, 29.496, 49.736, 136.209 ] }, { "mean": [ 58.997, 70.55, 72.435, 136.209 ] } ]
+		},
+		{
+			"name": "sables",
+			"style": { "seed": 66, "town": { "walls": [ "#fbf8f1", "#fdfbf6", "#f4ead8", "#efe0c6", "#e6d9c4" ], "roofs": [ "#c97a55", "#d58e66", "#b96a48", "#cfc8be" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 22, 12, 900, 275, 9 ],
+			"village": 8,
+			"seen": [ 280.023, 280.023, 280.023, 280.023 ],
+			"houses": [ 5984, 17917782.2, 98777, 5283428.2, 528562 ],
+			"forest": { "count": 341, "some": [ [ 377.703, 189.631, 2.725, 5, 3258.035 ] ] },
+			"surf": { "edges": [ [ 27, 351.818 ], [ 12, 345.524 ], [ 25, 576.782 ], [ 18, 342.795 ], [ 38, 779.251 ], [ 21, 521.288 ], [ 70, 1146.996 ], [ 6, 33.247 ], [ 191, 1197.503 ] ], "glints": [ 170, 70522.938 ] },
+			"hours": [ { "mean": [ 91.15, 104.043, 97.138, 136.261 ] }, { "mean": [ 88.628, 64.64, 70.295, 136.261 ] }, { "mean": [ 18.45, 30.1, 50.803, 136.261 ] }, { "mean": [ 60.504, 70.752, 74.501, 136.261 ] } ]
+		},
+		{
+			"name": "envau",
+			"style": { "seed": 67, "town": { "walls": [ "#f0d9b5", "#e8c08e", "#f3e6cf", "#dfa67c", "#f6eede", "#e9cfa4", "#d9b48f" ], "roofs": [ "#c8714a", "#b8623f", "#d58358", "#a95a41" ], "shade": "#5b6a8c" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#8fe3d2", "sea": "#27b0bd", "seaDeep": "#14779c", "rockLit": "#fbf0da", "rockShade": "#9b97a8" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 11, 464, 6, 0, 344, 1 ],
+			"village": 11,
+			"seen": [ 335.958, 182.483, 148.471, 118.477 ],
+			"houses": [ 0, 0, 0, 0, 0 ],
+			"forest": { "count": 811, "some": [ [ 413.4, 149.4, 3, 7, 1588 ] ] },
+			"surf": { "edges": [ [ 147, 310.857 ] ], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 103.671, 111.573, 100.267, 165.852 ] }, { "mean": [ 93.404, 68.814, 82.474, 165.852 ] }, { "mean": [ 22.929, 37.75, 65.407, 165.852 ] }, { "mean": [ 64.797, 76.51, 81.666, 165.852 ] } ]
+		},
+		{
+			"name": "palombaggia",
+			"style": { "seed": 68, "town": { "walls": [ "#f0d9b5", "#e8c08e", "#f3e6cf", "#dfa67c", "#f6eede", "#e9cfa4", "#d9b48f" ], "roofs": [ "#c8714a", "#b8623f", "#d58358", "#a95a41" ], "shade": "#5b6a8c" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#a3e8da", "sea": "#2fb4c2", "seaDeep": "#15749e", "rockLit": "#e9ab84", "rockShade": "#946f74", "sandLit": "#fbf0d8", "sandShade": "#d6bd9a" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 320, 11, 130, 168, 3 ],
+			"village": 14,
+			"seen": [ 290.42, 179.738, 170.892, 170.892 ],
+			"houses": [ 978, 1508838.2, 15038, 266142.7, 140427 ],
+			"forest": { "count": 2031, "some": [ [ 326.329, 185.448, 2.604, 5, 3673.424 ], [ 150.624, 274.977, 18.033, 5, 295.562 ] ] },
+			"surf": { "edges": [ [ 204, 979.04 ], [ 9, 85.989 ], [ 27, 231.565 ] ], "glints": [ 170, 131902.815 ] },
+			"hours": [ { "mean": [ 79.918, 103.265, 90.787, 145.131 ] }, { "mean": [ 86.215, 65.936, 73.676, 145.131 ] }, { "mean": [ 18.938, 31.541, 52.56, 145.131 ] }, { "mean": [ 61.45, 73.294, 73.999, 145.131 ] } ]
+		},
+		{
+			"name": "saintmalo",
+			"style": { "seed": 69, "town": { "walls": [ "#d9ccb6", "#c9bba4", "#e6ddcc", "#bfb09a", "#efe6d6" ], "roofs": [ "#5e6a7a", "#6b7685", "#525d6d", "#77808c" ], "shade": "#55637f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b9d6c4", "sea": "#57a3a5", "seaDeep": "#2d6c84", "sandLit": "#efdfbd", "sandShade": "#bfa684" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 80, 12, 545, 19, 16 ],
+			"village": 15,
+			"seen": [ 281.551, 238.49, 195.429, 187.825 ],
+			"houses": [ 2916, 4498705.2, 49085, 1199264.2, 495381 ],
+			"forest": { "count": 23, "some": [ [ 157.901, 192.709, 3.025, 5, 2889.618 ] ] },
+			"surf": { "edges": [ [ 173, 915.699 ], [ 13, 152.454 ], [ 19, 106.376 ], [ 20, 152.826 ], [ 10, 56.521 ], [ 11, 74.215 ], [ 25, 344.733 ], [ 6, 34.19 ], [ 60, 353.213 ], [ 40, 383.168 ], [ 13, 29.615 ], [ 47, 168.435 ], [ 15, 172.754 ], [ 15, 134.223 ], [ 37, 545.227 ], [ 51, 1117.388 ] ], "glints": [ 170, 131233.467 ] },
+			"hours": [ { "mean": [ 85.426, 98.949, 91.663, 136.609 ] }, { "mean": [ 87.933, 64.684, 71.01, 136.609 ] }, { "mean": [ 18.177, 29.575, 49.86, 136.609 ] }, { "mean": [ 62.025, 71.53, 74.001, 136.609 ] } ]
+		},
+		{
+			"name": "deauville",
+			"style": { "seed": 70, "town": { "walls": [ "#f4ead8", "#e9dcc6", "#d9b99a", "#fbf8f1", "#c9a58a" ], "roofs": [ "#a8573f", "#8f5546", "#6b7685", "#b9684a", "#7d6a66" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b9d6c4", "sea": "#69a7a6", "seaDeep": "#3c7686", "sandLit": "#efdfbd", "sandShade": "#bfa684" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 148, 12, 900, 254, 8 ],
+			"village": 6,
+			"seen": [ 285.408, 201.182, 187.476, 186.362 ],
+			"houses": [ 5068, 16304981.2, 74615, 1123118.1, 1333922 ],
+			"forest": { "count": 512, "some": [ [ 503.432, 177.42, 2.645, 5, 3529.387 ] ] },
+			"surf": { "edges": [ [ 9, 82.529 ], [ 10, 360 ], [ 16, 251.262 ], [ 14, 335.385 ], [ 18, 418.528 ], [ 28, 713.65 ], [ 8, 96.894 ], [ 114, 295.466 ] ], "glints": [ 170, 74764.139 ] },
+			"hours": [ { "mean": [ 85.372, 98.68, 89.907, 139.439 ] }, { "mean": [ 88.294, 65.831, 72.45, 139.439 ] }, { "mean": [ 18.061, 29.611, 49.941, 139.439 ] }, { "mean": [ 62.56, 72.256, 74.123, 139.439 ] } ]
+		},
+		{
+			"name": "wissant",
+			"style": { "seed": 71, "town": { "walls": [ "#fbf8f1", "#f4ead8", "#e6d3b6", "#c98d72", "#f7f1e6" ], "roofs": [ "#c4714d", "#b3644a", "#6b7685", "#a86047" ], "shade": "#61708f" }, "tones": { "seaShallow": "#b9d6c4", "sea": "#69a7a6", "seaDeep": "#3c7686", "sandLit": "#efdfbd", "sandShade": "#bfa684", "grassLit": "#bccb7a", "grassShade": "#5a8a66", "woodLit": "#7fa861", "woodShade": "#26503f" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 149, 11, 687, 216, 1 ],
+			"village": 15,
+			"seen": [ 283.927, 201.386, 186.18, 175.189 ],
+			"houses": [ 3798, 11862004.9, 58335, 1987486.1, 541484 ],
+			"forest": { "count": 679, "some": [ [ 458.132, 184.823, 3.003, 5, 2776.314 ] ] },
+			"surf": { "edges": [ [ 222, 1288.3 ] ], "glints": [ 170, 66910.302 ] },
+			"hours": [ { "mean": [ 86.764, 101.568, 89.192, 140.359 ] }, { "mean": [ 92.139, 67.547, 72.395, 140.359 ] }, { "mean": [ 18.879, 31.837, 53.331, 140.359 ] }, { "mean": [ 62.695, 74.091, 75.474, 140.359 ] } ]
+		},
+		{
+			"name": "conche",
+			"style": { "seed": 72, "town": { "walls": [ "#fdfbf6", "#fbf8f1", "#f7f1e6" ], "roofs": [ "#d58358", "#c8714a", "#dc9468" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 11, 11, 686, 256, 2 ],
+			"village": 3,
+			"seen": [ 280.626, 280.626, 280.626, 280.626 ],
+			"houses": [ 3084, 5008398.7, 47457, 170851.3, 822063 ],
+			"forest": { "count": 755, "some": [ [ 410.886, 200.609, 3.643, 5, 1861.019 ] ] },
+			"surf": { "edges": [ [ 148, 497.855 ], [ 18, 631.738 ] ], "glints": [ 170, 126755.757 ] },
+			"hours": [ { "mean": [ 66.337, 89.896, 83.334, 135.755 ] }, { "mean": [ 80.126, 61.698, 70.123, 135.755 ] }, { "mean": [ 16.21, 28.616, 48.836, 135.755 ] }, { "mean": [ 55.419, 68.586, 70.626, 135.755 ] } ]
+		},
+		{
+			"name": "luz",
+			"style": { "seed": 73, "town": { "walls": [ "#fdfbf6", "#fbf8f1", "#f4ead8", "#f7f1e6", "#efe0c6" ], "roofs": [ "#b3563f", "#c4694a", "#a64f3b", "#cf7a56" ], "shade": "#61708f" }, "tones": { "grassLit": "#aecb72", "grassShade": "#47855f", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 912, 12, 900, 240, 13 ],
+			"village": 4,
+			"seen": [ 290.233, 176.477, 173.811, 164.8 ],
+			"houses": [ 4949, 7025513.7, 83628, 1532988.4, 803510 ],
+			"forest": { "count": 764, "some": [ [ 645.775, 191.424, 2.753, 5, 2562.861 ] ] },
+			"surf": { "edges": [ [ 175, 1049.773 ], [ 6, 27.317 ], [ 6, 30.204 ], [ 6, 31.414 ], [ 17, 267.709 ], [ 15, 224.467 ], [ 65, 1339.44 ], [ 51, 736.765 ], [ 41, 971.025 ], [ 7, 143.167 ], [ 30, 676.11 ], [ 75, 1271.659 ], [ 27, 511.581 ] ], "glints": [ 170, 134974.856 ] },
+			"hours": [ { "mean": [ 91.023, 107.859, 98.703, 144.808 ] }, { "mean": [ 95.746, 74.869, 76.811, 144.808 ] }, { "mean": [ 19.418, 31.935, 53.704, 144.808 ] }, { "mean": [ 63.581, 75.076, 78.234, 144.808 ] } ]
+		},
+		{
+			"name": "collioure",
+			"style": { "seed": 74, "town": { "walls": [ "#f3d3ac", "#eec29a", "#f6e6cb", "#e9a88a", "#f0d08e", "#fbf5ea", "#e2b1a0" ], "roofs": [ "#c8714a", "#b8623f", "#d58358" ], "shade": "#61708f", "stone": "#cba987" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "rockLit": "#d9b48c", "rockShade": "#7d6f7c" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 2, 66, 11, 773, 139, 5 ],
+			"village": 16,
+			"seen": [ 285.131, 254.238, 223.344, 204.679 ],
+			"houses": [ 3471, 6109554.1, 56913, 3295157.6, 455087 ],
+			"forest": { "count": 254, "some": [ [ -0.7, 196, 3, 5, 1891 ] ] },
+			"surf": { "edges": [ [ 174, 633.379 ], [ 139, 1269.66 ], [ 8, 43.249 ], [ 21, 216.976 ], [ 17, 235.878 ] ], "glints": [ 170, 121917.511 ] },
+			"hours": [ { "mean": [ 86.403, 101.767, 96.24, 136.654 ] }, { "mean": [ 85.076, 57.994, 66.444, 136.654 ] }, { "mean": [ 18.4, 30.264, 51.445, 136.654 ] }, { "mean": [ 57.065, 66.659, 70.987, 136.654 ] } ]
+		},
+		{
+			"name": "cassis",
+			"style": { "seed": 75, "town": { "walls": [ "#f0d9b5", "#e8c08e", "#f3e6cf", "#dfa67c", "#f6eede", "#e9cfa4", "#d9b48f" ], "roofs": [ "#c8714a", "#b8623f", "#d58358", "#a95a41" ], "shade": "#5b6a8c" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#9fe2d4", "sea": "#33aebb", "seaDeep": "#1a7299", "rockLit": "#eec098", "rockShade": "#8f7683" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 2, 352, 11, 547, 537, 2 ],
+			"village": 52,
+			"seen": [ 301.659, 179.763, 162.112, 148.858 ],
+			"houses": [ 2868, 3725535.2, 42800, 770872.7, 649718 ],
+			"forest": { "count": 6599, "some": [ [ 606.03, 138.653, 3.543, 5, 2667.453 ], [ 338.34, 154.896, 4.831, 5, 1936.969 ], [ 530.199, 195.815, 4.727, 5, 1650.576 ], [ 100.3, 191.5, 2, 6, 1225 ] ] },
+			"surf": { "edges": [ [ 155, 459.946 ], [ 106, 1899.003 ] ], "glints": [ 170, 143591.554 ] },
+			"hours": [ { "mean": [ 87.208, 117.674, 102.873, 169.598 ] }, { "mean": [ 106.15, 78.584, 86.047, 169.598 ] }, { "mean": [ 24.69, 40.915, 66.92, 169.598 ] }, { "mean": [ 69.241, 85.582, 88.076, 169.598 ] } ]
+		},
+		{
+			"name": "nice",
+			"style": { "seed": 76, "town": { "walls": [ "#f3d3ac", "#f0dfc0", "#fbf5ea", "#eec29a", "#e9b184", "#f7efe0" ], "roofs": [ "#c8714a", "#d58358", "#b8623f", "#cfc4b8" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#9be3da", "sea": "#2ea9c0", "seaDeep": "#15699c", "sandLit": "#e9e0cf", "sandShade": "#b0a89f" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 2, 1488, 12, 900, 395, 1 ],
+			"village": 6,
+			"seen": [ 286.649, 177.371, 171.886, 161.778 ],
+			"houses": [ 5499, 15955701.1, 92442, 2828693.8, 983204 ],
+			"forest": { "count": 1392, "some": [ [ 636.131, 166.802, 2.611, 5, 3130.285 ] ] },
+			"surf": { "edges": [ [ 119, 469.469 ] ], "glints": [ 170, 67289.521 ] },
+			"hours": [ { "mean": [ 91.809, 112.423, 108.226, 148.145 ] }, { "mean": [ 98.522, 70.55, 74.49, 148.145 ] }, { "mean": [ 20.206, 32.914, 55.532, 148.145 ] }, { "mean": [ 65.014, 76.621, 80.876, 148.145 ] } ]
+		},
+		{
+			"name": "chamonix",
+			"style": { "seed": 81, "town": { "walls": [ "#a5714a", "#8d6040", "#bd9468", "#75533a", "#d9c6a6", "#9a6b48" ], "roofs": [ "#77695f", "#6a5f5c", "#857367" ], "shade": "#36465f" }, "tones": {}, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1040, 4080, 9, 602, 888, 0 ],
+			"village": 1056,
+			"seen": [ 363.678, 232.627, 183.714, 103.733 ],
+			"houses": [ 4159, 13316990.9, 48329, 2391477.8, 1045030 ],
+			"forest": { "count": 8888, "some": [ [ 69.541, 155.776, 3.796, 5, 3529.387 ], [ 194.025, 289.26, 4.364, 5, 2365.819 ], [ 56.489, 270.783, 4.775, 5, 2016.018 ], [ 35.713, 298.638, 5.513, 5, 1585.856 ], [ 170.478, 378.706, 4.92, 6, 1247.478 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 58.911, 84.687, 87.154, 167.09 ] }, { "mean": [ 77.504, 56.557, 82.894, 167.09 ] }, { "mean": [ 34.385, 53.672, 85.035, 167.09 ] }, { "mean": [ 72.936, 85.419, 90.509, 167.09 ] } ]
+		},
+		{
+			"name": "la-grave",
+			"style": { "seed": 82, "town": { "walls": [ "#e0d3bd", "#cbbba2", "#eee4d2", "#b9a78e", "#d9c4a2", "#a98c6c" ], "roofs": [ "#5a6472", "#66707c", "#6e6a6a", "#515a68" ], "shade": "#46546c" }, "tones": {}, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1792, 3744, 6, 2, 16, 0 ],
+			"village": 1872,
+			"seen": [ 390.243, 280.562, 223.167, 145.239 ],
+			"houses": [ 7, 21443.5, 70, 0, 5781 ],
+			"forest": { "count": 8016, "some": [ [ 412.981, 332.074, 3.083, 5, 3673.424 ], [ 11.796, 393.205, 3.459, 5, 2889.618 ], [ 608.84, 342.887, 3.529, 5, 2667.453 ], [ 505.737, 381.637, 4.571, 5, 2462.37 ], [ 617.231, 392.923, 3.523, 5, 2365.819 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 73.013, 89, 93.359, 150.204 ] }, { "mean": [ 94.871, 70.636, 92.135, 150.204 ] }, { "mean": [ 40.749, 59.696, 90.043, 150.204 ] }, { "mean": [ 88.986, 98.131, 104.762, 150.204 ] } ]
 		},
 		{
 			"name": "la-clusaz",
@@ -67,9 +714,306 @@
 			"village": 1104,
 			"seen": [ 356.258, 219.483, 164.883, 109.379 ],
 			"houses": [ 3173, 7415500.6, 37901, 2382339.3, 1154074 ],
-			"forest": { "count": 8719, "some": [ [ 371.816, 171.044, 3.303, 5, 4669.837 ], [ 466.025, 204.844, 3.652, 5, 3823.339 ], [ 112.211, 141.231, 4.785, 5, 3258.035 ], [ 76.708, 145.023, 3.398, 5, 3130.285 ], [ 6.803, 145.715, 5.041, 5, 3007.545 ], [ 572.803, 233.62, 4.271, 5, 2889.618 ], [ 139.753, 175.915, 4.652, 5, 2667.453 ], [ 266.381, 210.95, 3.842, 5, 2462.37 ], [ 585.462, 232.384, 4.987, 5, 2365.819 ], [ 633.365, 222.908, 5.687, 5, 2365.819 ], [ 106.432, 184.16, 6.347, 5, 2273.054 ], [ 278.686, 228.172, 3.956, 5, 2273.054 ], [ 114.518, 191.121, 6.163, 5, 2183.926 ], [ 250.804, 232.843, 4.96, 5, 2183.926 ], [ 138.304, 217.116, 5.485, 5, 2098.293 ], [ 303.537, 267.923, 6.017, 6, 2016.018 ], [ 617.9, 233.7, 12, 5, 1763 ], [ 573.6, 252.6, 17, 5, 1464 ], [ 552.742, 268.464, 6.257, 5, 1406.528 ], [ 486.597, 314.749, 11.888, 5, 1298.389 ], [ 41.489, 322.256, 11.714, 5, 1198.564 ], [ 421.422, 381.824, 9.022, 6, 981.301 ] ] },
+			"forest": { "count": 8719, "some": [ [ 371.816, 171.044, 3.303, 5, 4669.837 ], [ 576.941, 233.796, 4.058, 5, 2889.618 ], [ 28.966, 177.901, 5.279, 5, 2273.054 ], [ 88.757, 207.721, 5.505, 5, 2016.018 ], [ 41.11, 328.147, 7.777, 5, 1198.564 ] ] },
 			"surf": { "edges": [], "glints": [ 0, 0 ] },
-			"hours": [ { "light": [ 0.109, 1, 0, 0.62, 0.35, 273.674, 0.35 ], "tones": { "snowLit": "#fffdf5", "snowHalf": "#e4edf7", "snowShade": "#a3c1e4", "snowDeep": "#6c93c6", "rockLit": "#f0dcc0", "rockShade": "#64789a", "grassLit": "#b9d074", "grassShade": "#478660", "woodLit": "#6aa57c", "woodShade": "#1c4a57", "iceLit": "#f7fafc", "iceShade": "#a4c4e2", "waterLit": "#7fb9cf", "waterShade": "#2f6d8e", "far": "#a5c9e8", "mist": "#e6f1f6", "townLit": "#e6dac6", "townShade": "#8f9bab", "sandLit": "#f8e6bd", "sandShade": "#c9ae86", "seaShallow": "#a4e0d3", "sea": "#3fa9bd", "seaDeep": "#1f6c9c", "seaFar": "#8fc4dc", "foam": "#ffffff", "glint": "#fff6d8" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 8e9baeff 00000000 00000000 87a68fff 6fa17cff 00000000 7daa76ff 89b27fff 00000000 699673ff 9da6b2ff 00000000 00000000 7aa77dff 00000000 00000000 c4c4baff 00000000 00000000 aeb4b8ff 00000000 00000000 c1c1beff 00000000 00000000 6a83a3ff 00000000 8697aeff a2acb3ff 35646bff 7aa87dff 00000000 305e68ff 87a19cff 00000000 35646aff 599276ff 00000000 75a472ff 7ca97cff 00000000 70a071ff 87b07dff 00000000 63986dff 84af7cff 00000000 7aa871ff 608f78ff 00000000 8bb373ff 36646eff 00000000 7ca971ff 8fb57cff 00000000 689c7bff 33606cff 477972ff 72a37bff 427273ff 4a7c74ff 79a77bff 487976ff 275462ff 7aa87aff 5a8f7fff 508c6aff 81ad79ff 619682ff 255260ff 8ab27aff 54877dff 366768ff 86b07aff 4b7c79ff 2a5963ff 8cb47bff 54877dff 669a6cff 86b079ff 609583ff 44776fff 85af7aff 589271ff 71a26eff 94b97dff 528578ff 689c6bff 91b77cff 275462ff 76a56dff 86b07bff 336367ff 7ca86eff 8fb57dff 43756fff 82ad6fff 5f9281ff 295762ff 80ab6fff 57877cff 245260ff 74a272ff 5e8f80ff 2a5862ff 74a272ff 91b67fff 7eaa70ff 74a272ff 96ba80ff 5d946aff 81ac6dff 82ad78ff 548e67ff 497e6eff 8bb277ff 7fab6eff 4d8270ff 75a471ff 7da96dff 4d8270ff 679b6eff 77a56cff 467a6dff 70a16fff 7ca96dff 518872ff 86af72ff 87ad78ff 548a73ff 79a66fff 7aa76cff 477c6eff 9eba86ff 76a46bff 487d6eff 80ab6fff 7da96cff 4a7f6fff 71a26bff 76a56bff 4c8170ff 70a06cff 72a26aff 497e6fff 74a36bff 72a071ff 629a7bff 89a787ff 72a071ff 93b872ff 6b9e69ff 709f71ff 89b171ff 6fa069ff 76a372ff 81ab6fff 6a9d68ff 78a473ff 85ae6fff 70a169ff 77a473ff 3f726aff 6b9d68ff 73a172ff 447363ff 77a56bff 87b06cff 76a46bff cfccbbff 9dbe70ff 79a76bff bfc5aaff 98ba6fff 76a56aff 71a169ff a1ba88ff 83ad6cff 4d7e63ff 96b96fff 80ab6cff 396b66ff 99bc70ff 71a169ff 346664ff 8bb26dff 73a369ff 679b67ff 9fbf71ff 6fa068ff 7da96bff 90b56eff 6c9e68ff 78a472ff 42766aff 42766aff 77a472ff 3d7068ff 508167ff 77a473ff 306162ff 7da96cff 77a372ff 316262ff 6c9e68ff 79a573ff 1e4c59ff 77a56aff 76a372ff 457e61ff 82ac6cff 73a172ff 24535bff 7ba86aff 75a273ff 376964ff d1cdbbff 74a173ff 487863ff cfccbbff 6f9e72ff" }, { "light": [ 0.92, 1, 1604.094, 0.62, 0.35, 1613.384, 0 ], "tones": { "snowLit": "#ffd9ae", "snowHalf": "#f7a898", "snowShade": "#a884b4", "snowDeep": "#74609f", "rockLit": "#d97f6c", "rockShade": "#5b4585", "grassLit": "#cd9878", "grassShade": "#68577c", "woodLit": "#8c567d", "woodShade": "#372a5c", "iceLit": "#ffd9ae", "iceShade": "#a884b4", "waterLit": "#cf8fa6", "waterShade": "#5b4585", "far": "#cf8fa6", "mist": "#f6b7a0", "townLit": "#ac6f70", "townShade": "#5b4585", "sandLit": "#aa8080", "sandShade": "#8b5f6e", "seaShallow": "#c7848c", "sea": "#b0708c", "seaDeep": "#3c3366", "seaFar": "#da9e8e", "foam": "#eaaf98", "glint": "#ffb066" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 f2a99cff 00000000 00000000 f3ad9dff f2ad9fff 00000000 f3a99bff c590a9ff 00000000 a77984ff b286adff 00000000 00000000 f2aa9dff 00000000 00000000 846497ff 00000000 00000000 76578dff 00000000 00000000 aa82afff 00000000 00000000 a37dacff 00000000 f1ab9eff 72558aff 775475ff f0a49aff 00000000 845a78ff f0a49aff 00000000 694d75ff f3b5a2ff 00000000 a681adff f1a49aff 00000000 92739dff f2a99cff 00000000 7b6389ff f2a89cff 00000000 776186ff e69e97ff 00000000 876c94ff 785576ff 00000000 6e5b7fff d196a5ff 00000000 f2b1a1ff 644b79ff 543b69ff f0a49aff 624a79ff 5b416fff e49e9fff 624976ff 433262ff b98aa9ff 573e6bff 6f5b7fff a17da8ff 5f4572ff 413161ff 93749cff 563f6cff 533a68ff 80668bff 4f3a67ff 463363ff 866a90ff 503a68ff 6e5a7eff 765f82ff 573f6cff 503866ff 755f81ff 745e81ff 6d5a7eff 765f81ff 5b3f6bff 6d5a7eff 765f81ff 433261ff 6c597eff 775f81ff 483463ff 6c597eff 776081ff 533a68ff 6c597eff 59406bff 433261ff 6c597eff 523d69ff 403060ff 463866ff 57406bff 443262ff 483967ff 7a6282ff 6d5a7eff 473967ff 7a6282ff 6d5a7eff 6a587dff 755e80ff 6c597eff 3b2d5eff 725d7fff 6c597eff 4b3564ff 705c7fff 6c597dff 423061ff 6f5b7fff 6b597dff 3b2c5eff 6f5b7eff 6b597dff 3f2f5fff 6e5a7eff 69567eff 3e2e5fff 6e5a7eff 6b587dff 402f60ff 6a5580ff 6b587dff 3b2d5eff 6c597eff 6b587dff 3b2d5eff 6c597dff 6a587dff 413060ff 68557bff 6a587dff 3c2d5eff 6b587dff 453765ff 523967ff 655181ff 453765ff 6c597eff 6a587dff 453765ff 6c597eff 6a587dff 443665ff 6c597dff 6a587dff 463866ff 6b597dff 6a587dff 463765ff 463262ff 6a587dff 463866ff 4c3d69ff 6a587dff 69577cff 6a587dff 5e4785ff 69577cff 6a587dff 604b83ff 69577cff 69587dff 6a587dff 65527fff 69587cff 54446eff 69577cff 6a587dff 3e2e5fff 69577cff 6a587dff 392b5dff 69577cff 69587cff 69587cff 69577cff 69577cff 69587cff 69577cff 69577cff 473966ff 382b5dff 473262ff 453765ff 392b5dff 4d3e6aff 453765ff 392b5dff 68577cff 453765ff 392b5dff 69577cff 473866ff 392b5dff 69577cff 473866ff 5f4e75ff 69577cff 463866ff 3e2e5fff 68577cff 433564ff 3c2d5eff 5d4785ff 443664ff 4b3b68ff 5d4785ff 433564ff" }, { "light": [ 0.08, 0.85, 0, 0.62, 0.35, 39.506, 0.767 ], "tones": { "snowLit": "#a9c6ea", "snowHalf": "#6d92c8", "snowShade": "#3d61a0", "snowDeep": "#274580", "rockLit": "#41598c", "rockShade": "#1b2f5c", "grassLit": "#34547f", "grassShade": "#1a3157", "woodLit": "#1d3a5e", "woodShade": "#0c1c38", "iceLit": "#a9c6ea", "iceShade": "#3d61a0", "waterLit": "#2f5389", "waterShade": "#1b2f5c", "far": "#2f5389", "mist": "#527ab0", "townLit": "#26385e", "townShade": "#1b2f5c", "sandLit": "#39496a", "sandShade": "#141f3d", "seaShallow": "#28456f", "sea": "#1c365f", "seaDeep": "#081430", "seaFar": "#2c4771", "foam": "#5f7ea7", "glint": "#93b2dd" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 577cb4ff 00000000 00000000 6084bcff 5074aeff 00000000 5f84bbff 688cc1ff 00000000 385581ff 6489beff 00000000 00000000 5478b1ff 00000000 00000000 4b6798ff 00000000 00000000 344e7eff 00000000 00000000 7395c6ff 00000000 00000000 355794ff 00000000 4b6fa9ff 324b7bff 284066ff 6287bdff 00000000 1c335aff 5d82b9ff 00000000 284066ff 3b5f9cff 00000000 688dc3ff 6488beff 00000000 688dc3ff 6085bcff 00000000 496da9ff 6085bbff 00000000 577cb5ff 486ca3ff 00000000 698ec4ff 284066ff 00000000 698ec4ff 658ac0ff 00000000 456aa5ff 273f65ff 253f66ff 5b7fb7ff 2a436aff 2b466dff 6287bdff 2b456cff 1a3157ff 6489bfff 1c3559ff 3c609eff 658ac0ff 334f76ff 1a3056ff 668bc1ff 2f4970ff 1d355cff 668bc1ff 193053ff 1b3258ff 678cc1ff 2f4a70ff 4c70acff 668bc1ff 345076ff 274169ff 698dc2ff 3d619fff 5e83bbff 698ec3ff 2b476fff 5176b1ff 6a8ec3ff 1a3157ff 597eb7ff 6b8fc4ff 1e355cff 668bc2ff 6e92c6ff 324f7eff 6b90c6ff 36527aff 1b3157ff 6b90c6ff 314c72ff 1e355aff 7c9ac1ff 415e88ff 1b3259ff 7f9cc2ff 678cc2ff 6287beff 7e9cc2ff 668bc1ff 4367a4ff 7599ccff 587db6ff 3e62a0ff 456189ff 6388bfff 668bc2ff 405e88ff 4e72adff 6287bfff 45618aff 496da9ff 6185bdff 466189ff 4d71acff 6a8fc5ff 4a678eff 678cc2ff 6b90c6ff 4b678dff 5579b3ff 6b90c6ff 405c85ff 698ec4ff 6b90c6ff 4c678cff 6a8fc5ff 6b90c6ff 486287ff 5c80b9ff 6c91c7ff 3e5a81ff 678bc2ff 6c91c7ff 405b81ff 688dc4ff 7c99c1ff 6787b3ff 6b90c6ff 7997bfff 7b9dcfff 698ec4ff 7c99c0ff 7195c9ff 6c91c7ff 7c9ac1ff 6b90c6ff 6c91c7ff 7c9ac1ff 6b90c6ff 698ec5ff 7c9ac1ff 35527cff 6c91c7ff 7c99c1ff 37537fff 6085bdff 7699cdff 6388c0ff 6c91c7ff 85a7d5ff 6b90c6ff 6c91c7ff 799dcfff 6c91c7ff 577cb6ff 6f94c9ff 6c91c7ff 486796ff 799cceff 6c91c7ff 405e8bff 7b9ed0ff 6c91c7ff 45638fff 7498ccff 6c91c7ff 6c91c7ff 85a6d5ff 5e82bbff 6c91c7ff 799cceff 6c91c7ff 7c9ac1ff 526f99ff 486794ff 7c9ac1ff 506c95ff 5677a8ff 7f9cc3ff 43618cff 6d92c8ff 7c9ac1ff 395683ff 6c91c7ff 7c9ac1ff 2a4676ff 6c91c7ff 7c9ac1ff 3c5f9eff 6c91c7ff 7e9cc2ff 2b4779ff 6d92c8ff 7c9ac1ff 436190ff 6d92c8ff 7c9ac1ff 45669bff 6d92c8ff 7c99c0ff" }, { "light": [ 0.92, 0.28, 0, 0.92, 0.7, 1278.717, 0 ], "tones": { "snowLit": "#f2f5f7", "snowHalf": "#dbe3ea", "snowShade": "#b3c2d0", "snowDeep": "#8fa3b6", "rockLit": "#8f98a2", "rockShade": "#5e6d7d", "grassLit": "#95a990", "grassShade": "#5f7e74", "woodLit": "#587079", "woodShade": "#2f4650", "iceLit": "#f2f5f7", "iceShade": "#b3c2d0", "waterLit": "#b9c5ce", "waterShade": "#5e6d7d", "far": "#b9c5ce", "mist": "#d5dde2", "townLit": "#7c8487", "townShade": "#5e6d7d", "sandLit": "#909597", "sandShade": "#6d7274", "seaShallow": "#869ba3", "sea": "#6d8590", "seaDeep": "#30454f", "seaFar": "#9babb1", "foam": "#bdc9ce", "glint": "#dfe4e2" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 bdcad5ff 00000000 00000000 9aadafff c0ccd7ff 00000000 738e86ff b4c2cfff 00000000 637d7aff b1c0cdff 00000000 00000000 bdcad5ff 00000000 00000000 8a99a6ff 00000000 00000000 7c8b98ff 00000000 00000000 b1bfcdff 00000000 00000000 adbccaff 00000000 bfcbd6ff 798996ff 425862ff 8ea3a3ff 00000000 495e68ff 7c8e95ff 00000000 415761ff 7c958dff 00000000 6d8980ff 748f89ff 00000000 6d8880ff 7a938cff 00000000 738e83ff 79938bff 00000000 748f83ff 687f7fff 00000000 708b81ff 4a5f69ff 00000000 6c897fff 748e87ff 00000000 7d968fff 495e68ff 4b616bff 78918bff 495e68ff 495f68ff 78928bff 4c616aff 445a63ff 78928aff 4e636dff 758f84ff 769088ff 4e636dff 435963ff 728d86ff 4d626cff 4c626bff 718d86ff 4d626cff 455b65ff 728d86ff 4e636dff 718c81ff 748f87ff 50656fff 495f69ff 728d86ff 7b948aff 708b80ff 728d87ff 526771ff 6f8b80ff 738d87ff 435963ff 708b7fff 748e88ff 455b65ff 6e8a7eff 748f88ff 4b616bff 6c887dff 556973ff 445a64ff 6b877dff 546971ff 3c525bff 3e575bff 576c74ff 445a63ff 3f595cff 7a938dff 708c80ff 3f595cff 7d968fff 748f82ff 628177ff 7d968cff 738e81ff 344b55ff 789287ff 6f8a7fff 3c535cff 7a9387ff 6f8a7eff 374e58ff 759084ff 6e8a7eff 344b55ff 769084ff 6c887dff 364d57ff 708b80ff 69847cff 364d57ff 728d81ff 6b877cff 374e58ff 718982ff 68857aff 344b55ff 6e8a7fff 69867bff 354b55ff 6e8a7eff 67857aff 384f59ff 68837aff 658379ff 354c56ff 6b877cff 3d565aff 415861ff 697f7eff 3c565aff 648279ff 69867bff 3c565aff 66847bff 68857aff 3c555aff 6d897dff 638177ff 3e575bff 6e8a7eff 69867aff 3d575bff 3e555fff 658378ff 3e585bff 496264ff 69867bff 617f75ff 6c887cff 677681ff 607f75ff 6b877bff 67797fff 607f75ff 69867aff 6a877bff 637c79ff 6b877bff 4d6867ff 607f75ff 69867aff 374e58ff 607f75ff 678479ff 344b54ff 618076ff 668479ff 648278ff 607f75ff 6a877bff 668479ff 607f75ff 658278ff 3f585cff 314852ff 395059ff 3d565bff 324953ff 455f61ff 3d565aff 324953ff 628076ff 3d565aff 384f59ff 648277ff 3e585bff 344b55ff 678579ff 3e585bff 647f76ff 6a877aff 3e575bff 3b525cff 678479ff 3b5459ff 344b55ff 63737fff 3c555aff 496264ff 677580ff 3a5359ff" } ]
+			"hours": [ { "mean": [ 70.651, 99.331, 75.722, 165.956 ], "light": [ 0.109, 1, 0, 0.62, 0.35, 273.674, 0.35 ], "tones": { "snowLit": "#fffdf5", "snowHalf": "#e4edf7", "snowShade": "#a3c1e4", "snowDeep": "#6c93c6", "rockLit": "#f0dcc0", "rockShade": "#64789a", "grassLit": "#b9d074", "grassShade": "#478660", "woodLit": "#6aa57c", "woodShade": "#1c4a57", "iceLit": "#f7fafc", "iceShade": "#a4c4e2", "waterLit": "#7fb9cf", "waterShade": "#2f6d8e", "far": "#a5c9e8", "mist": "#e6f1f6", "townLit": "#e6dac6", "townShade": "#8f9bab", "sandLit": "#f8e6bd", "sandShade": "#c9ae86", "seaShallow": "#a4e0d3", "sea": "#3fa9bd", "seaDeep": "#1f6c9c", "seaFar": "#8fc4dc", "foam": "#ffffff", "glint": "#fff6d8" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 8e9baeff 00000000 00000000 87a68fff 6fa17cff 00000000 7daa76ff 89b27fff 00000000 699673ff 9da6b2ff 00000000 00000000 7aa77dff 00000000 00000000 c4c4baff 00000000 00000000 aeb4b8ff 00000000 00000000 c1c1beff 00000000 00000000 6a83a3ff 00000000 8697aeff a2acb3ff 35646bff 7aa87dff 00000000 305e68ff 87a19cff 00000000 35646aff 599276ff 00000000 75a472ff 7ca97cff 00000000 70a071ff 87b07dff 00000000 63986dff 84af7cff 00000000 7aa871ff 608f78ff 00000000 8bb373ff 36646eff 00000000 7ca971ff 8fb57cff 00000000 689c7bff 33606cff 477972ff 72a37bff 427273ff 4a7c74ff 79a77bff 487976ff 275462ff 7aa87aff 5a8f7fff 508c6aff 81ad79ff 619682ff 255260ff 8ab27aff 54877dff 366768ff 86b07aff 4b7c79ff 2a5963ff 8cb47bff 54877dff 669a6cff 86b079ff 609583ff 44776fff 85af7aff 589271ff 71a26eff 94b97dff 528578ff 689c6bff 91b77cff 275462ff 76a56dff 86b07bff 336367ff 7ca86eff 8fb57dff 43756fff 82ad6fff 5f9281ff 295762ff 80ab6fff 57877cff 245260ff 74a272ff 5e8f80ff 2a5862ff 74a272ff 91b67fff 7eaa70ff 74a272ff 96ba80ff 5d946aff 81ac6dff 82ad78ff 548e67ff 497e6eff 8bb277ff 7fab6eff 4d8270ff 75a471ff 7da96dff 4d8270ff 679b6eff 77a56cff 467a6dff 70a16fff 7ca96dff 518872ff 86af72ff 87ad78ff 548a73ff 79a66fff 7aa76cff 477c6eff 9eba86ff 76a46bff 487d6eff 80ab6fff 7da96cff 4a7f6fff 71a26bff 76a56bff 4c8170ff 70a06cff 72a26aff 497e6fff 74a36bff 72a071ff 629a7bff 89a787ff 72a071ff 93b872ff 6b9e69ff 709f71ff 89b171ff 6fa069ff 76a372ff 81ab6fff 6a9d68ff 78a473ff 85ae6fff 70a169ff 77a473ff 3f726aff 6b9d68ff 73a172ff 447363ff 77a56bff 87b06cff 76a46bff cfccbbff 9dbe70ff 79a76bff bfc5aaff 98ba6fff 76a56aff 71a169ff a1ba88ff 83ad6cff 4d7e63ff 96b96fff 80ab6cff 396b66ff 99bc70ff 71a169ff 346664ff 8bb26dff 73a369ff 679b67ff 9fbf71ff 6fa068ff 7da96bff 90b56eff 6c9e68ff 78a472ff 42766aff 42766aff 77a472ff 3d7068ff 508167ff 77a473ff 306162ff 7da96cff 77a372ff 316262ff 6c9e68ff 79a573ff 1e4c59ff 77a56aff 76a372ff 457e61ff 82ac6cff 73a172ff 24535bff 7ba86aff 75a273ff 376964ff d1cdbbff 74a173ff 487863ff cfccbbff 6f9e72ff" }, { "mean": [ 71.77, 55.357, 79.369, 165.956 ], "light": [ 0.92, 1, 1604.094, 0.62, 0.35, 1613.384, 0 ], "tones": { "snowLit": "#ffd9ae", "snowHalf": "#f7a898", "snowShade": "#a884b4", "snowDeep": "#74609f", "rockLit": "#d97f6c", "rockShade": "#5b4585", "grassLit": "#cd9878", "grassShade": "#68577c", "woodLit": "#8c567d", "woodShade": "#372a5c", "iceLit": "#ffd9ae", "iceShade": "#a884b4", "waterLit": "#cf8fa6", "waterShade": "#5b4585", "far": "#cf8fa6", "mist": "#f6b7a0", "townLit": "#ac6f70", "townShade": "#5b4585", "sandLit": "#aa8080", "sandShade": "#8b5f6e", "seaShallow": "#c7848c", "sea": "#b0708c", "seaDeep": "#3c3366", "seaFar": "#da9e8e", "foam": "#eaaf98", "glint": "#ffb066" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 f2a99cff 00000000 00000000 f3ad9dff f2ad9fff 00000000 f3a99bff c590a9ff 00000000 a77984ff b286adff 00000000 00000000 f2aa9dff 00000000 00000000 846497ff 00000000 00000000 76578dff 00000000 00000000 aa82afff 00000000 00000000 a37dacff 00000000 f1ab9eff 72558aff 775475ff f0a49aff 00000000 845a78ff f0a49aff 00000000 694d75ff f3b5a2ff 00000000 a681adff f1a49aff 00000000 92739dff f2a99cff 00000000 7b6389ff f2a89cff 00000000 776186ff e69e97ff 00000000 876c94ff 785576ff 00000000 6e5b7fff d196a5ff 00000000 f2b1a1ff 644b79ff 543b69ff f0a49aff 624a79ff 5b416fff e49e9fff 624976ff 433262ff b98aa9ff 573e6bff 6f5b7fff a17da8ff 5f4572ff 413161ff 93749cff 563f6cff 533a68ff 80668bff 4f3a67ff 463363ff 866a90ff 503a68ff 6e5a7eff 765f82ff 573f6cff 503866ff 755f81ff 745e81ff 6d5a7eff 765f81ff 5b3f6bff 6d5a7eff 765f81ff 433261ff 6c597eff 775f81ff 483463ff 6c597eff 776081ff 533a68ff 6c597eff 59406bff 433261ff 6c597eff 523d69ff 403060ff 463866ff 57406bff 443262ff 483967ff 7a6282ff 6d5a7eff 473967ff 7a6282ff 6d5a7eff 6a587dff 755e80ff 6c597eff 3b2d5eff 725d7fff 6c597eff 4b3564ff 705c7fff 6c597dff 423061ff 6f5b7fff 6b597dff 3b2c5eff 6f5b7eff 6b597dff 3f2f5fff 6e5a7eff 69567eff 3e2e5fff 6e5a7eff 6b587dff 402f60ff 6a5580ff 6b587dff 3b2d5eff 6c597eff 6b587dff 3b2d5eff 6c597dff 6a587dff 413060ff 68557bff 6a587dff 3c2d5eff 6b587dff 453765ff 523967ff 655181ff 453765ff 6c597eff 6a587dff 453765ff 6c597eff 6a587dff 443665ff 6c597dff 6a587dff 463866ff 6b597dff 6a587dff 463765ff 463262ff 6a587dff 463866ff 4c3d69ff 6a587dff 69577cff 6a587dff 5e4785ff 69577cff 6a587dff 604b83ff 69577cff 69587dff 6a587dff 65527fff 69587cff 54446eff 69577cff 6a587dff 3e2e5fff 69577cff 6a587dff 392b5dff 69577cff 69587cff 69587cff 69577cff 69577cff 69587cff 69577cff 69577cff 473966ff 382b5dff 473262ff 453765ff 392b5dff 4d3e6aff 453765ff 392b5dff 68577cff 453765ff 392b5dff 69577cff 473866ff 392b5dff 69577cff 473866ff 5f4e75ff 69577cff 463866ff 3e2e5fff 68577cff 433564ff 3c2d5eff 5d4785ff 443664ff 4b3b68ff 5d4785ff 433564ff" }, { "mean": [ 57.07, 78.46, 110.217, 165.956 ], "light": [ 0.08, 0.85, 0, 0.62, 0.35, 39.506, 0.767 ], "tones": { "snowLit": "#a9c6ea", "snowHalf": "#6d92c8", "snowShade": "#3d61a0", "snowDeep": "#274580", "rockLit": "#41598c", "rockShade": "#1b2f5c", "grassLit": "#34547f", "grassShade": "#1a3157", "woodLit": "#1d3a5e", "woodShade": "#0c1c38", "iceLit": "#a9c6ea", "iceShade": "#3d61a0", "waterLit": "#2f5389", "waterShade": "#1b2f5c", "far": "#2f5389", "mist": "#527ab0", "townLit": "#26385e", "townShade": "#1b2f5c", "sandLit": "#39496a", "sandShade": "#141f3d", "seaShallow": "#28456f", "sea": "#1c365f", "seaDeep": "#081430", "seaFar": "#2c4771", "foam": "#5f7ea7", "glint": "#93b2dd" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 577cb4ff 00000000 00000000 6084bcff 5074aeff 00000000 5f84bbff 688cc1ff 00000000 385581ff 6489beff 00000000 00000000 5478b1ff 00000000 00000000 4b6798ff 00000000 00000000 344e7eff 00000000 00000000 7395c6ff 00000000 00000000 355794ff 00000000 4b6fa9ff 324b7bff 284066ff 6287bdff 00000000 1c335aff 5d82b9ff 00000000 284066ff 3b5f9cff 00000000 688dc3ff 6488beff 00000000 688dc3ff 6085bcff 00000000 496da9ff 6085bbff 00000000 577cb5ff 486ca3ff 00000000 698ec4ff 284066ff 00000000 698ec4ff 658ac0ff 00000000 456aa5ff 273f65ff 253f66ff 5b7fb7ff 2a436aff 2b466dff 6287bdff 2b456cff 1a3157ff 6489bfff 1c3559ff 3c609eff 658ac0ff 334f76ff 1a3056ff 668bc1ff 2f4970ff 1d355cff 668bc1ff 193053ff 1b3258ff 678cc1ff 2f4a70ff 4c70acff 668bc1ff 345076ff 274169ff 698dc2ff 3d619fff 5e83bbff 698ec3ff 2b476fff 5176b1ff 6a8ec3ff 1a3157ff 597eb7ff 6b8fc4ff 1e355cff 668bc2ff 6e92c6ff 324f7eff 6b90c6ff 36527aff 1b3157ff 6b90c6ff 314c72ff 1e355aff 7c9ac1ff 415e88ff 1b3259ff 7f9cc2ff 678cc2ff 6287beff 7e9cc2ff 668bc1ff 4367a4ff 7599ccff 587db6ff 3e62a0ff 456189ff 6388bfff 668bc2ff 405e88ff 4e72adff 6287bfff 45618aff 496da9ff 6185bdff 466189ff 4d71acff 6a8fc5ff 4a678eff 678cc2ff 6b90c6ff 4b678dff 5579b3ff 6b90c6ff 405c85ff 698ec4ff 6b90c6ff 4c678cff 6a8fc5ff 6b90c6ff 486287ff 5c80b9ff 6c91c7ff 3e5a81ff 678bc2ff 6c91c7ff 405b81ff 688dc4ff 7c99c1ff 6787b3ff 6b90c6ff 7997bfff 7b9dcfff 698ec4ff 7c99c0ff 7195c9ff 6c91c7ff 7c9ac1ff 6b90c6ff 6c91c7ff 7c9ac1ff 6b90c6ff 698ec5ff 7c9ac1ff 35527cff 6c91c7ff 7c99c1ff 37537fff 6085bdff 7699cdff 6388c0ff 6c91c7ff 85a7d5ff 6b90c6ff 6c91c7ff 799dcfff 6c91c7ff 577cb6ff 6f94c9ff 6c91c7ff 486796ff 799cceff 6c91c7ff 405e8bff 7b9ed0ff 6c91c7ff 45638fff 7498ccff 6c91c7ff 6c91c7ff 85a6d5ff 5e82bbff 6c91c7ff 799cceff 6c91c7ff 7c9ac1ff 526f99ff 486794ff 7c9ac1ff 506c95ff 5677a8ff 7f9cc3ff 43618cff 6d92c8ff 7c9ac1ff 395683ff 6c91c7ff 7c9ac1ff 2a4676ff 6c91c7ff 7c9ac1ff 3c5f9eff 6c91c7ff 7e9cc2ff 2b4779ff 6d92c8ff 7c9ac1ff 436190ff 6d92c8ff 7c9ac1ff 45669bff 6d92c8ff 7c99c0ff" }, { "mean": [ 61.85, 78.029, 77.508, 165.956 ], "light": [ 0.92, 0.28, 0, 0.92, 0.7, 1278.717, 0 ], "tones": { "snowLit": "#f2f5f7", "snowHalf": "#dbe3ea", "snowShade": "#b3c2d0", "snowDeep": "#8fa3b6", "rockLit": "#8f98a2", "rockShade": "#5e6d7d", "grassLit": "#95a990", "grassShade": "#5f7e74", "woodLit": "#587079", "woodShade": "#2f4650", "iceLit": "#f2f5f7", "iceShade": "#b3c2d0", "waterLit": "#b9c5ce", "waterShade": "#5e6d7d", "far": "#b9c5ce", "mist": "#d5dde2", "townLit": "#7c8487", "townShade": "#5e6d7d", "sandLit": "#909597", "sandShade": "#6d7274", "seaShallow": "#869ba3", "sea": "#6d8590", "seaDeep": "#30454f", "seaFar": "#9babb1", "foam": "#bdc9ce", "glint": "#dfe4e2" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 bdcad5ff 00000000 00000000 9aadafff c0ccd7ff 00000000 738e86ff b4c2cfff 00000000 637d7aff b1c0cdff 00000000 00000000 bdcad5ff 00000000 00000000 8a99a6ff 00000000 00000000 7c8b98ff 00000000 00000000 b1bfcdff 00000000 00000000 adbccaff 00000000 bfcbd6ff 798996ff 425862ff 8ea3a3ff 00000000 495e68ff 7c8e95ff 00000000 415761ff 7c958dff 00000000 6d8980ff 748f89ff 00000000 6d8880ff 7a938cff 00000000 738e83ff 79938bff 00000000 748f83ff 687f7fff 00000000 708b81ff 4a5f69ff 00000000 6c897fff 748e87ff 00000000 7d968fff 495e68ff 4b616bff 78918bff 495e68ff 495f68ff 78928bff 4c616aff 445a63ff 78928aff 4e636dff 758f84ff 769088ff 4e636dff 435963ff 728d86ff 4d626cff 4c626bff 718d86ff 4d626cff 455b65ff 728d86ff 4e636dff 718c81ff 748f87ff 50656fff 495f69ff 728d86ff 7b948aff 708b80ff 728d87ff 526771ff 6f8b80ff 738d87ff 435963ff 708b7fff 748e88ff 455b65ff 6e8a7eff 748f88ff 4b616bff 6c887dff 556973ff 445a64ff 6b877dff 546971ff 3c525bff 3e575bff 576c74ff 445a63ff 3f595cff 7a938dff 708c80ff 3f595cff 7d968fff 748f82ff 628177ff 7d968cff 738e81ff 344b55ff 789287ff 6f8a7fff 3c535cff 7a9387ff 6f8a7eff 374e58ff 759084ff 6e8a7eff 344b55ff 769084ff 6c887dff 364d57ff 708b80ff 69847cff 364d57ff 728d81ff 6b877cff 374e58ff 718982ff 68857aff 344b55ff 6e8a7fff 69867bff 354b55ff 6e8a7eff 67857aff 384f59ff 68837aff 658379ff 354c56ff 6b877cff 3d565aff 415861ff 697f7eff 3c565aff 648279ff 69867bff 3c565aff 66847bff 68857aff 3c555aff 6d897dff 638177ff 3e575bff 6e8a7eff 69867aff 3d575bff 3e555fff 658378ff 3e585bff 496264ff 69867bff 617f75ff 6c887cff 677681ff 607f75ff 6b877bff 67797fff 607f75ff 69867aff 6a877bff 637c79ff 6b877bff 4d6867ff 607f75ff 69867aff 374e58ff 607f75ff 678479ff 344b54ff 618076ff 668479ff 648278ff 607f75ff 6a877bff 668479ff 607f75ff 658278ff 3f585cff 314852ff 395059ff 3d565bff 324953ff 455f61ff 3d565aff 324953ff 628076ff 3d565aff 384f59ff 648277ff 3e585bff 344b55ff 678579ff 3e585bff 647f76ff 6a877aff 3e575bff 3b525cff 678479ff 3b5459ff 344b55ff 63737fff 3c555aff 496264ff 677580ff 3a5359ff" } ]
+		},
+		{
+			"name": "gavarnie",
+			"style": { "seed": 84, "town": { "walls": [ "#e0d3bd", "#cbbba2", "#eee4d2", "#b9a78e", "#d9c4a2", "#a98c6c" ], "roofs": [ "#5a6472", "#66707c", "#6e6a6a", "#515a68" ], "shade": "#46546c" }, "tones": { "grassLit": "#b7cc78", "grassShade": "#47806a", "rockLit": "#ecd8b8", "rockShade": "#8b8494" }, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1392, 3072, 9, 95, 155, 0 ],
+			"village": 1424,
+			"seen": [ 345.414, 224.947, 193.07, 134.222 ],
+			"houses": [ 400, 1001904.4, 4347, 186810.9, 182495 ],
+			"forest": { "count": 8155, "some": [ [ 340.432, 281.569, 4.282, 5, 2667.453 ], [ 65.258, 191.818, 7.232, 5, 1463.929 ], [ 273.756, 358.288, 6.78, 5, 1298.389 ], [ 239.027, 372.85, 6.924, 5, 1151.568 ], [ 423.29, 360.074, 15.856, 5, 458.922 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 73.182, 95.797, 84.793, 175.355 ] }, { "mean": [ 106.334, 80.34, 97.362, 175.355 ] }, { "mean": [ 50.484, 71.256, 103.927, 175.355 ] }, { "mean": [ 68.858, 83.757, 87.8, 175.355 ] } ]
+		},
+		{
+			"name": "gresse-en-vercors",
+			"style": { "seed": 85, "town": { "walls": [ "#e6d8bf", "#d9c4a2", "#f2eadb", "#c9ad86" ], "roofs": [ "#8f6a55", "#7d6f66", "#a5735a" ], "shade": "#46546c" }, "tones": { "rockLit": "#f1e2c6", "rockShade": "#8f8a9a" }, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1200, 2160, 9, 198, 478, 0 ],
+			"village": 1200,
+			"seen": [ 347.061, 208.915, 190.541, 116.054 ],
+			"houses": [ 964, 3212128.5, 11661, 919389.4, 317482 ],
+			"forest": { "count": 8478, "some": [ [ 662.633, 203.978, 3.475, 5, 4486.73 ], [ 378.763, 240.79, 5.539, 5, 2776.314 ], [ 298.023, 238.76, 4.617, 5, 2365.819 ], [ 626.315, 280.602, 5.841, 5, 1861.019 ], [ 264.5, 379.815, 17.111, 5, 870.336 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 65.443, 87.197, 74.15, 150.829 ] }, { "mean": [ 61.115, 44.474, 71.767, 150.829 ] }, { "mean": [ 46.535, 65.457, 93.985, 150.829 ] }, { "mean": [ 56.392, 69.133, 71.235, 150.829 ] } ]
+		},
+		{
+			"name": "mont-dore",
+			"style": { "seed": 86, "town": { "walls": [ "#e0d3bd", "#cbbba2", "#eee4d2", "#b9a78e", "#d9c4a2", "#a98c6c" ], "roofs": [ "#5a6472", "#66707c", "#6e6a6a", "#515a68" ], "shade": "#46546c" }, "tones": { "grassLit": "#b5cc72", "grassShade": "#47815f" }, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1024, 1744, 9, 777, 1104, 0 ],
+			"village": 1056,
+			"seen": [ 347.465, 245.945, 149.553, 113.011 ],
+			"houses": [ 4120, 11282125.9, 52174, 4972490.5, 918682 ],
+			"forest": { "count": 9104, "some": [ [ 355.204, 189.368, 4.39, 5, 2776.314 ], [ 54.992, 161.413, 5.33, 5, 1650.576 ], [ 512.1, 241.9, 14, 5, 1409 ], [ 667.245, 242.899, 6.935, 5, 1247.478 ], [ 179.182, 257.167, 7.692, 6, 870.336 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 70.207, 100.528, 82.644, 183.883 ] }, { "mean": [ 79.814, 59.366, 84.229, 183.883 ] }, { "mean": [ 56.277, 79.504, 114.623, 183.883 ] }, { "mean": [ 60.93, 78.121, 79.518, 183.883 ] } ]
+		},
+		{
+			"name": "la-mongie",
+			"style": { "seed": 87, "town": { "walls": [ "#efe6d6", "#d9c6a6", "#f4ecde", "#c9ab84" ], "roofs": [ "#5f6672", "#6d7380", "#7a6a60" ], "shade": "#46546c" }, "tones": { "grassLit": "#b7cc78", "grassShade": "#47806a" }, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1760, 2480, 8, 149, 16, 0 ],
+			"village": 1776,
+			"seen": [ 343.532, 210.464, 157.241, 133.729 ],
+			"houses": [ 1238, 3563958.4, 16188, 1212170.3, 129752 ],
+			"forest": { "count": 257, "some": [ [ 278.1, 126.4, 2, 6, 2402 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 84.541, 108.201, 81.893, 168.595 ] }, { "mean": [ 159.018, 114.234, 107.157, 168.595 ] }, { "mean": [ 67.127, 91.229, 127.52, 168.595 ] }, { "mean": [ 86.058, 100.538, 101.495, 168.595 ] } ]
+		},
+		{
+			"name": "avoriaz",
+			"style": { "seed": 88, "town": { "walls": [ "#a2683f", "#8b573a", "#96603f", "#76492f", "#b98458" ], "roofs": [ "#7a5a48", "#6b5047", "#87654f" ], "shade": "#33435c" }, "tones": {}, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1760, 2768, 9, 198, 183, 0 ],
+			"village": 1824,
+			"seen": [ 283.156, 179.258, 125.12, 125.12 ],
+			"houses": [ 2652, 6181759.9, 35575, 1264640.5, 152016 ],
+			"forest": { "count": 1358, "some": [ [ 484.7, 191.631, 2.737, 5, 2776.314 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 105.527, 117.788, 93.235, 166.318 ] }, { "mean": [ 106.133, 83.044, 114.498, 166.318 ] }, { "mean": [ 70.399, 93.411, 127.18, 166.318 ] }, { "mean": [ 79.374, 91.658, 93.938, 166.318 ] } ]
+		},
+		{
+			"name": "tignes",
+			"style": { "seed": 89, "town": { "walls": [ "#efe6d6", "#c9a47a", "#a06e48", "#e0d0b6", "#8d6040" ], "roofs": [ "#6e625c", "#7b6d62", "#5f585a" ], "shade": "#3a4a62" }, "tones": {}, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 2080, 3552, 10, 179, 26, 0 ],
+			"village": 2080,
+			"seen": [ 351.374, 195.581, 140.023, 128.594 ],
+			"houses": [ 1757, 4461544.7, 21214, 858105.8, 292320 ],
+			"forest": { "count": 101, "some": [ [ 345.6, 268.4, 2, 6, 2199 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 93.134, 112.607, 100.685, 174.572 ] }, { "mean": [ 115.935, 89.721, 120.283, 174.572 ] }, { "mean": [ 66.236, 90.436, 127.515, 174.572 ] }, { "mean": [ 122.371, 131.584, 140.031, 174.572 ] } ]
+		},
+		{
+			"name": "alpe-d-huez",
+			"style": { "seed": 90, "town": { "walls": [ "#d9c6a6", "#a5714a", "#efe6d6", "#bd9468", "#8d6040" ], "roofs": [ "#77695f", "#8a5f4c", "#6a6468" ], "shade": "#3f4d68" }, "tones": {}, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1760, 3264, 11, 468, 77, 0 ],
+			"village": 1808,
+			"seen": [ 363.076, 166.272, 152.061, 128.875 ],
+			"houses": [ 2992, 7667732, 40658, 2429683.5, 414934 ],
+			"forest": { "count": 470, "some": [ [ 337.1, 229.3, 3, 6, 1368 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 93.639, 109.27, 89.687, 162.414 ] }, { "mean": [ 110.854, 86.295, 113.393, 162.414 ] }, { "mean": [ 64.845, 88.183, 123.018, 162.414 ] }, { "mean": [ 80.717, 92.866, 94.955, 162.414 ] } ]
+		},
+		{
+			"name": "le-lioran",
+			"style": { "seed": 91, "town": { "walls": [ "#e0d3bd", "#cbbba2", "#eee4d2", "#b9a78e", "#d9c4a2", "#a98c6c" ], "roofs": [ "#5a6472", "#66707c", "#6e6a6a", "#515a68" ], "shade": "#46546c" }, "tones": { "grassLit": "#b0ca6c", "grassShade": "#44805a" }, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1184, 1584, 9, 106, 1482, 0 ],
+			"village": 1216,
+			"seen": [ 311.21, 227.253, 130.14, 104.22 ],
+			"houses": [ 826, 1877855.4, 10674, 608664.2, 106668 ],
+			"forest": { "count": 9482, "some": [ [ 466.721, 135.289, 3.552, 5, 4141.774 ], [ 629.334, 132.079, 4.307, 5, 2462.37 ], [ 694.225, 199.864, 7.45, 5, 1650.576 ], [ 562.248, 209.514, 7.814, 5, 1298.389 ], [ 378.861, 210.047, 11.559, 5, 905.855 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 53.778, 85.46, 72.576, 177.789 ] }, { "mean": [ 69.47, 51.758, 76.74, 177.789 ] }, { "mean": [ 50.408, 72.869, 108.112, 177.789 ] }, { "mean": [ 51.406, 68.386, 70.492, 177.789 ] } ]
+		},
+		{
+			"name": "la-bresse",
+			"style": { "seed": 92, "town": { "walls": [ "#f4ecde", "#e6d8bf", "#a5714a", "#fbf6ec", "#c9ad86" ], "roofs": [ "#8f5546", "#a5604a", "#6e6a6a" ], "shade": "#4c5a72" }, "tones": { "grassLit": "#b3ca70", "grassShade": "#44805e" }, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 896, 1344, 10, 54, 1600, 0 ],
+			"village": 928,
+			"seen": [ 351.879, 275.168, 147.999, 111.991 ],
+			"houses": [ 370, 1047407, 4818, 340172, 66385 ],
+			"forest": { "count": 9600, "some": [ [ 689.07, 149.446, 5.179, 5, 2365.819 ], [ 648.294, 203.136, 6.613, 5, 1463.929 ], [ 581.805, 231.051, 7.066, 5, 1298.389 ], [ 456.026, 307.242, 6.529, 5, 1106.414 ], [ 6.877, 293.98, 8.416, 5, 803.421 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 61.465, 94.993, 80.296, 186.428 ] }, { "mean": [ 60.94, 46.775, 78.87, 186.428 ] }, { "mean": [ 55.878, 78.762, 112.869, 186.428 ] }, { "mean": [ 55.1, 72.557, 75.633, 186.428 ] } ]
+		},
+		{
+			"name": "azur",
+			"style": { "seed": 101, "town": { "walls": [ "#f0d9b5", "#e8c08e", "#f3e6cf", "#dfa67c", "#f6eede", "#e9cfa4", "#d9b48f" ], "roofs": [ "#c8714a", "#b8623f", "#d58358", "#a95a41" ], "shade": "#5b6a8c" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#a6e6d8", "sea": "#38b2c4", "rockLit": "#e2b48e", "rockShade": "#86707a" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 3, 448, 12, 597, 432, 1 ],
+			"village": 13,
+			"seen": [ 297.438, 178.011, 162.994, 157.712 ],
+			"houses": [ 3048, 6291166.6, 45975, 1447514.5, 864717 ],
+			"forest": { "count": 8432, "some": [ [ 253.439, 147.497, 2.632, 5, 3529.387 ], [ 99.87, 157.297, 3.432, 5, 2098.293 ], [ 382.515, 177.183, 4.193, 5, 1788.047 ], [ 289.833, 183.768, 6.257, 5, 1523.673 ], [ 13.424, 200.691, 15.509, 5, 440.927 ] ] },
+			"surf": { "edges": [ [ 330, 3361.059 ] ], "glints": [ 170, 129647.946 ] },
+			"hours": [ { "mean": [ 69.544, 100.569, 86.688, 156.484 ] }, { "mean": [ 85.022, 64.315, 76.121, 156.484 ] }, { "mean": [ 17.924, 32.478, 55.156, 156.484 ] }, { "mean": [ 57.561, 73.232, 75.206, 156.484 ] } ]
+		},
+		{
+			"name": "basque",
+			"style": { "seed": 102, "town": { "walls": [ "#fdfbf6", "#fbf8f1", "#f4ead8", "#f7f1e6" ], "roofs": [ "#b3563f", "#c4694a", "#a64f3b", "#cf7a56" ], "shade": "#61708f" }, "tones": { "grassLit": "#aecb72", "grassShade": "#47855f", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396", "rockLit": "#ead7b2", "rockShade": "#a59a92" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 2, 720, 12, 789, 260, 2 ],
+			"village": 25,
+			"seen": [ 286.53, 180.748, 173.067, 172.898 ],
+			"houses": [ 3980, 6351481, 60590, 791350.9, 955492 ],
+			"forest": { "count": 988, "some": [ [ 439.683, 187.959, 3.774, 5, 2462.37 ] ] },
+			"surf": { "edges": [ [ 146, 600.154 ], [ 15, 153.776 ] ], "glints": [ 170, 143560.969 ] },
+			"hours": [ { "mean": [ 76.691, 98.038, 83.547, 143.183 ] }, { "mean": [ 95.846, 74.797, 73.125, 143.183 ] }, { "mean": [ 18.576, 31.744, 53.413, 143.183 ] }, { "mean": [ 59.66, 72.866, 73.753, 143.183 ] } ]
+		},
+		{
+			"name": "bretagne",
+			"style": { "seed": 103, "town": { "walls": [ "#e6ddcc", "#f2ece0", "#cfc3b0", "#f6f1e6", "#d8cbb6", "#bfb3a3" ], "roofs": [ "#5e6a7a", "#6b7685", "#525d6d", "#77808c" ], "shade": "#55637f" }, "tones": { "grassLit": "#b2c676", "grassShade": "#517f60", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#a9ddcc", "sea": "#46a3a9", "seaDeep": "#276b86", "rockLit": "#cfc4b2", "rockShade": "#747a88" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 22, 11, 77, 45, 4 ],
+			"village": 18,
+			"seen": [ 279.917, 279.917, 279.917, 279.917 ],
+			"houses": [ 400, 1307779.1, 5934, 53499.1, 66588 ],
+			"forest": { "count": 58, "some": [ [ 617.3, 200.7, 2, 6, 1021 ] ] },
+			"surf": { "edges": [ [ 7, 29.59 ], [ 108, 281.714 ], [ 31, 187.777 ], [ 52, 706.559 ] ], "glints": [ 170, 80746.426 ] },
+			"hours": [ { "mean": [ 73.706, 95.627, 84.854, 136.182 ] }, { "mean": [ 85.298, 66.988, 70.61, 136.182 ] }, { "mean": [ 18.123, 30.333, 50.684, 136.182 ] }, { "mean": [ 58.733, 70.941, 72.244, 136.182 ] } ]
+		},
+		{
+			"name": "charente",
+			"style": { "seed": 104, "town": { "walls": [ "#fdfbf6", "#fbf8f1", "#f4ead8", "#efe0c6" ], "roofs": [ "#d58358", "#c8714a", "#dc9468" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 41, 12, 36, 62, 1 ],
+			"village": 19,
+			"seen": [ 278.005, 257.717, 237.429, 210.379 ],
+			"houses": [ 169, 303808.8, 2477, 19091.9, 80670 ],
+			"forest": { "count": 3009, "some": [ [ 191.745, 192.407, 2.63, 5, 3390.998 ], [ 79.464, 213.243, 7.796, 5, 942.824 ] ] },
+			"surf": { "edges": [ [ 137, 384.401 ] ], "glints": [ 170, 137499.722 ] },
+			"hours": [ { "mean": [ 68.086, 86.669, 74.679, 136.152 ] }, { "mean": [ 75.897, 58.474, 66.546, 136.152 ] }, { "mean": [ 15.767, 27.509, 46.768, 136.152 ] }, { "mean": [ 52.003, 64.094, 65.616, 136.152 ] } ]
+		},
+		{
+			"name": "corse",
+			"style": { "seed": 105, "town": { "walls": [ "#f0d9b5", "#e8c08e", "#f3e6cf", "#dfa67c", "#f6eede", "#e9cfa4", "#d9b48f" ], "roofs": [ "#c8714a", "#b8623f", "#d58358", "#a95a41" ], "shade": "#5b6a8c" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#a9ecd8", "sea": "#35bcc4", "seaDeep": "#1477a6", "sandLit": "#fbf3e0", "sandShade": "#d8c098", "rockLit": "#d8c2a0", "rockShade": "#7e7a86" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 1136, 11, 1, 473, 1 ],
+			"village": 16,
+			"seen": [ 288.08, 179.197, 172.298, 156.8 ],
+			"houses": [ 5, 12984.7, 76, 4536.2, 875 ],
+			"forest": { "count": 2082, "some": [ [ 396.6, 186, 3, 5, 1704 ], [ 553.8, 267.1, 21, 5, 223 ] ] },
+			"surf": { "edges": [ [ 117, 364.28 ] ], "glints": [ 170, 67357.104 ] },
+			"hours": [ { "mean": [ 72.571, 104.104, 92.077, 151.46 ] }, { "mean": [ 89.253, 68.076, 77.207, 151.46 ] }, { "mean": [ 18.441, 32.355, 54.611, 151.46 ] }, { "mean": [ 62.232, 76.533, 77.993, 151.46 ] } ]
+		},
+		{
+			"name": "fleurie",
+			"style": { "seed": 106, "town": { "walls": [ "#f4ead8", "#e9dcc6", "#d9b99a", "#fbf8f1", "#c9a58a" ], "roofs": [ "#a8573f", "#8f5546", "#6b7685", "#b9684a" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b9d6c4", "sea": "#69a7a6", "seaDeep": "#3c7686", "sandLit": "#efdfbd", "sandShade": "#bfa684", "rockLit": "#d2c7b0", "rockShade": "#7f7d84" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 121, 12, 33, 321, 1 ],
+			"village": 51,
+			"seen": [ 294.995, 227.667, 189.928, 175.22 ],
+			"houses": [ 206, 660811.2, 3226, 260443.7, 12918 ],
+			"forest": { "count": 1545, "some": [ [ 313.225, 177.116, 3.337, 5, 2776.314 ] ] },
+			"surf": { "edges": [ [ 123, 389.718 ] ], "glints": [ 170, 62835.335 ] },
+			"hours": [ { "mean": [ 85.467, 99.657, 84.919, 150.018 ] }, { "mean": [ 87.595, 65.443, 73.89, 150.018 ] }, { "mean": [ 18.873, 32.028, 54.029, 150.018 ] }, { "mean": [ 60.838, 72.967, 74.118, 150.018 ] } ]
+		},
+		{
+			"name": "granit",
+			"style": { "seed": 107, "town": { "walls": [ "#e6ddcc", "#f2ece0", "#cfc3b0", "#f6f1e6", "#d8cbb6", "#bfb3a3" ], "roofs": [ "#5e6a7a", "#6b7685", "#525d6d", "#77808c" ], "shade": "#55637f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#a9ddcc", "sea": "#43a3ad", "seaDeep": "#246a8a", "rockLit": "#f0b795", "rockShade": "#9a6f78", "sandLit": "#f5dcbc", "sandShade": "#c99f86" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 64, 12, 209, 145, 23 ],
+			"village": 11,
+			"seen": [ 279.554, 249.439, 219.325, 199.887 ],
+			"houses": [ 1141, 1229347, 16973, 266162.8, 244088 ],
+			"forest": { "count": 328, "some": [ [ 34.792, 190.4, 2.696, 6, 2776.314 ] ] },
+			"surf": { "edges": [ [ 28, 378.405 ], [ 7, 24.853 ], [ 14, 204.817 ], [ 55, 379.904 ], [ 31, 396.903 ], [ 15, 370.343 ], [ 37, 370.572 ], [ 14, 297 ], [ 12, 215.869 ], [ 17, 266.636 ], [ 12, 322.739 ], [ 14, 192.941 ], [ 31, 575.472 ], [ 135, 634.989 ], [ 13, 44.959 ], [ 10, 118.739 ], [ 16, 42.996 ], [ 24, 174.459 ], [ 30, 273.213 ], [ 43, 918.263 ], [ 28, 813.004 ], [ 13, 400.534 ], [ 16, 391.921 ] ], "glints": [ 170, 131047.857 ] },
+			"hours": [ { "mean": [ 77.333, 94.009, 86.353, 136.302 ] }, { "mean": [ 87.233, 66.007, 72.181, 136.302 ] }, { "mean": [ 18.479, 30.899, 51.8, 136.302 ] }, { "mean": [ 61.641, 72.258, 74.097, 136.302 ] } ]
+		},
+		{
+			"name": "landes",
+			"style": { "seed": 108, "town": { "walls": [ "#a5714a", "#8d6040", "#bd9468", "#75533a", "#d9c6a6", "#9a6b48" ], "roofs": [ "#77695f", "#6a5f5c", "#857367" ], "shade": "#36465f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "seaShallow": "#b4dccb", "sea": "#5aa9b2", "seaDeep": "#2f7396", "sandLit": "#f8e2b2", "sandShade": "#cba676" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 52, 12, 51, 222, 1 ],
+			"village": 16,
+			"seen": [ 279.219, 251.47, 223.722, 188.538 ],
+			"houses": [ 262, 808355.6, 3932, 48841.8, 49076 ],
+			"forest": { "count": 1684, "some": [ [ 655.901, 192.877, 2.833, 5, 3258.035 ] ] },
+			"surf": { "edges": [ [ 100, 273.153 ] ], "glints": [ 170, 74403.342 ] },
+			"hours": [ { "mean": [ 81.888, 96.026, 87.663, 136.159 ] }, { "mean": [ 85.071, 67.388, 72.999, 136.159 ] }, { "mean": [ 16.981, 27.542, 46.638, 136.159 ] }, { "mean": [ 61.637, 70.419, 72.117, 136.159 ] } ]
+		},
+		{
+			"name": "languedoc",
+			"style": { "seed": 109, "town": { "walls": [ "#f6e6cb", "#fbf5ea", "#f3d3ac", "#f7efe0" ], "roofs": [ "#cf7a4e", "#d98d61", "#cfc4b8" ], "shade": "#61708f" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "sea": "#3fa6ba" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 976, 12, 200, 291, 1 ],
+			"village": 2,
+			"seen": [ 279.893, 182.4, 179.2, 172.8 ],
+			"houses": [ 1110, 3717720.4, 16353, 102122.2, 262543 ],
+			"forest": { "count": 464, "some": [ [ 502.2, 193.3, 2, 6, 2750 ] ] },
+			"surf": { "edges": [ [ 126, 645.453 ] ], "glints": [ 170, 73568.446 ] },
+			"hours": [ { "mean": [ 77.825, 99.565, 92.21, 139.883 ] }, { "mean": [ 86.555, 62.881, 70.965, 139.883 ] }, { "mean": [ 18.473, 30.764, 51.465, 139.883 ] }, { "mean": [ 60.52, 71.619, 73.731, 139.883 ] } ]
+		},
+		{
+			"name": "opale",
+			"style": { "seed": 110, "town": { "walls": [ "#fbf8f1", "#f4ead8", "#c98d72", "#f7f1e6" ], "roofs": [ "#c4714d", "#b3644a", "#6b7685" ], "shade": "#61708f" }, "tones": { "seaShallow": "#b9d6c4", "sea": "#69a7a6", "seaDeep": "#3c7686", "sandLit": "#efdfbd", "sandShade": "#bfa684", "grassLit": "#bccb7a", "grassShade": "#5a8a66", "woodLit": "#7fa861", "woodShade": "#26503f" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 1, 87, 11, 329, 95, 2 ],
+			"village": 17,
+			"seen": [ 280.948, 234.731, 191.263, 188.721 ],
+			"houses": [ 1998, 6159238.2, 31856, 1627377.7, 182396 ],
+			"forest": { "count": 273, "some": [ [ 450.447, 191.567, 2.865, 5, 2273.054 ] ] },
+			"surf": { "edges": [ [ 25, 201.811 ], [ 119, 419.899 ] ], "glints": [ 170, 64164.483 ] },
+			"hours": [ { "mean": [ 87.898, 99.981, 88.006, 137.285 ] }, { "mean": [ 88.41, 64.258, 69.04, 137.285 ] }, { "mean": [ 18.353, 30.505, 51.383, 137.285 ] }, { "mean": [ 60.532, 71.041, 72.597, 137.285 ] } ]
+		},
+		{
+			"name": "reunion",
+			"style": { "seed": 111, "town": { "walls": [ "#fdfbf6", "#f7f1e6", "#f4e3c0", "#e9f0ea", "#f2d9b8" ], "roofs": [ "#b5543f", "#d9d2c8", "#c46a4b", "#8f9aa3" ], "shade": "#61708f" }, "tones": { "seaShallow": "#a9ecd8", "sea": "#35bcc4", "seaDeep": "#1477a6", "sandLit": "#fdf0d2", "sandShade": "#d8c098", "grassLit": "#cdc67c", "grassShade": "#66855c", "rockLit": "#a99684", "rockShade": "#5f5a66", "woodLit": "#7bb05c", "woodShade": "#20563f" }, "trees": { "dark": "#1c5a42", "mid": "#3a8650", "lit": "#8cc060" }, "leaf": 6 },
+			"read": [ 1, 1888, 11, 631, 669, 1 ],
+			"village": 3,
+			"seen": [ 284.028, 168.746, 155.951, 128 ],
+			"houses": [ 2997, 5084783.8, 44373, 96266, 1070743 ],
+			"forest": { "count": 1999, "some": [ [ 273.5, 190, 2, 8, 4663 ], [ 12.231, 395.961, 50.634, 6, 96.436 ] ] },
+			"surf": { "edges": [ [ 137, 496.126 ] ], "glints": [ 170, 133973.167 ] },
+			"hours": [ { "mean": [ 80.153, 108.254, 95.141, 150.995 ] }, { "mean": [ 18.944, 32.366, 54.487, 150.995 ] }, { "mean": [ 18.944, 32.366, 54.487, 150.995 ] }, { "mean": [ 69.474, 74.493, 78.263, 150.995 ] } ]
+		},
+		{
+			"name": "tropical",
+			"style": { "seed": 112, "town": { "walls": [ "#f7f1e6", "#fbf8f1", "#efe3cf", "#f4ead8", "#e6d3b6", "#fdfbf6" ], "roofs": [ "#cfc4b8", "#c97a55", "#b96a48", "#d9d2c8", "#d58e66" ], "shade": "#61708f" }, "tones": { "seaShallow": "#a9ecd8", "sea": "#35bcc4", "seaDeep": "#1477a6", "sandLit": "#fdf0d2", "sandShade": "#d8c098", "grassLit": "#c4cf77", "grassShade": "#4c8a5c", "woodLit": "#6fb05c", "woodShade": "#1c5a42", "rockLit": "#a99684", "rockShade": "#5f5a66" }, "trees": { "dark": "#1c5a42", "mid": "#3a8650", "lit": "#8cc060" }, "leaf": 6 },
+			"read": [ 2, 576, 7, 572, 682, 1 ],
+			"village": 19,
+			"seen": [ 293.01, 162.034, 140.793, 121.479 ],
+			"houses": [ 2504, 5694268.2, 37842, 784048.9, 790953 ],
+			"forest": { "count": 8682, "some": [ [ 486.816, 148.558, 3.067, 6, 2462.37 ], [ 239.333, 161.372, 4.231, 6, 1650.576 ], [ 101.209, 196.007, 4.777, 6, 1406.528 ], [ 191.263, 187.148, 3.444, 6, 1247.478 ], [ 549.9, 225.8, 14, 6, 527 ] ] },
+			"surf": { "edges": [ [ 188, 1306.738 ] ], "glints": [ 170, 71122.587 ] },
+			"hours": [ { "mean": [ 92.465, 71.026, 80.336, 164.722 ] }, { "mean": [ 69.708, 111.112, 89.954, 164.722 ] }, { "mean": [ 83.627, 90.018, 87.449, 164.722 ] }, { "mean": [ 61.024, 78.45, 79.441, 164.722 ] } ]
+		},
+		{
+			"name": "auvergne",
+			"style": { "seed": 121, "town": { "walls": [ "#e0d3bd", "#cbbba2", "#eee4d2", "#b9a78e", "#d9c4a2", "#a98c6c" ], "roofs": [ "#5a6472", "#66707c", "#6e6a6a", "#515a68" ], "shade": "#46546c" }, "tones": { "grassLit": "#b5cc72", "grassShade": "#47815f" }, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 1024, 1792, 9, 184, 646, 0 ],
+			"village": 1056,
+			"seen": [ 310.752, 153.708, 130.393, 119.01 ],
+			"houses": [ 925, 2310991, 11432, 743782.9, 203119 ],
+			"forest": { "count": 6030, "some": [ [ 513.199, 139.707, 2.611, 5, 4669.837 ], [ 686.786, 168.219, 3.077, 5, 2776.314 ], [ 552.859, 198.331, 4.038, 6, 1717.937 ], [ 65.8, 334.3, 6, 6, 452 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 86.226, 114.728, 77.308, 179.757 ] }, { "mean": [ 78.948, 63.28, 86.983, 179.757 ] }, { "mean": [ 73.145, 98.295, 134.957, 179.757 ] }, { "mean": [ 71.503, 90.661, 85.191, 179.757 ] } ]
+		},
+		{
+			"name": "jura",
+			"style": { "seed": 122, "town": { "walls": [ "#f4ecde", "#e6d8bf", "#fbf6ec", "#d6c3a4" ], "roofs": [ "#a5604a", "#8f5546", "#b87258", "#7b6a66" ], "shade": "#4c5a72" }, "tones": { "grassLit": "#b9cf74", "grassShade": "#4a8562" }, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 848, 1664, 10, 155, 1353, 0 ],
+			"village": 880,
+			"seen": [ 341.657, 210.032, 181.552, 168.39 ],
+			"houses": [ 878, 2237621.2, 10924, 645021.6, 164839 ],
+			"forest": { "count": 9353, "some": [ [ 303.662, 157.374, 3.349, 5, 4669.837 ], [ 25.799, 72.914, 5.289, 5, 2365.819 ], [ 360.6, 230.9, 13, 5, 1943 ], [ 27.4, 98.1, 13, 6, 1614 ], [ 257.166, 247.327, 7.471, 6, 1151.568 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 54.393, 81.242, 64.681, 154.124 ] }, { "mean": [ 55.948, 44.06, 69.119, 154.124 ] }, { "mean": [ 46.54, 65.98, 95.738, 154.124 ] }, { "mean": [ 53.42, 68.566, 67.955, 154.124 ] } ]
+		},
+		{
+			"name": "pyrenees",
+			"style": { "seed": 123, "town": { "walls": [ "#e0d3bd", "#cbbba2", "#eee4d2", "#b9a78e", "#d9c4a2", "#a98c6c" ], "roofs": [ "#5a6472", "#66707c", "#6e6a6a", "#515a68" ], "shade": "#46546c" }, "tones": { "grassLit": "#b7cc78", "grassShade": "#47806a" }, "trees": { "dark": "#24524a", "mid": "#3f7852", "lit": "#88b566" }, "leaf": 5 },
+			"read": [ 944, 2784, 10, 491, 705, 0 ],
+			"village": 960,
+			"seen": [ 329.292, 180.338, 160.79, 122.743 ],
+			"houses": [ 2360, 5792082.8, 26552, 761626.5, 869841 ],
+			"forest": { "count": 8705, "some": [ [ 630.146, 123.098, 3.183, 5, 3823.339 ], [ 661.612, 185.239, 5.019, 5, 2365.819 ], [ 50.378, 152.423, 5.025, 5, 1650.576 ], [ 288.884, 274.854, 7.19, 6, 1298.389 ], [ 8.6, 230.3, 11, 6, 1058 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 69.122, 102.015, 92.484, 182.284 ] }, { "mean": [ 100.324, 75.915, 92.728, 182.284 ] }, { "mean": [ 57.909, 81.511, 117.391, 182.284 ] }, { "mean": [ 75.719, 91.297, 93.872, 182.284 ] } ]
+		},
+		{
+			"name": "south",
+			"style": { "seed": 124, "town": { "walls": [ "#eadfca", "#d9c4a2", "#c9ad86", "#a98260" ], "roofs": [ "#7d6f66", "#8f6a55", "#6c6a70" ], "shade": "#46546c" }, "tones": {}, "trees": { "dark": "#28504a", "mid": "#4a7a55", "lit": "#93b56c" }, "leaf": 5 },
+			"read": [ 1632, 2928, 11, 389, 140, 0 ],
+			"village": 1664,
+			"seen": [ 329.367, 193.359, 159.676, 134.027 ],
+			"houses": [ 2068, 5530950.9, 25440, 1756963, 475746 ],
+			"forest": { "count": 8140, "some": [ [ 634.064, 229.698, 3.764, 5, 3258.035 ], [ 314.004, 186.509, 3.771, 5, 2098.293 ], [ 339.999, 252.666, 4.343, 5, 1717.937 ], [ 255.668, 291.171, 9.462, 5, 1198.564 ], [ 152.116, 377.278, 23.612, 5, 497.144 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 83.601, 108.419, 87.19, 180.36 ] }, { "mean": [ 107.585, 82.706, 111.522, 180.36 ] }, { "mean": [ 62.784, 85.591, 118.904, 180.36 ] }, { "mean": [ 75.342, 90.22, 92.558, 180.36 ] } ]
+		},
+		{
+			"name": "needles",
+			"style": { "seed": 126, "town": { "walls": [ "#e9d6b6", "#dcc19a", "#f0e2c8", "#c9ab86", "#e3cba6" ], "roofs": [ "#b8694a", "#a85c42", "#8d6a5c" ], "shade": "#5b5f7c" }, "tones": { "grassLit": "#b9bd76", "grassShade": "#5d8464", "woodLit": "#7fa861", "woodShade": "#26503f", "rockLit": "#f0c8a4", "rockShade": "#7c6f86" }, "trees": { "dark": "#24513f", "mid": "#457a4a", "lit": "#8fb25e" }, "leaf": 5 },
+			"read": [ 672, 1840, 10, 251, 1358, 0 ],
+			"village": 768,
+			"seen": [ 332.356, 162.098, 141.093, 117.231 ],
+			"houses": [ 1009, 2418749.5, 11975, 787550.1, 433346 ],
+			"forest": { "count": 9358, "some": [ [ 176.401, 214.309, 4.022, 5, 3823.339 ], [ 202.791, 234.66, 8.33, 5, 1650.576 ], [ 664.8, 264.6, 17, 5, 1437 ], [ 384.684, 275.691, 9.106, 5, 1106.414 ], [ 411.938, 341.265, 13.741, 5, 803.421 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 66.905, 91.927, 68.734, 180.611 ] }, { "mean": [ 59.934, 49.448, 74.773, 180.611 ] }, { "mean": [ 52.19, 74.238, 106.981, 180.611 ] }, { "mean": [ 56.972, 73.874, 75.921, 180.611 ] } ]
+		},
+		{
+			"name": "vosges",
+			"style": { "seed": 125, "town": { "walls": [ "#f4ecde", "#fbf6ec", "#efe2ca", "#e2c9a8" ], "roofs": [ "#a5604a", "#b87258", "#8f5546" ], "shade": "#4c5a72" }, "tones": { "grassLit": "#b3ca70", "grassShade": "#44805e" }, "trees": { "dark": "#1d4a48", "mid": "#2f6a58", "lit": "#6fa270" }, "leaf": 5 },
+			"read": [ 560, 1232, 8, 660, 608, 0 ],
+			"village": 576,
+			"seen": [ 334.885, 185.003, 155.709, 127.571 ],
+			"houses": [ 3076, 8825257.2, 38489, 3288476.9, 953960 ],
+			"forest": { "count": 8608, "some": [ [ 484.325, 149.903, 3.597, 5, 4310.803 ], [ 456.369, 202.691, 4.674, 5, 2889.618 ], [ 635.86, 197.871, 3.754, 5, 2562.861 ], [ 261.451, 249.019, 6.163, 5, 2016.018 ], [ 303.3, 307.6, 15, 6, 1022 ] ] },
+			"surf": { "edges": [], "glints": [ 0, 0 ] },
+			"hours": [ { "mean": [ 67.896, 98.684, 77.578, 176.954 ], "light": [ 0.08, 1, 0, 0.62, 0.35, 74.291, 0.35 ], "tones": { "snowLit": "#fffdf5", "snowHalf": "#e4edf7", "snowShade": "#a3c1e4", "snowDeep": "#6c93c6", "rockLit": "#f0dcc0", "rockShade": "#64789a", "grassLit": "#b3ca70", "grassShade": "#44805e", "woodLit": "#6aa57c", "woodShade": "#1c4a57", "iceLit": "#f7fafc", "iceShade": "#a4c4e2", "waterLit": "#7fb9cf", "waterShade": "#2f6d8e", "far": "#a5c9e8", "mist": "#e6f1f6", "townLit": "#e6dac6", "townShade": "#8f9bab", "sandLit": "#f8e6bd", "sandShade": "#c9ae86", "seaShallow": "#a4e0d3", "sea": "#3fa9bd", "seaDeep": "#1f6c9c", "seaFar": "#8fc4dc", "foam": "#ffffff", "glint": "#fff6d8" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 5a8e81a6 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 3a6773ff 52837fed 00000000 3f6e74ff 437278ff 00000000 4a7b78ff 51827eff 00000000 447574ff 457578ff 4d7c7fff 4a7971ff 55887cff 49787cff 427373ff 4b7c77ff 5b8d83ff 3d6c71ff 427273ff 568781ff 4c7d78ff 4b7d77ff 5a8b84ff 35626dff 437274ff 528180ff 3d6b70ff 4b7a7bff 3e6978ff 33616bff 3c6776ff 50807aff 3f6f70ff 416b79ff 4c7c78ff 518478ff 3f6978ff 53847cff 598d7cff 4d777fff 54857cff 447472ff 426b7aff 3e6c71ff 417171ff 4e8076ff 619179ff 406f71ff 427371ff 74a176ff 315e69ff 83ab74ff 477775ff 37656cff 4d7f76ff 3e6c71ff 39686dff 4b7d75ff 709e6eff 427171ff 568a7aff 74a16eff 4f8177ff 83ab74ff 7ea770ff 3e6d6fff 608d73ff 82aa70ff 447471ff 427270ff 81aa70ff 497b74ff 39686cff 4e8274ff 3e6e6fff 41716fff 8bb071ff 7da774ff 81a96fff 8fb272ff 23525dff 7ea76dff 7ea76fff 4c7e69ff 81a96eff 4c7f73ff 729f68ff 739f6bff 83aa70ff 739f68ff 7ba56cff 84ab70ff 78a36fff 89ae6eff 77a36eff 366568ff 8db16fff 8db171ff 60906cff 9aba71ff 5d8c6dff 5b9068ff 538874ff 75a168ff 8f98a8ff 487c6fff 75a168ff 6c9b69ff 78a36cff 709d68ff 6f9d69ff 2e5e63ff 6c9b66ff 42756cff 376967ff 699966ff 6b9b68ff 356665ff 709d67ff 639567ff 75a16aff 76a168ff 497765ff 6f9d67ff 7ea769ff 4e806bff 74a067ff 74a067ff cfccbcff 739f67ff 75a167ff b0c095ff 88ab74ff 74a067ff 7aa46aff 6f9d66ff 77a26aff cdcbbbff 6b9a66ff 7ea76aff 74a068ff 6b9a65ff 81a96bff 43776bff 76a167ff 7da66aff 5c8d67ff 80a869ff cac9b7ff 6a9966ff 78a367ff 6e9c67ff 6e9c66ff 77a267ff 518165ff 4b7d69ff 659664ff 639265ff 81a869ff 447667ff 356764ff 7aa468ff 6b9a65ff 366764ff 74a066ff 6c9b65ff 396c66ff 73a066ff 77a267ff 7ea769ff 7ba568ff 75a166ff 568c62ff 76a266ff 649563ff a4b791ff 7ba567ff 6a9a65ff cfcbbaff 76a166ff 92af7eff 75a066ff 7ca567ff 739f66ff 6a9964ff 739f66ff 88ae69ff 609363ff 669764ff 88ad69ff 5c9062ff 6e9c65ff 7fa768ff 669764ff 316260ff 8cb06aff cac9b6ff 316261ff 7fa767ff 6c9b64ff 29595dff 88ad69ff 295a5dff 316260ff 74a066ff 215059ff 1d4b57ff 7da667ff 24535aff 1d4b57ff 89ae69ff" }, { "mean": [ 64.412, 50.599, 79.82, 176.954 ], "light": [ 0.92, 1, 981.14, 0.62, 0.35, 1379.425, 0.003 ], "tones": { "snowLit": "#ffd9ae", "snowHalf": "#f7a898", "snowShade": "#a884b4", "snowDeep": "#74609f", "rockLit": "#d97f6c", "rockShade": "#5b4585", "grassLit": "#cc9777", "grassShade": "#67567c", "woodLit": "#8c567d", "woodShade": "#372a5c", "iceLit": "#ffd9ae", "iceShade": "#a884b4", "waterLit": "#cf8fa6", "waterShade": "#5b4585", "far": "#cf8fa6", "mist": "#f6b7a0", "townLit": "#ac6f70", "townShade": "#5b4585", "sandLit": "#aa8080", "sandShade": "#8b5f6e", "seaShallow": "#c7848c", "sea": "#b0708c", "seaDeep": "#3c3366", "seaFar": "#da9e8e", "foam": "#eaaf98", "glint": "#ffb066" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 6f4a74a6 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 774f77ff 6c4973ed 00000000 684771ff 5c416dff 00000000 6f4a74ff 6f4b74ff 00000000 5d406cff 5c416dff 754f77ff 57426cff 60426eff 694872ff 4a3765ff 543c69ff 543d6aff 4b3866ff 4a3765ff 543d6aff 553d69ff 543c69ff 5b416dff 4b3866ff 4c3866ff 5d436dff 4b3865ff 553e69ff 5a426cff 483664ff 59426bff 593f6bff 473563ff 5d446cff 543d69ff 4d3866ff 5b436cff 5c416cff 4d3866ff 684b71ff 5d426cff 483664ff 5e456cff 4d3966ff 493664ff 4b3765ff 694e75ff 493764ff 473563ff 765f81ff 483664ff 725c80ff 4e3a66ff 473563ff 4b3765ff 4c3965ff 483563ff 463463ff 6f5b7fff 4b3765ff 4f3966ff 6e5a7fff 563d69ff 725c80ff 6e5a7fff 483664ff 58456fff 6f5a7fff 473563ff 473563ff 6e5a7fff 513a67ff 473563ff 483463ff 473563ff 463463ff 6e5a7fff 725d80ff 6d597eff 6e5a7fff 3c2d5fff 6c597eff 6e5a7fff 4f3d6aff 6c597eff 433262ff 69577dff 6c597eff 6e5a7fff 69577dff 6c597eff 6e5a7fff 6e5a7fff 6b587eff 6e5a7fff 413161ff 6b587eff 6d5a7eff 655077ff 6b587eff 5c4872ff 6c597eff 4f3766ff 69577dff 604886ff 473363ff 69577dff 6b587eff 69567cff 68567dff 6b587eff 3d2e5fff 69577dff 483363ff 3c2d5fff 69577dff 6a587dff 3c2d5fff 69577dff 6a587dff 6a587dff 68577dff 4e3e6aff 69577dff 68577dff 4f3c69ff 69577dff 68577dff 5f4885ff 68577dff 68577cff 645081ff 66547eff 68577cff 6a577dff 68577cff 6a587dff 5e4885ff 68577cff 6a577dff 69577dff 68577cff 6a577dff 4c3564ff 68567cff 69577dff 5d4b74ff 68567cff 5f4885ff 68577dff 68567cff 69577dff 68567cff 68567cff 53436eff 4c3866ff 68567cff 625178ff 68567cff 473564ff 392b5dff 68567cff 68567cff 3a2c5dff 68567cff 68567cff 3d2d5fff 68567cff 67567cff 68577cff 68567cff 67567cff 68567cff 67567cff 67567cff 624f80ff 67567cff 67567cff 5d4785ff 67567cff 64527eff 68567cff 67567cff 67567cff 67567cff 67567cff 67567cff 67567cff 67567cff 67567cff 67567cff 67567cff 67567cff 67567cff 392c5dff 67567cff 5d4784ff 372a5cff 67567cff 67567cff 372a5cff 67567cff 372a5cff 382b5dff 67567cff 372a5cff 382b5dff 67567cff 382b5dff 382b5dff 67567cff" }, { "mean": [ 55.888, 78.312, 111.467, 176.954 ], "light": [ 0.08, 0.85, 0, 0.62, 0.35, -148.216, 0.766 ], "tones": { "snowLit": "#a9c6ea", "snowHalf": "#6d92c8", "snowShade": "#3d61a0", "snowDeep": "#274580", "rockLit": "#41598c", "rockShade": "#1b2f5c", "grassLit": "#34547f", "grassShade": "#1a3157", "woodLit": "#1d3a5e", "woodShade": "#0c1c38", "iceLit": "#a9c6ea", "iceShade": "#3d61a0", "waterLit": "#2f5389", "waterShade": "#1b2f5c", "far": "#2f5389", "mist": "#527ab0", "townLit": "#26385e", "townShade": "#1b2f5c", "sandLit": "#39496a", "sandShade": "#141f3d", "seaShallow": "#28456f", "sea": "#1c365f", "seaDeep": "#081430", "seaFar": "#2c4771", "foam": "#5f7ea7", "glint": "#93b2dd" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 2e4a71a6 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 1f375fff 2c476fed 00000000 243d64ff 294269ff 00000000 264068ff 2b466fff 00000000 2a446bff 2a446bff 27416aff 304b74ff 2d4971ff 2a456cff 2a4369ff 2b466dff 2f4b72ff 2a4267ff 2a446bff 2f4970ff 2c476eff 2c466eff 2e4971ff 243c62ff 2a4369ff 2c4770ff 274066ff 2b466dff 213962ff 284065ff 1f3760ff 3c5985ff 2a4368ff 203962ff 2c476eff 2e486fff 203962ff 2d4971ff 314c72ff 233d67ff 2d4971ff 2c456aff 223b64ff 2a4369ff 2a4369ff 2d476eff 668bc1ff 274067ff 2b4469ff 668bc1ff 243b61ff 698ec4ff 2b466cff 294167ff 2d476dff 2a4369ff 294268ff 2d476dff 698ec4ff 274067ff 304a71ff 698ec4ff 2d486fff 6c90c5ff 698ec4ff 2a4369ff 466592ff 6a8fc5ff 2b446aff 2b4469ff 6a8fc4ff 2c476eff 294166ff 2e496fff 2a4369ff 2b4469ff 6c91c6ff 688dc3ff 6a8fc5ff 6f93c7ff 223a64ff 6a8fc5ff 678cc1ff 5b7dafff 6b90c6ff 304a6fff 6c91c7ff 6b90c5ff 6d92c7ff 6c91c7ff 6c90c6ff 6a8fc5ff 698ec4ff 6d92c7ff 6a8fc5ff 2a4268ff 6f93c8ff 7296caff 567ab4ff 7397caff 6084b7ff 4b70abff 355179ff 6a8fc5ff 6489c0ff 334e76ff 6c91c7ff 6489c0ff 6c91c6ff 6c91c7ff 6b90c6ff 314b72ff 6b90c6ff 36517aff 334e75ff 6c91c7ff 6b90c6ff 344e76ff 6c91c7ff 6b90c6ff 6b90c6ff 6c91c7ff 3e5b86ff 6c91c7ff 6c91c7ff 5a7caeff 6c91c7ff 6c91c7ff 6b90c6ff 6c91c7ff 6c91c7ff 6f93c8ff 6c91c7ff 6c91c7ff 6b90c6ff 6c91c7ff 698dc3ff 6c91c7ff 6c91c7ff 6b90c6ff 698ec5ff 6c91c7ff 6b90c6ff 416090ff 6589c1ff 6c91c7ff 6c91c7ff 6d92c8ff 6c91c7ff 6c91c7ff 6d92c8ff 6d92c8ff 698ec5ff 6d92c8ff 5474a5ff 6083b6ff 6d92c8ff 5576a8ff 6a8fc5ff 5b7dafff 46638fff 6d92c8ff 6d92c8ff 45638fff 698ec5ff 6d92c8ff 476692ff 6d92c8ff 6d92c8ff 6c91c7ff 6d92c8ff 6d92c8ff 486da9ff 6d92c8ff 6d92c8ff 6d92c8ff 6d92c8ff 6d92c8ff 6d92c8ff 6d92c8ff 6d92c8ff 6489c0ff 6d92c8ff 7094caff 6d92c8ff 6e93c8ff 779bceff 6d92c8ff 6d92c8ff 7398ccff 6d92c8ff 6d92c8ff 7498ccff 6d92c8ff 506f9eff 769acdff 6d92c8ff 51709eff 7498ccff 6d92c8ff 446293ff 7a9dcfff 4c6b9aff 4a6999ff 7498ccff 3b598bff 2e4d81ff 769acdff 345386ff 2d4b7eff 7599cdff" }, { "mean": [ 62.338, 79.458, 79.305, 176.954 ], "light": [ 0.92, 0.28, 0, 0.92, 0.7, 1035.307, 0 ], "tones": { "snowLit": "#f2f5f7", "snowHalf": "#dbe3ea", "snowShade": "#b3c2d0", "snowDeep": "#8fa3b6", "rockLit": "#8f98a2", "rockShade": "#5e6d7d", "grassLit": "#94a890", "grassShade": "#5f7d74", "woodLit": "#587079", "woodShade": "#2f4650", "iceLit": "#f2f5f7", "iceShade": "#b3c2d0", "waterLit": "#b9c5ce", "waterShade": "#5e6d7d", "far": "#b9c5ce", "mist": "#d5dde2", "townLit": "#7c8487", "townShade": "#5e6d7d", "sandLit": "#909597", "sandShade": "#6d7274", "seaShallow": "#869ba3", "sea": "#6d8590", "seaDeep": "#30454f", "seaFar": "#9babb1", "foam": "#bdc9ce", "glint": "#dfe4e2" }, "pixels": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 546972a6 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 586c76ff 566a73ed 00000000 536771ff 546872ff 00000000 566b74ff 576c75ff 00000000 4e636dff 51656fff 60737dff 536a6fff 546973ff 586c76ff 495e68ff 50656eff 556973ff 4b5f69ff 4c606aff 566a74ff 536871ff 51666fff 5b6e78ff 4b606aff 4d616bff 5e727bff 4c606aff 596d76ff 62757fff 475c66ff 60737cff 586c75ff 465b64ff 697c85ff 556a73ff 485e67ff 667982ff 596d76ff 4a5f68ff 71838cff 596e77ff 485d66ff 687a83ff 4f636dff 495e67ff 475d66ff 657b7eff 4e626cff 455a64ff 76908aff 485d67ff 708a84ff 50656eff 475c65ff 485d67ff 4e626cff 475c66ff 455a64ff 6d8880ff 4d626bff 495e68ff 6d8880ff 4f646eff 6f8a83ff 6d8880ff 485d67ff 576e71ff 6b877fff 465b65ff 465b65ff 6c877fff 4d626bff 465b65ff 405660ff 485d66ff 455a64ff 6a867eff 748e86ff 6d887fff 69857dff 3d545eff 6d887eff 6a867eff 4b6467ff 6a867dff 3e545eff 6a867bff 68847bff 69857eff 68847aff 67847bff 6a867eff 6d8880ff 67837bff 6c877fff 3d535cff 67837bff 68847cff 657e7aff 65827aff 5a7372ff 708b80ff 405761ff 6c877cff 6a7887ff 3d545dff 6a867bff 6c887eff 658179ff 668379ff 6b867cff 374d57ff 68847aff 3f5660ff 374d57ff 658278ff 68847bff 364d57ff 658278ff 658279ff 6b867cff 668378ff 496264ff 69857aff 658278ff 475f64ff 6a867aff 678379ff 687682ff 68847aff 668278ff 637a7cff 6a847bff 658278ff 6a867bff 658278ff 69857bff 6a7882ff 668278ff 69857bff 6b877bff 668378ff 69857bff 415861ff 6a867aff 68847aff 5a7470ff 69857aff 677680ff 678479ff 658278ff 648178ff 68857aff 688479ff 4e6868ff 445c62ff 648177ff 5f7b73ff 6d887cff 3d555cff 324953ff 69857aff 628076ff 374e57ff 6a867aff 658277ff 374e58ff 668378ff 688479ff 6a867bff 658277ff 688479ff 6f8a7dff 678378ff 638076ff 677c7cff 6a867aff 668378ff 667580ff 668378ff 67807aff 6b867aff 678378ff 617f75ff 648177ff 627f76ff 607e74ff 648177ff 658177ff 617f75ff 638076ff 658277ff 607e75ff 648177ff 314851ff 607e74ff 65747eff 2f4650ff 607e75ff 658277ff 334a54ff 607e74ff 2f4650ff 344b55ff 607e75ff 314851ff 364d56ff 607e74ff 364d57ff 354c55ff 607e75ff" } ]
 		}
 	]
 }

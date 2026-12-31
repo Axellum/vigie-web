@@ -7,7 +7,8 @@ import fr from './i18n/fr.js';
 import { mountainFall, type EndHour, type MountainEnds, type RadarNow } from './mountainEnds';
 import { between, momentOf, weatherOf, withFall, type SnowAbove } from './scene/light';
 import { altitudesSeen, readMountain, seenAt } from './scene/relief';
-import { APP_SCENES, SCENES } from './scene/scenes';
+import { MADE_UP_MOUNTAINS } from './scene/mountainKinds';
+import { SCENES } from './scene/scenes';
 import { mountainEndsFromApi } from './transform';
 import { skyLabel } from './weather';
 
@@ -133,7 +134,17 @@ const AREAS: Record<string, [footM: number, topM: number]> = {
 	'ski-tignes-val-d-isere-7747': [1559, 3446],
 	'ski-alpe-d-huez-grand-domaine-fd9f': [1121, 3303],
 	'ski-le-lioran-69b4': [1154, 1819],
-	'ski-la-bresse-hohneck-2812': [876, 1349]
+	'ski-la-bresse-hohneck-2812': [876, 1349],
+	'ski-la-plagne-6f35': [1208, 3055],
+	'ski-les-arcs-peisey-vallandry-5161': [1198, 3197],
+	'ski-val-thorens-c7bc': [886, 3226],
+	'ski-les-3-vallees-e0f4': [610, 3226],
+	'ski-les-deux-alpes-ec45': [1282, 3511],
+	'ski-serre-chevalier-3bc2': [1207, 2764],
+	'ski-font-romeu-pyrenees-2000-3859': [1717, 2216],
+	'ski-domaine-de-saint-lary-6f5e': [1596, 2471],
+	'ski-metabief-2915': [1014, 1422],
+	'ski-station-de-ski-de-super-besse-b8b6': [1281, 1829]
 };
 /**
  * The altitudes snow turns to rain at, to the metre, for which the village drawn has the snow of the summits while it rains at the
@@ -185,26 +196,26 @@ function figures() {
 		hours: TOPS.flatMap((top) => FEET.flatMap((foot) => ISOS.map((isoM) => figure(top, foot, isoM)))),
 		now: NOW.map(([radar, top, foot]) => figure(top, foot, 1540, radar)),
 		villages: VILLAGES.map(([villageM, top, foot, isoM, radar]) => figure(top, foot, isoM, radar, villageM)),
-		areas: APP_SCENES.flatMap(({ areas, village }) =>
+		areas: SCENES.flatMap(({ areas, villageM }) =>
 			areas.map((id) => {
 				const [footM, topM] = AREAS[id];
 				return {
 					id,
 					footM,
 					topM,
-					villageM: village.altitudeM,
-					snowedIn: snowedIn(AREAS[id], village.altitudeM)
+					villageM,
+					snowedIn: snowedIn(AREAS[id], villageM)
 				};
 			})
 		),
 		seen: Object.fromEntries(
-			APP_SCENES.map((s) => {
-				const raw = gunzipSync(readFileSync(new URL(`./scene/data/${s.file}.bin`, import.meta.url)));
+			Object.keys(MADE_UP_MOUNTAINS).map((kind) => {
+				const raw = gunzipSync(readFileSync(new URL(`./scene/kinds/${kind}.bin`, import.meta.url)));
 				const seen = altitudesSeen(
 					readMountain(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer)
 				);
 				return [
-					s.file,
+					kind,
 					[0, 800, 1234, 1540, 2000, 2450, 3100, 5000].map((m) => [m, round(seenAt(seen, m), 4)])
 				];
 			})

@@ -38,13 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -54,16 +48,14 @@ import fr.auxfilsdesidees.vigie.ui.board.SeaScene
 import fr.auxfilsdesidees.vigie.ui.board.fs
 import fr.auxfilsdesidees.vigie.ui.board.rememberMotionGate
 import fr.auxfilsdesidees.vigie.ui.board.sceneClock
-import fr.auxfilsdesidees.vigie.ui.scene.place.PLACES
-import fr.auxfilsdesidees.vigie.ui.scene.place.PlaceStage
 import java.util.zip.GZIPInputStream
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * A place drawn at the hour asked on a page [w] dp wide, with the credits of its relief and of its runs, and under them what the drawing
- * cannot show ([line]). [ask] null: what it needs is still being read, its room is kept. [hour]: the words of the hour, for a screen
+ * A place drawn at the hour asked on a page [w] dp wide, with the credit of its relief, and under it what the drawing cannot show
+ * ([line]). [ask] null: what it needs is still being read, its room is kept. [hour]: the words of the hour, for a screen
  * reader. A drawing that cannot be made tells its page ([onFailed]), which goes on without it ([rememberDrawn]).
  */
 @Composable
@@ -71,26 +63,15 @@ internal fun DrawnSceneView(place: DrawnPlace, ask: SceneAsk?, hour: String, lin
   val drawn = DrawnScenes.width(w)
   Column(Modifier.padding(start = ((w - drawn) / 2).dp).width(drawn.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
     ScenePicture(place, ask, DrawnScenes.aria(place, hour), drawn, drawn / DrawnScenes.ASPECT, pal, RoundedCornerShape(12.dp), onFailed)
-    DrawingCredit(place, ask?.snowFromM != null, pal)
+    DrawingCredit(place, pal)
     if (line != null) Text(line, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
   }
 }
 
-/** Who the drawing is from: its relief, and its runs where they are drawn, on the snow alone ([runs]). */
+/** Who the drawing is from. */
 @Composable
-internal fun DrawingCredit(place: DrawnPlace, runs: Boolean, pal: BoardPalette) {
-  Text(
-    buildAnnotatedString {
-      append(DrawnScenes.reliefCredit(place))
-      if (place is DrawnMountain && place.runs && runs) {
-        append(" · ")
-        withLink(LinkAnnotation.Url(DrawnScenes.RUNS_URL, TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline)))) { append(DrawnScenes.runsCredit()) }
-      }
-    },
-    color = pal.t4,
-    fontSize = fs(11f),
-    fontWeight = FontWeight.Medium,
-  )
+internal fun DrawingCredit(place: DrawnPlace, pal: BoardPalette) {
+  Text(DrawnScenes.reliefCredit(place), color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium)
 }
 
 /**
@@ -104,11 +85,7 @@ internal fun <T : DrawnPlace> rememberDrawn(place: T?): Pair<T?, () -> Unit> {
 }
 
 /** The scene of a place, read from the app's files. Long: never on the thread of the screen. */
-internal fun open(context: Context, place: DrawnPlace, cover: Boolean = false): Stage {
-  fun read(file: String) = GZIPInputStream(context.assets.open("scene/$file.bin")).use { it.readBytes() }
-  val measured = PLACES[place.file]
-  return if (measured != null) PlaceStage(measured, read("place/${place.file}")) else place.stage(read(place.file), cover)
-}
+internal fun open(context: Context, place: DrawnPlace): Stage = place.stage(GZIPInputStream(context.assets.open(place.asset)).use { it.readBytes() })
 
 /**
  * The picture itself. Its layers are painted out of the thread of the screen, an hour at a time, and not while it is off the screen;
@@ -119,7 +96,7 @@ internal fun open(context: Context, place: DrawnPlace, cover: Boolean = false): 
 @Composable
 internal fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Float, h: Float, pal: BoardPalette, shape: Shape, onFailed: () -> Unit, cover: Room? = null) {
   val context = LocalContext.current.applicationContext
-  val stage = remember(place) { lazy { open(context, place, cover != null) } }
+  val stage = remember(place) { lazy { open(context, place) } }
   // Compose may hold what a page remembered until the next one is drawn: the heaviest goes with the page.
   DisposableEffect(stage) { onDispose { if (stage.isInitialized()) stage.value.close() } }
   val (width, height) = DrawnScenes.pixels(w, LocalDensity.current.density, h)

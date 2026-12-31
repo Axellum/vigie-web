@@ -124,7 +124,7 @@ internal fun SeaCoverPage(
           if (tab == "plage" && table && ribbon != null) SeaScene.table(beach, ribbon.hours, index, w, offsetS, now, false)?.let { HoursTableView(it, pal, choose) }
           SeaTabBody(tab, beach, at, now, offsetS, ribbon, index, table, knots, w, false, pal, bells, { speeds = "${Units.wind.key}:${if (it) "kn" else "other"}" }, choose, SeaCover.more(beach, at, future, figures))
           Column {
-            if (place !is BeachOfKind) DrawingCredit(place, runs = false, pal)
+            if (place !is BeachOfKind) DrawingCredit(place, pal)
             SeaCredits(beach, tab, pal)
           }
         }

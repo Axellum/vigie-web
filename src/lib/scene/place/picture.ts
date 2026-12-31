@@ -1,7 +1,6 @@
 // A real place at an hour: the colours of the light and of the place, then what is painted once an hour, the ground and what stands on it.
 import {
 	COAST,
-	MOUNTAIN,
 	coloursAt,
 	type Moment,
 	type MountainColour,

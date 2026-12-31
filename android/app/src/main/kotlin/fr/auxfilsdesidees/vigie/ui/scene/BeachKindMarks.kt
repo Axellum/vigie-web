@@ -1,14 +1,10 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
-import kotlin.math.PI
-import kotlin.math.atan2
 import kotlin.math.ceil
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /*
  * How each made-up beach is drawn (the site's `beachKindStyles.ts`): what lies on its sand, stands on its shore and moves before the
@@ -211,103 +207,12 @@ private val TOWN_PARASOLS =
     )
   )
 
-// ------------------------------------------------------------------------------------------------------------ the coconut trees
-
-/** A leaf of a coconut tree: the way it goes, its length and its fall, as shares of the height. */
-private class Leaf(val way: Double, val long: Double, val drop: Double)
-
-/** Few, with sky between them. */
-private val LEAVES =
-  listOf(
-    Leaf(-2.95, 0.4, 0.3),
-    Leaf(-0.2, 0.42, 0.3),
-    Leaf(-3.35, 0.31, 0.34),
-    Leaf(0.2, 0.33, 0.34),
-    Leaf(-2.45, 0.39, 0.2),
-    Leaf(-0.72, 0.4, 0.2),
-    Leaf(-1.98, 0.3, 0.12),
-    Leaf(-1.2, 0.33, 0.12),
-  )
-
-private val NUTS = listOf(-0.02 to 0.018, 0.015 to 0.022, -0.002 to 0.032)
-
-private fun Pen.coconutTree(x: Double, y: Double, h: Double, lean: Double, colour: Int, pale: Int, wave: (Int, Double) -> Double) {
-  val top = x + lean * h
-  val crown = y - h
-  val thick = h * 0.017
-  fun axis(u: Double) = x + lean * h * u.pow(1.75)
-  fun half(u: Double) = thick * lerp(1.45, 0.62, u) + (if (u < 0.06) thick * 0.7 * (1 - u / 0.06) else 0.0)
-  fillStyle(colour)
-  beginPath()
-  for (i in 0..24) (i / 24.0).let { lineTo(axis(it) - half(it), y - h * it) }
-  for (i in 24 downTo 0) (i / 24.0).let { lineTo(axis(it) + half(it), y - h * it) }
-  closePath()
-  fill()
-  strokeStyle(alpha(mix(colour, pale, 0.6), 0.5))
-  lineWidth = h * 0.003
-  beginPath()
-  for (i in 1 until 30) {
-    val u = i / 30.0
-    val px = axis(u)
-    val py = y - h * u
-    val b = half(u)
-    moveTo(px - b, py)
-    quadraticCurveTo(px, py + b * 0.6, px + b, py)
-  }
-  stroke()
-  LEAVES.forEachIndexed { i, leaf ->
-    val a = leaf.way + 0.03 * wave(1, i * 0.13)
-    val l = leaf.long * h
-    val endX = top + cos(a) * l
-    val endY = crown + sin(a) * l * 0.62 + leaf.drop * l * 1.1
-    val bendX = top + cos(a) * l * 0.55
-    val bendY = crown + sin(a) * l * 0.9 - l * 0.16
-    fun ribX(u: Double) = (1 - u) * (1 - u) * top + 2 * u * (1 - u) * bendX + u * u * endX
-    fun ribY(u: Double) = (1 - u) * (1 - u) * crown + 2 * u * (1 - u) * bendY + u * u * endY
-    // Two rows of pointed leaflets, the upper one paler.
-    for (row in intArrayOf(1, -1)) {
-      fillStyle(mix(colour, pale, (if (row * cos(a) < 0) 0.72 else 0.3) * (if (i > 3) 1.0 else 0.75)))
-      beginPath()
-      for (q in 1 until 20) {
-        val u = q / 20.0
-        val px = ribX(u)
-        val py = ribY(u)
-        val nx = ribX(u + 0.045)
-        val ny = ribY(u + 0.045)
-        val leaflet = l * 0.27 * sin(PI * clamp(0.2 + 0.74 * u)).pow(0.7)
-        val b = atan2(ny - py, nx - px) + row * 0.72
-        val tipX = px + cos(b) * leaflet
-        val tipY = py + sin(b) * leaflet * 0.8 + leaflet * 0.3
-        moveTo(px, py)
-        quadraticCurveTo((px + tipX) / 2 + 1, (py + tipY) / 2 - leaflet * 0.12, tipX, tipY)
-        quadraticCurveTo((nx + tipX) / 2, (ny + tipY) / 2, nx, ny)
-      }
-      fill()
-    }
-    strokeStyle(mix(colour, pale, 0.4))
-    roundCaps()
-    lineWidth = h * 0.0065
-    trace(15) { q -> (q / 14.0).let { ribX(it) to ribY(it) } }
-  }
-  for ((dx, dy) in NUTS) disc(top + dx * h, crown + dy * h, h * 0.0155, mix(colour, ink(0x7a5a3a), 0.35))
-}
-
-private fun palms(g: Pen, spot: SandSpot, gust: Double, wave: (Int, Double) -> Double) {
-  val w = spot.look.w
-  val colour = mix(spot.tint(0x2c5a48, 0.6), spot.tones.near, 0.5)
-  val pale = mix(colour, ink(0x5fae6a), 0.75 * spot.day)
-  g.coconutTree(w * 0.035, 352.0, 172.0, 0.2, mix(colour, spot.tones.far, 0.14), pale, wave)
-  g.coconutTree(w * 0.06, 412.0, 292.0, 0.42, colour, pale, wave)
-  drawGrass(g, Blades(-8.0, w * 0.13, 46, 30.0, colour, seed = 6), gust, { 405.0 }, wave)
-}
-
 // ------------------------------------------------------------------------------------------------------------------- the styles
 
 internal val BEACH_KIND_STYLES: Map<BeachKind, BeachStyle> =
   mapOf(
-    BeachKind.SAND to BeachStyle(walker = Walker(0.46), onSand = DUNES_FENCE, near = ::dunesGrass),
-    BeachKind.CLIFF to BeachStyle(ground = ink(0xb9b4ab), walker = Walker(0.36), onSand = PEBBLES),
-    BeachKind.COVE to BeachStyle(walker = Walker(0.56), ashore = { g, spot, _ -> rocksInWater(g, spot) }, onSand = COVE_ROCKS),
-    BeachKind.TOWN to BeachStyle(walker = Walker(0.42), ashore = { g, spot, h -> seaFront(g, spot, h.light) }, onSand = TOWN_PARASOLS),
-    BeachKind.TROPICAL to BeachStyle(walker = Walker(0.6), near = ::palms),
+    BeachKind.SAND to BeachStyle(walker = 0.46, onSand = DUNES_FENCE, near = ::dunesGrass),
+    BeachKind.CLIFF to BeachStyle(ground = ink(0xb9b4ab), walker = 0.36, onSand = PEBBLES),
+    BeachKind.COVE to BeachStyle(walker = 0.56, ashore = { g, spot, _ -> rocksInWater(g, spot) }, onSand = COVE_ROCKS),
+    BeachKind.TOWN to BeachStyle(walker = 0.42, ashore = { g, spot, h -> seaFront(g, spot, h.light) }, onSand = TOWN_PARASOLS),
   )

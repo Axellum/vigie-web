@@ -1,10 +1,11 @@
 // Paints the land of a beach away from the page: up to a tenth of a second on a phone at each hour chosen.
 import { paintBeach, readBeach, type Beach } from './beachPaint';
+import type { MadeUpBeach } from './beachKinds';
 import type { LandHour } from './coast';
 import type { Layer } from './paint';
 
 export type CoastRequest =
-	| { kind: 'open'; file: ArrayBuffer; name: string }
+	| { kind: 'open'; file: ArrayBuffer; beach: MadeUpBeach }
 	| { kind: 'paint'; id: number; W: number; scale: number; hour: LandHour };
 export interface CoastAnswer {
 	id: number;
@@ -21,7 +22,7 @@ let beach: Beach | null = null;
 
 scope.onmessage = ({ data: r }) => {
 	if (r.kind === 'open') {
-		beach = readBeach(r.file, r.name);
+		beach = readBeach(r.file, r.beach);
 		return;
 	}
 	const layers = beach && paintBeach(beach, r.W, r.scale, r.hour);

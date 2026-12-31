@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { MADE_UP_BEACHES, beachKindOf, facing } from './beachKinds';
 import { BEACH_KIND_STYLES } from './beachKindStyles';
 import { readBeach } from './beachPaint';
-import { BEACH_STYLES } from './beachStyles';
 import { HORIZON, lookAt } from './coast';
 import {
 	MADE_UP_MOUNTAINS,
@@ -22,14 +21,11 @@ const file = (name: string) => {
 	return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
 };
 const MOUNTAINS = Object.keys(MADE_UP_MOUNTAINS) as MadeUpMountain[];
-/** The app still has a made-up beach for the tropics. */
-const BEACHES = [...MADE_UP_BEACHES, 'tropical'] as const;
 
 it('there is one file for each made-up kind, and no other', () => {
 	expect(readdirSync(DATA).filter((f) => f.endsWith('.bin'))).toEqual(
-		[...BEACHES, ...MOUNTAINS].map((k) => `${k}.bin`).sort()
+		[...MADE_UP_BEACHES, ...MOUNTAINS].map((k) => `${k}.bin`).sort()
 	);
-	for (const kind of Object.keys(BEACH_KIND_STYLES)) expect(BEACH_STYLES[kind]).toBeUndefined();
 });
 
 describe('the beach a bathing site is given', () => {
@@ -107,7 +103,7 @@ describe('the beach a bathing site is given', () => {
 		expect(facing({ lat: 44, lon: -1.3 })).toBe(280);
 		expect(facing({ lat: 50.7, lon: 1.6 })).toBe(280);
 	});
-	it.each(BEACHES)('%s: the sand comes to the eye, the sea to the horizon', (kind) => {
+	it.each(MADE_UP_BEACHES)('%s: the sand comes to the eye, the sea to the horizon', (kind) => {
 		const { coast, style } = readBeach(file(kind), kind);
 		expect(style).toBe(BEACH_KIND_STYLES[kind]);
 		for (const W of [640, 700]) {
@@ -119,8 +115,6 @@ describe('the beach a bathing site is given', () => {
 			}
 			expect(sand).toBeGreaterThan(5);
 		}
-		// Nothing one would look for on the spot.
-		expect(coast.lights).toEqual([]);
 	});
 });
 
@@ -161,8 +155,6 @@ describe('the mountain a ski area is given', () => {
 	it.each(MOUNTAINS)('%s: its file is read, and holds the altitudes its snow is brought to', (kind) => {
 		const m = readMountain(file(kind)),
 			own = MOUNTAIN_KINDS[kind];
-		expect(m.runs).toEqual([]);
-		expect(m.landmarks).toEqual([]);
 		expect(own.footM).toBeLessThan(m.highM);
 		// Snow at the top of the area only still whitens something.
 		expect(own.topM).toBeLessThan(m.highM);

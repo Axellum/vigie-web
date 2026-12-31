@@ -1,9 +1,8 @@
 // How each made-up beach is drawn (`beachKinds.ts`): what lies on its sand, stands on its shore and moves before the eye. No sign,
 // no church, no lighthouse: nothing one could look for on the spot. Heights and widths in the points of the scene.
 import type { MadeUpBeach } from './beachKinds';
-import type { BeachStyle } from './beachStyles';
 import { drawGrass, litOf, type LandHour } from './coast';
-import { boulder, parasolsAt, type SandSpot } from './landmarks';
+import { boulder, parasolsAt, type OnSand, type SandSpot } from './landmarks';
 import {
 	alpha,
 	chance,
@@ -22,6 +21,18 @@ import {
 } from './paint';
 
 type Wave = (turns: number, phase: number) => number;
+
+export interface BeachStyle {
+	/** Somebody on the sand, at this share of the width. */
+	walker: number;
+	/** The gravel or the stones of its foreground. */
+	ground?: string;
+	onSand?: OnSand;
+	/** Built or fallen on the shore, under the sand of the foreground: a sea front, rocks in the water. */
+	ashore?(g: Ink, spot: SandSpot, h: LandHour): void;
+	/** What the wind moves right before the eye. */
+	near?(g: Ink, spot: SandSpot, gust: number, wave: Wave): void;
+}
 
 /** A line through points worked out one by one. */
 function trace(g: Ink, count: number, at: (i: number) => readonly [number, number]) {
@@ -266,107 +277,11 @@ function seaFront(g: Ink, { look: { W }, T, tint }: SandSpot, { light }: LandHou
 	}
 }
 
-// --- the coconut trees
-
-/** The leaves of a coconut tree: the way each goes, its length and its fall, as shares of the height. Few, with sky between them. */
-const LEAVES = [
-	[-2.95, 0.4, 0.3],
-	[-0.2, 0.42, 0.3],
-	[-3.35, 0.31, 0.34],
-	[0.2, 0.33, 0.34],
-	[-2.45, 0.39, 0.2],
-	[-0.72, 0.4, 0.2],
-	[-1.98, 0.3, 0.12],
-	[-1.2, 0.33, 0.12]
-];
-function coconutTree(
-	g: Ink,
-	o: { x: number; y: number; h: number; lean: number; colour: string; pale: string },
-	wave: Wave
-) {
-	const { x, y, h, lean, colour, pale } = o,
-		top = x + lean * h,
-		crown = y - h,
-		thick = h * 0.017;
-	const axis = (u: number) => [x + lean * h * u ** 1.75, y - h * u] as const,
-		half = (u: number) => thick * lerp(1.45, 0.62, u) + (u < 0.06 ? thick * 0.7 * (1 - u / 0.06) : 0);
-	const steps = range(25).map((i) => i / 24);
-	polygon(
-		g,
-		[
-			...steps.map((u) => [axis(u)[0] - half(u), axis(u)[1]] as const),
-			...steps.toReversed().map((u) => [axis(u)[0] + half(u), axis(u)[1]] as const)
-		],
-		colour
-	);
-	g.strokeStyle = alpha(mix(colour, pale, 0.6), 0.5);
-	g.lineWidth = h * 0.003;
-	g.beginPath();
-	for (let i = 1; i < 30; i++) {
-		const [px, py] = axis(i / 30),
-			b = half(i / 30);
-		g.moveTo(px - b, py);
-		g.quadraticCurveTo(px, py + b * 0.6, px + b, py);
-	}
-	g.stroke();
-	LEAVES.forEach(([way, long, drop], i) => {
-		const a = way + 0.03 * wave(1, i * 0.13),
-			l = long * h,
-			end = [top + Math.cos(a) * l, crown + Math.sin(a) * l * 0.62 + drop * l * 1.1],
-			bend = [top + Math.cos(a) * l * 0.55, crown + Math.sin(a) * l * 0.9 - l * 0.16];
-		const rib = (u: number) =>
-			[
-				(1 - u) ** 2 * top + 2 * u * (1 - u) * bend[0] + u * u * end[0],
-				(1 - u) ** 2 * crown + 2 * u * (1 - u) * bend[1] + u * u * end[1]
-			] as const;
-		// Two rows of pointed leaflets, the upper one paler.
-		for (const row of [1, -1]) {
-			g.fillStyle = mix(colour, pale, (row * Math.cos(a) < 0 ? 0.72 : 0.3) * (i > 3 ? 1 : 0.75));
-			g.beginPath();
-			for (let q = 1; q < 20; q++) {
-				const u = q / 20,
-					[px, py] = rib(u),
-					[nx, ny] = rib(u + 0.045),
-					leaflet = l * 0.27 * Math.sin(Math.PI * clamp(0.2 + 0.74 * u)) ** 0.7,
-					b = Math.atan2(ny - py, nx - px) + row * 0.72,
-					tipX = px + Math.cos(b) * leaflet,
-					tipY = py + Math.sin(b) * leaflet * 0.8 + leaflet * 0.3;
-				g.moveTo(px, py);
-				g.quadraticCurveTo((px + tipX) / 2 + 1, (py + tipY) / 2 - leaflet * 0.12, tipX, tipY);
-				g.quadraticCurveTo((nx + tipX) / 2, (ny + tipY) / 2, nx, ny);
-			}
-			g.fill();
-		}
-		g.strokeStyle = mix(colour, pale, 0.4);
-		g.lineCap = 'round';
-		g.lineWidth = h * 0.0065;
-		trace(g, 15, (q) => rib(q / 14));
-	});
-	for (const [dx, dy] of [
-		[-0.02, 0.018],
-		[0.015, 0.022],
-		[-0.002, 0.032]
-	])
-		disc(g, top + dx * h, crown + dy * h, h * 0.0155, mix(colour, '#7a5a3a', 0.35));
-}
-function palms(g: Ink, { look: { W }, T, tint, day }: SandSpot, gust: number, wave: Wave) {
-	const colour = mix(tint('#2c5a48', 0.6), T.near, 0.5),
-		pale = mix(colour, '#5fae6a', 0.75 * day);
-	coconutTree(g, { x: W * 0.035, y: 352, h: 172, lean: 0.2, colour: mix(colour, T.far, 0.14), pale }, wave);
-	coconutTree(g, { x: W * 0.06, y: 412, h: 292, lean: 0.42, colour, pale }, wave);
-	drawGrass(
-		g,
-		{ gust, from: -8, to: W * 0.13, blades: 46, height: 30, colour, foot: () => 405, seed: 6 },
-		wave
-	);
-}
-
-/** The site shows a real beach in the tropics: that one is for the Android app only. */
-export const BEACH_KIND_STYLES: Record<MadeUpBeach | 'tropical', BeachStyle> = {
-	sand: { walker: { at: 0.46 }, onSand: { draw: dunesFence }, near: dunesGrass },
-	cliff: { ground: '#b9b4ab', walker: { at: 0.36 }, onSand: { draw: pebbles } },
+export const BEACH_KIND_STYLES: Record<MadeUpBeach, BeachStyle> = {
+	sand: { walker: 0.46, onSand: { draw: dunesFence }, near: dunesGrass },
+	cliff: { ground: '#b9b4ab', walker: 0.36, onSand: { draw: pebbles } },
 	cove: {
-		walker: { at: 0.56 },
+		walker: 0.56,
 		ashore: rocksInWater,
 		onSand: {
 			draw: (g, { look: { W }, tint }) =>
@@ -379,7 +294,7 @@ export const BEACH_KIND_STYLES: Record<MadeUpBeach | 'tropical', BeachStyle> = {
 		}
 	},
 	town: {
-		walker: { at: 0.42 },
+		walker: 0.42,
 		ashore: seaFront,
 		onSand: parasolsAt([
 			[0.67, 292, '#d9574a'],
@@ -389,6 +304,5 @@ export const BEACH_KIND_STYLES: Record<MadeUpBeach | 'tropical', BeachStyle> = {
 			[0.94, 346, '#d9574a'],
 			[0.79, 360, '#f6efe2']
 		])
-	},
-	tropical: { walker: { at: 0.6 }, near: palms }
+	}
 };

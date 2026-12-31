@@ -90,7 +90,7 @@ internal fun SkiCoverPage(
   val index = remember(reads.hours, now, chosen) { SeaBoard.ribbonIndex(MountainSection.ribbonHours(reads.hours, now), chosen) }
   val h = reads.hours[index]
   val future = index > 0
-  val villageM = (place as? DrawnMountain)?.village?.altitudeM
+  val villageM = (place as? DrawnMountain)?.villageM
   val fromM = DrawnScenes.snowFromM(snow, reads.snowBelow)
   val ask =
     if (reads.snowWaiting) null
@@ -137,7 +137,7 @@ internal fun SkiCoverPage(
           }
           MountainSectionView(area.id, footM, topM, reads.hours, off, reads.bulletin, snow, now, w, pal, waiting, cover = under)
           SkiRest(area, top, foot, any, reads.bulletin, onBulletin, now, w, pal, snow, reads.hours)
-          if (place !is MountainOfKind) DrawingCredit(place, runs = fromM != null, pal)
+          if (place !is MountainOfKind) DrawingCredit(place, pal)
         }
       }
     }

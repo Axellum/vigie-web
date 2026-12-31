@@ -1,5 +1,8 @@
 package fr.auxfilsdesidees.vigie.ui.scene.place
 
+import fr.auxfilsdesidees.vigie.LangRes
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnPlace
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.MOUNTAIN
 import fr.auxfilsdesidees.vigie.ui.scene.MountainColours
 import fr.auxfilsdesidees.vigie.ui.scene.SKY
@@ -74,6 +77,24 @@ class PlaceReferenceTest {
   }
 
   @Test
+  fun `the beaches and the mountains are named and found as on the site`() {
+    fun subjects(places: List<DrawnPlace>) = places.map { it.file to it.subject }
+    val english =
+      try {
+        LangRes.english()
+        subjects(DrawnScenes.BEACHES) + subjects(DrawnScenes.MOUNTAINS)
+      } finally {
+        LangRes.french()
+      }
+    val (beaches, mountains) = listOf("beaches", "mountains").map { key -> site.array(key).map { it.jsonObject } }
+    fun theirs(lang: String) = (beaches + mountains).map { it.getValue("file").jsonPrimitive.content to it.block("subject").getValue(lang).jsonPrimitive.content }
+    assertEquals(theirs("fr"), subjects(DrawnScenes.BEACHES) + subjects(DrawnScenes.MOUNTAINS))
+    assertEquals(theirs("en"), english)
+    assertEquals(mountains.map { m -> m.array("areas").map { it.jsonPrimitive.content } }, DrawnScenes.MOUNTAINS.map { it.areas })
+    assertEquals(mountains.map { it.getValue("villageM").jsonPrimitive.int }, DrawnScenes.MOUNTAINS.map { it.villageM })
+  }
+
+  @Test
   fun `the grain of the ground is the site's`() {
     for (case in site.array("flow")) case.numbers().let { (x, y, value) -> assertEquals("flow($x, $y)", value, flow(x, y), 1e-8) }
   }
@@ -116,7 +137,7 @@ class PlaceReferenceTest {
       val forest = forestOf(m, PLACES.getValue(name).leaf)
       val theirs = o.block("forest")
       assertEquals("$name: trees", theirs.getValue("count").jsonPrimitive.int, forest.size)
-      theirs.array("some").forEachIndexed { i, tree -> forest[i * 397].let { check("$name: tree ${i * 397}", tree.numbers(), it.x, it.y, it.tall, it.kind.toDouble(), it.metres) } }
+      theirs.array("some").forEachIndexed { i, tree -> forest[i * 1997].let { check("$name: tree ${i * 1997}", tree.numbers(), it.x, it.y, it.tall, it.kind.toDouble(), it.metres) } }
 
       val surf = Surf(m)
       val sea = o.block("surf")
@@ -144,13 +165,32 @@ class PlaceReferenceTest {
         val weather = SceneWeather.of(h.getValue("code").jsonPrimitive.int, h.number("mm"), h.number("windKmh"))
         val moment = momentOf(m.lat, m.lon, h.getValue("t").jsonPrimitive.long, 3600, weather)
         val tones = tonesOf(MountainColours(coloursAt(MOUNTAIN, moment)), moment, SkyColours(coloursAt(SKY, moment)), PLACES.getValue(name).tones)
-        assertEquals("$name: tones at hour $k", theirs.block("tones").mapValues { colour(it.value) }, Tone.entries.associate { nameOf(it) to tones[it] })
         val light = lightingOf(m, moment, tones, Shine(m, moment), h.getValue("snowFromM").jsonPrimitive.doubleOrNull.takeIf { !m.sea })
+        val pixels = ground.coloured(m, light)
+        // Nearly all are the same to a thousandth; a colour that falls on the half of a level is rounded one way or the other.
+        assertArrayEquals("$name: the mean colour at hour $k", theirs.getValue("mean").numbers(), mean(pixels), 0.2)
+        // The others by their mean only.
+        val some = theirs["pixels"] ?: return@forEachIndexed
+        assertEquals("$name: tones at hour $k", theirs.block("tones").mapValues { colour(it.value) }, Tone.entries.associate { nameOf(it) to tones[it] })
         // The two sides round sunrise and sunset to a few seconds of each other, which moves a low light a little.
         assertArrayEquals("$name: light at hour $k", theirs.getValue("light").numbers(), doubleArrayOf(light.right, light.sun, light.sunAboveM, light.haze, light.mist, light.shineX, light.shine), 0.05)
-        checkPixels("$name at hour $k", theirs.getValue("pixels").jsonPrimitive.content.split(' '), ground.coloured(m, light))
+        checkPixels("$name at hour $k", some.jsonPrimitive.content.split(' '), pixels)
       }
     }
+  }
+
+  /** The mean red, green, blue and opacity of a picture; what is not drawn has no colour on the site. */
+  private fun mean(pixels: IntArray): DoubleArray {
+    val sums = LongArray(4)
+    for (argb in pixels) {
+      val opacity = argb ushr 24
+      sums[3] += opacity.toLong()
+      if (opacity == 0) continue
+      sums[0] += red(argb).toLong()
+      sums[1] += green(argb).toLong()
+      sums[2] += blue(argb).toLong()
+    }
+    return DoubleArray(4) { sums[it].toDouble() / pixels.size }
   }
 
   /** One pixel in 211 of a picture, to a level of each channel. */

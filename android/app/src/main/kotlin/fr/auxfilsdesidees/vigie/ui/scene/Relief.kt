@@ -15,7 +15,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
@@ -24,17 +23,14 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /*
- * A real mountain as its village sees it, from the IGN's relief worked out beforehand (`assets/scene/`, the site's `relief.ts`):
- * planes from the nearest to the farthest, each with its ridge and, for every quarter of a degree, the altitude, the way the ground
- * faces, its distance and its forest. The snow, the light and the mist are laid here, for the hour asked: nothing of them is in the
- * file. Two steps, both without a canvas: the shape of the view, once for a size; then its colours, once an hour. Pure.
+ * A made-up mountain (the site's `relief.ts`), its relief worked out beforehand (`assets/scene/kinds/`): planes from the nearest to the
+ * farthest, each with its ridge and, for every quarter of a degree, the altitude, the way the ground faces, its distance and its forest.
+ * The snow, the light and the mist are laid here, for the hour asked: nothing of them is in the file. Two steps, both without a canvas:
+ * the shape of the view, once for a size; then its colours, once an hour. Pure.
  */
 
 /** The height the eye looks at, in points. */
 internal const val EYE_Y = 300.0
-
-/** A run seen from the village: its distance (m), then its points: to the right of the view, above the eye (points), altitude (m). */
-internal class Run(val distanceM: Double, val points: List<DoubleArray>)
 
 internal class Plane(
   val nearM: Int,
@@ -51,9 +47,6 @@ internal class Plane(
   val forest: FloatArray,
 )
 
-/** What stands on the mountain, where it is; [up]: degrees above the eye, [down]: those of the foot of a waterfall. */
-internal class Summit(val kind: String, val azimuth: Double, val up: Double, val down: Double)
-
 internal class Mountain(
   val lat: Double,
   val lon: Double,
@@ -66,8 +59,6 @@ internal class Mountain(
   val ridgeStep: Double,
   val faceStep: Double,
   val lowest: Double,
-  val runs: List<Run>,
-  val landmarks: List<Summit>,
   val planes: List<Plane>,
   /** How steep the ground must be to be bare rock on this mountain (the upward share of its slope). */
   val steep: Double,
@@ -132,16 +123,6 @@ internal fun readMountain(file: ByteArray): Mountain {
     ridgeStep = head.number("ridgeStep"),
     faceStep = head.number("faceStep"),
     lowest = head.number("lowest"),
-    runs =
-      (head["runs"] as? JsonArray).orEmpty().map { run ->
-        val (metres, points) = run.jsonArray
-        Run(metres.jsonPrimitive.double, points.jsonArray.map { p -> p.jsonArray.map { it.jsonPrimitive.double }.toDoubleArray() })
-      },
-    landmarks =
-      head.getValue("landmarks").jsonArray.map { it.jsonObject }.map { o ->
-        val up = o.number("up")
-        Summit(o.getValue("kind").jsonPrimitive.content, o.number("azimuth"), up, if ("down" in o) o.number("down") else up - 1)
-      },
     planes = planes,
     steep = if (slopes.isEmpty()) 0.6 else at(slopes.toFloatArray(), 0.2),
     lowM = at(altitudes.toFloatArray(), 0.05),
@@ -192,17 +173,6 @@ internal class AltitudesSeen(m: Mountain) {
       else -> lerp(degrees[i - 1], degrees[i], (altitude - metres[i - 1]) / (metres[i] - metres[i - 1]))
     }
   }
-}
-
-/** The height, in the scene, of the highest ridge at an abscissa. */
-internal fun ridgeAt(m: Mountain, w: Double, x: Double): Double {
-  val a = m.azimuth + (x - w / 2) / m.pxPerDeg
-  var top = -90.0
-  for (p in m.planes) {
-    val i = ((a - m.from) / m.ridgeStep).roundToInt() - p.first
-    if (i in p.ridge.indices) top = max(top, p.ridge[i].toDouble())
-  }
-  return EYE_Y - top * m.pxPerDeg
 }
 
 // ------------------------------------------------------------------- the two loops below go through every pixel: plain numbers

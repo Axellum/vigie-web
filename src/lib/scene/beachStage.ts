@@ -1,23 +1,11 @@
-// A made-up beach on the screen, for the sites of a coast without a view of its own: the sea that comes in and breaks, painted again in each frame; the land and what stands on the sand,
-// painted once an hour; the grass, the gulls, the flash of the lighthouses over them.
+// A made-up beach on the screen, for the sites of a coast without a view of its own: the sea that comes in and breaks, painted again in
+// each frame; the land and what stands on the sand, painted once an hour; the grass and the gulls over them.
 import { paintBeach, readBeach, spotOf, type Beach } from './beachPaint';
-import {
-	HORIZON,
-	PX_PER_DEG,
-	drawGrass,
-	drawGulls,
-	drawLamps,
-	lookAt,
-	tonesOf,
-	towersOf,
-	type LandHour,
-	type Look,
-	type Tower
-} from './coast';
+import { HORIZON, PX_PER_DEG, drawGulls, lookAt, tonesOf, type LandHour, type Look } from './coast';
 import type { CoastAnswer, CoastRequest } from './coastWorker';
 import { Helper } from './helper';
 import { COAST, coloursAt, type CoastColours, type Moment } from './light';
-import { HEIGHT, alpha, clamp, fall, lerp, mix, smooth, type Layer } from './paint';
+import { HEIGHT, alpha, clamp, fall, lerp, smooth, type Layer } from './paint';
 import type { BeachAsk } from './play';
 import { ScenePlayer, readFile, type Hour, type HourAsk, type Shown, type Stage, type Told } from './player';
 import { drawBackwash, drawShine, drawSwell, drawWater, type SeaHour } from './sea';
@@ -42,15 +30,15 @@ class BeachStage implements Stage<BeachAsk, Colour> {
 	readonly #beach: Beach;
 	readonly #helper: Helper<Omit<Extract<CoastRequest, { kind: 'paint' }>, 'id'>, CoastAnswer>;
 	/** The beach at the width it was last drawn at. */
-	#at: { look: Look; towers: Tower[] } | null = null;
+	#at: Look | null = null;
 	/** How many waves have come since the page opened, and when the last frame was: their period may change, they never jump. */
 	#turn = 0.35;
 	#last = 0;
 
 	/** `under`: the place whose sky is over it, and where its sea is. */
-	constructor(name: string, file: ArrayBuffer, under: Pick<View, 'lat' | 'lon' | 'azimuth'>) {
-		this.#beach = readBeach(file, name);
-		this.seed = [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
+	constructor(beach: MadeUpBeach, file: ArrayBuffer, under: Pick<View, 'lat' | 'lon' | 'azimuth'>) {
+		this.#beach = readBeach(file, beach);
+		this.seed = [...beach].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
 		this.view = {
 			...under,
 			pxPerDeg: PX_PER_DEG,
@@ -60,16 +48,12 @@ class BeachStage implements Stage<BeachAsk, Colour> {
 		};
 		this.#helper = new Helper(
 			() => new Worker(new URL('./coastWorker.ts', import.meta.url), { type: 'module' }),
-			{ kind: 'open', file, name } satisfies CoastRequest
+			{ kind: 'open', file, beach } satisfies CoastRequest
 		);
 	}
 
 	#lookAt(W: number) {
-		if (this.#at?.look.W !== W) {
-			const { coast, style } = this.#beach,
-				look = lookAt(coast, W);
-			this.#at = { look, towers: towersOf(coast, look, style) };
-		}
+		if (this.#at?.W !== W) this.#at = lookAt(this.#beach.coast, W);
 		return this.#at;
 	}
 
@@ -94,7 +78,7 @@ class BeachStage implements Stage<BeachAsk, Colour> {
 		const { g, W, sky, moment, gust, seconds } = frame,
 			{ light, weather } = moment,
 			{ coast, style } = this.#beach,
-			{ look, towers } = this.#lookAt(W),
+			look = this.#lookAt(W),
 			T = tonesOf(coast, sky, colours, light),
 			hour: LandHour = { light, weather, month: monthOf(to), T };
 		const between = (k: 'waveM' | 'periodS') => lerp(from[k] ?? CALM[k], to[k] ?? CALM[k], share);
@@ -123,50 +107,7 @@ class BeachStage implements Stage<BeachAsk, Colour> {
 			]);
 			g.fillRect(0, 0, W, HEIGHT);
 		}
-		drawLamps(g, towers, hour, (turn) => clamp(1.6 * moved(2, turn) - 0.6));
-		if (style.moving && !style.moving.hidden(weather, light.night))
-			style.moving.draw(g, spotOf(coast, look, hour), moved);
 		lay(1, true);
-		if (style.grass) {
-			const colour = mix(mix(T.near, T.sand, 0.1), '#8a8f4a', 0.3 * light.day),
-				foot = (x: number) => 404 - 14 * smooth(W * 0.66, W, x);
-			const grass = { gust, foot };
-			if (look.shore(W * 0.9) < 385) {
-				drawGrass(
-					g,
-					{
-						...grass,
-						from: W * 0.66,
-						to: W + 8,
-						blades: Math.round(W / 7),
-						height: 50,
-						colour: mix(colour, T.sand, 0.35),
-						seed: 5
-					},
-					moved
-				);
-				drawGrass(
-					g,
-					{ ...grass, from: W * 0.76, to: W + 8, blades: Math.round(W / 8), height: 62, colour, seed: 7 },
-					moved
-				);
-			}
-			if (look.shore(W * 0.05) < 385)
-				drawGrass(
-					g,
-					{
-						gust,
-						foot: () => 405,
-						from: -8,
-						to: W * 0.16,
-						blades: Math.round(W / 14),
-						height: 38,
-						colour,
-						seed: 6
-					},
-					moved
-				);
-		}
 		style.near?.(g, spotOf(coast, look, hour), gust, moved);
 		if (!weather.rain && !weather.snow && !weather.fog && light.night < 0.5) drawGulls(g, W, T.near, moved);
 	}

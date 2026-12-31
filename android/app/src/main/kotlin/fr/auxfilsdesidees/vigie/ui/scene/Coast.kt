@@ -1,10 +1,8 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
@@ -24,8 +22,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /*
- * The land of a beach as it is seen from its sand (the site's `coast.ts`): silhouettes worked out beforehand from the relief, the
- * roofs and the trees, one file per beach (`assets/scene/`), from the horizon to the feet. Here they become a picture: what is far
+ * The land of a made-up beach as it is seen from its sand (the site's `coast.ts`): silhouettes worked out beforehand, one file per beach
+ * (`assets/scene/kinds/`), from the horizon to the feet. Here they become a picture: what is far
  * goes pale in the mist, what is near keeps its colours. Heights and widths in the points of the scene (400 high).
  */
 
@@ -67,9 +65,6 @@ internal class Outline(val first: Int, val top: DoubleArray, val base: DoubleArr
 /** The silhouettes between two distances (m). */
 internal class Band(val fromM: Double, val toM: Double, val outlines: List<Outline>)
 
-/** A lighthouse: where it stands, how far (m), and the altitude of its light (m; -1000 when it is not known). */
-internal class Lighthouse(val azimuth: Double, val metres: Double, val lightM: Double)
-
 /** What the file of a beach holds. */
 internal class Coast(
   val lat: Double,
@@ -83,7 +78,7 @@ internal class Coast(
   /** How much the heights are stretched, close to and far away: the eye makes more of a far mountain than a photo does. */
   val stretchNear: Double,
   val stretchFar: Double,
-  /** The mean colour of its sand; of its rock and its water where it is worth telling. */
+  /** The colour of its sand; of its rock and its water where it is worth telling. */
   val sand: Int?,
   val rock: Int?,
   val water: Int?,
@@ -94,42 +89,34 @@ internal class Coast(
   /** For each column, the height of the edge of the land in front, and whether it is water that stands there. */
   val edge: IntArray,
   val wet: String,
-  /** Metres east and north of the point of the beach, where the eye stands. */
-  val originEast: Double,
-  val originNorth: Double,
-  val lights: List<Lighthouse>,
   /** From the nearest to the farthest. */
   val bands: List<Band>,
 )
 
-/** Reads the file of a beach, once unzipped; [style] has colours truer than the mean ones of the file. */
-internal fun readCoast(file: ByteArray, style: BeachStyle, turn: Double = 0.0): Coast {
+/** Reads the file of a beach, once unzipped. */
+internal fun readCoast(file: ByteArray): Coast {
   val o = Json.parseToJsonElement(file.decodeToString()).jsonObject
   fun JsonElement.numbers() = jsonArray.map { it.jsonPrimitive.double }
   fun JsonElement.ints() = jsonArray.let { a -> IntArray(a.size) { a[it].jsonPrimitive.int } }
   fun number(key: String) = o.getValue(key).jsonPrimitive.double
   fun colour(key: String) = o[key]?.jsonPrimitive?.content?.let { ink(it.removePrefix("#").toInt(16)) }
   val (stretchNear, stretchFar) = o.getValue("stretch").numbers()
-  val (east, north) = o.getValue("origin").numbers()
   return Coast(
     lat = number("lat"),
     lon = number("lon"),
     cove = o.getValue("cove").jsonPrimitive.boolean,
     eyeM = number("eyeM"),
-    azimuth = number("azimuth") + turn,
+    azimuth = number("azimuth"),
     stretchNear = stretchNear,
     stretchFar = stretchFar,
-    sand = style.sand ?: colour("sand"),
-    rock = style.rock ?: colour("rock"),
-    water = style.water ?: colour("water"),
+    sand = colour("sand"),
+    rock = colour("rock"),
+    water = colour("water"),
     first = number("first"),
     step = number("step"),
     unit = number("unit"),
     edge = o.getValue("edge").ints(),
     wet = o.getValue("wet").jsonPrimitive.content,
-    originEast = east,
-    originNorth = north,
-    lights = o.getValue("lights").jsonArray.map { light -> light.numbers().let { (azimuth, metres, lightM) -> Lighthouse(azimuth, metres, lightM) } },
     bands =
       o.getValue("bands").jsonArray.map { band ->
         val (from, to, outlines) = band.jsonArray
@@ -237,42 +224,6 @@ internal fun litOf(l: Light): Double = maxOf(l.night, l.gold * 0.75, l.grey * 0.
 /** 1 at one's feet, 0 on the horizon. */
 internal fun closeness(metres: Double): Double = clamp(1 - log10(metres / 60) / 3.1).pow(1.3)
 
-/** What a landmark needs to be drawn at its place. */
-internal class Spot(
-  val x: Double,
-  /** Points in a metre: across, then up. */
-  val perM: Double,
-  val perMUp: Double,
-  /** The height in the drawing of an altitude (m). */
-  val y: (Double) -> Double,
-  /** A colour of its own seen through the air there and in the light of the moment: the colour (`0xrrggbb`), then how much of it shows. */
-  val tint: (Int, Double) -> Int,
-  /** What stands there without a colour of its own. */
-  val tone: Int,
-  val tones: Tones,
-  /** How much the lamps are lit. */
-  val lit: Double,
-  /** The top of the land that stands at its distance, where it stands; null when there is none. */
-  val crest: () -> Double?,
-)
-
-/** Where a landmark stands. */
-internal sealed interface Place {
-  /** In metres east and north of the beach. */
-  class Metres(val east: Double, val north: Double) : Place
-
-  class Toward(val azimuth: Double, val metres: Double) : Place
-
-  /** At a lighthouse of the file. */
-  class Light(val index: Int) : Place
-}
-
-/**
- * A landmark drawn by hand. [before]: in front of what stands farther than this (m), when it is not its own distance. [away]: gone in
- * this weather, at night: a sail.
- */
-internal class Landmark(val at: Place, val before: Double? = null, val away: (LandHour) -> Boolean = { false }, val draw: (Pen, Spot) -> Unit)
-
 /** [month]: 1 to 12, nobody opens a parasol in December. */
 internal class LandHour(val light: Light, val weather: SceneWeather, val month: Int, val tones: Tones)
 
@@ -303,19 +254,10 @@ private fun sightOf(w: SceneWeather): Double =
     else -> if (w.cloud > 0.7) 60_000.0 else 1e9
   }
 
-/** The land, from the farthest to the nearest, with its landmarks between them. */
-internal fun drawLand(g: Pen, c: Coast, look: Look, style: BeachStyle, h: LandHour) = LandDrawing(g, c, look, style, h).draw()
+/** The land, from the farthest to the nearest. */
+internal fun drawLand(g: Pen, c: Coast, look: Look, h: LandHour) = LandDrawing(g, c, look, h).draw()
 
-/** The top of the land that stands at a distance, in a direction: its height in the drawing; null when there is none. */
-internal fun crestAt(c: Coast, look: Look, azimuth: Double, metres: Double): Double? {
-  val column = ((look.azimuthAt(look.x(azimuth)) - c.first) / c.step).roundToInt()
-  return c.bands
-    .filter { metres >= it.fromM && metres < it.toM }
-    .flatMap { band -> band.outlines.mapNotNull { o -> o.top.getOrNull(column - o.first)?.let { look.y(it / c.unit, look.stretch(band.fromM)) } } }
-    .minOrNull()
-}
-
-private class LandDrawing(val g: Pen, val c: Coast, val look: Look, val style: BeachStyle, val h: LandHour) {
+private class LandDrawing(val g: Pen, val c: Coast, val look: Look, val h: LandHour) {
   val w = look.w
   val tones = h.tones
   val grey = h.light.grey
@@ -338,50 +280,8 @@ private class LandDrawing(val g: Pen, val c: Coast, val look: Look, val style: B
   }
 
   fun draw() {
-    class Waiting(val mark: Landmark, val azimuth: Double, val metres: Double)
-    var waiting =
-      style.landmarks
-        .filterNot { it.away(h) }
-        .map {
-          when (val at = it.at) {
-            is Place.Light -> c.lights[at.index].let { light -> Waiting(it, light.azimuth, light.metres) }
-            is Place.Toward -> Waiting(it, at.azimuth, at.metres)
-            is Place.Metres -> {
-              val east = at.east - c.originEast
-              val north = at.north - c.originNorth
-              Waiting(it, atan2(east, north) * 360 / TAU, hypot(east, north))
-            }
-          }
-        }
-    // The landmarks that stand farther than this go under what comes next.
-    fun place(metres: Double) {
-      val (now, later) = waiting.partition { (it.mark.before ?: it.metres) >= metres }
-      waiting = later
-      for (o in now) {
-        val v = look.stretch(o.metres)
-        val tone = toneAt(closeness(o.metres))
-        val perM = PX_PER_DEG * DEG / o.metres
-        val spot =
-          Spot(
-            x = look.x(o.azimuth),
-            perM = perM,
-            perMUp = perM * v,
-            y = { altitudeM -> look.y((altitudeM - c.eyeM) / o.metres * DEG, v) },
-            tint = { rgb, share -> mix(tone, ink(rgb), share * (0.25 + 0.75 * dayShare) * (1 - 0.35 * grey)) },
-            tone = tone,
-            tones = tones,
-            lit = lit,
-            crest = { crestAt(c, look, o.azimuth, o.metres) },
-          )
-        g.save()
-        g.globalAlpha = seen(o.metres)
-        o.mark.draw(g, spot)
-        g.restore()
-      }
-    }
     var grounded = false
     for (band in c.bands.asReversed()) {
-      place(band.toM)
       if (band.fromM < 170 && !grounded) {
         grounded = true
         ground()
@@ -389,7 +289,6 @@ private class LandDrawing(val g: Pen, val c: Coast, val look: Look, val style: B
       for (outline in band.outlines) OutlineDrawing(this, outline, band.fromM).draw()
     }
     if (!grounded) ground()
-    place(0.0)
   }
 
   /** The ground of the foreground: the sea never shows through on the side of the land. */
@@ -433,9 +332,6 @@ private class OutlineDrawing(val land: LandDrawing, val o: Outline, val fromM: D
   val middleM = o.metres[o.metres.size shr 1]
   val near = closeness(middleM)
 
-  /** The landmarks of the beach are the houses close by. */
-  val houses = !(land.style.bareNearby && fromM < 300)
-
   /** Points in a metre up, at the middle of the outline. */
   val perM = PX_PER_DEG * DEG / middleM * v
 
@@ -477,12 +373,9 @@ private class OutlineDrawing(val land: LandDrawing, val o: Outline, val fromM: D
       val j = endOf(k)
       if (uniform || fromM >= 16_000 || kind == Kind.GROUND || kind == Kind.WATER) return@forEachIndexed
       if ((kind == Kind.BARE || kind == Kind.SAND || kind == Kind.GRASS) && heightM > 3) return@forEachIndexed
-      if (kind == Kind.BUILDING && !houses) return@forEachIndexed
       val leaves = if (kind == Kind.CONIFER || kind == Kind.LEAFY) 1.0 else if (kind == Kind.SHRUB) 0.4 else 0.0
       val deep = leaves * clamp(heightM, 4.0, 24.0) * perM
-      val town = land.style.town.takeIf { kind == Kind.BUILDING && perM > 0.12 }
       if (deep > 0) cap(i, j, deep, land.tint(kind, nearAt((i + j) / 2.0)))
-      else if (town != null) roofs(town, i, j)
       else if (kind == Kind.BUILDING) {
         val foot = { m: Int ->
           var sum = 0.0
@@ -499,8 +392,7 @@ private class OutlineDrawing(val land: LandDrawing, val o: Outline, val fromM: D
     o.stretches.forEachIndexed { k, (i, kind, heightM) ->
       val j = endOf(k)
       if ((kind == Kind.CONIFER || kind == Kind.LEAFY) && perM > 0.22) crowns(i, j, kind, heightM)
-      // The houses of a town have their windows with their walls.
-      if (kind == Kind.BUILDING && houses && land.style.town == null && perM > 0.3 && (j - i) * dx > 2) windows(i, j, walls[i] ?: ::yBase)
+      if (kind == Kind.BUILDING && perM > 0.3 && (j - i) * dx > 2) windows(i, j, walls[i] ?: ::yBase)
     }
     if (fromM < 3000) foot(if (mostlyRock) Kind.ROCK else Kind.GREEN)
     g.restore()
@@ -596,44 +488,6 @@ private class OutlineDrawing(val land: LandDrawing, val o: Outline, val fromM: D
     }
   }
 
-  /** The stretch cut into houses: a wall of its own for each, with its windows, and a roof inside the outline of the relief. */
-  private fun roofs(town: Town, i: Int, j: Int) {
-    val next = Seeded(i * 11 + fromM.toInt())
-    val wide = clamp(PX_PER_DEG * DEG / middleM * 13, 5.0, 30.0)
-    val rise = clamp(town.roofM * perM, 1.6, 15.0)
-    val shown = (0.22 + 0.78 * land.dayShare) * (1 - 0.35 * land.grey) * (1 - 0.6 * (1 - near).pow(2))
-    fun own(colours: List<Int>, share: Double) = mix(land.toneAt(near), ink(colours[min(colours.size - 1, floor(next() * colours.size).toInt())]), share * shown)
-    var at = x(i)
-    while (at < x(j) - 2) {
-      val end = min(x(j), at + wide * (0.65 + 0.8 * next()))
-      val column = (((at + end) / 2 - x0) / dx).roundToInt().coerceIn(i, j)
-      val top = yTop(column)
-      val low = max(yBase(column), top + rise + 2)
-      g.fillStyle(own(town.walls, 0.8))
-      g.fillRect(at, top + rise, end - at + 0.3, low - top - rise)
-      val storey = clamp(perM * 3, 4.6, 9.0)
-      var sill = top + rise + 2
-      while (sill + storey * 0.55 < low - 1) {
-        var pane = at + 1.8
-        while (pane + 2 < end - 1) {
-          val on = land.lit > 0.15 && next() < 0.34 * land.lit + 0.05
-          g.fillStyle(if (on) land.tones.window else alpha(land.tones.near, 0.34 * near + 0.14))
-          g.fillRect(pane, sill, 2.0, storey * 0.55)
-          pane += 4.6
-        }
-        sill += storey
-      }
-      val slope = min(rise * 0.7, (end - at) / 2.4)
-      g.fillStyle(own(town.roofs, 0.85))
-      g.polygon(at - 0.5, top + rise + 0.4, at + slope, top, end - slope, top, end + 0.5, top + rise + 0.4)
-      if (town.chimneys && end - at > 5) {
-        g.fillRect(at + slope, top - rise * 0.45, 1.6, rise * 0.55)
-        g.fillRect(end - slope - 1.6, top - rise * 0.45, 1.6, rise * 0.55)
-      }
-      at = end
-    }
-  }
-
   private fun windows(i: Int, j: Int, foot: (Int) -> Double) {
     val wide = max(3.1, 4.2 * perM)
     val high = max(3.3, 3.1 * perM)
@@ -697,91 +551,11 @@ private class OutlineDrawing(val land: LandDrawing, val o: Outline, val fromM: D
   }
 }
 
-// ------------------------------------------------------------------------------------------------------- the lighthouses
-
-/** A lighthouse where it stands: its foot and its top. */
-internal class Tower(
-  val x: Double,
-  val foot: Double,
-  val top: Double,
-  val metres: Double,
-  /** Its place in the turn of its light, so that two of them never flash together. */
-  val turn: Double,
-)
-
-/** Those the land does not hide, without those the landmarks of the beach have ([BeachStyle.ownLights]). */
-internal fun towersOf(c: Coast, look: Look, style: BeachStyle): List<Tower> =
-  c.lights.mapIndexedNotNull { i, light ->
-    val metres = light.metres
-    val x = look.x(light.azimuth)
-    if (x < -20 || x > look.w + 20 || i in style.ownLights) return@mapIndexedNotNull null
-    val column = ((light.azimuth - c.first) / c.step).roundToInt()
-    val v = look.stretch(metres)
-    var foot = 0.0
-    var hidden = 0.0
-    for (band in c.bands) for (o in band.outlines) {
-      if (column - o.first !in o.top.indices) continue
-      val y = look.y(o.top[column - o.first] / c.unit, look.stretch(band.fromM))
-      if (hidden == 0.0 && band.toM < metres * 0.8 && y < HORIZON - 4) hidden = y
-      if (metres >= band.fromM * 0.85 && metres < band.toM * 1.1) foot = if (foot != 0.0) min(foot, y) else y
-    }
-    if (foot == 0.0) foot = HORIZON
-    val perM = PX_PER_DEG * DEG * v / metres
-    // The light by its altitude, the roundness of the Earth taken off; else a tower of 22 m.
-    val lamp = if (light.lightM > 0) look.y((light.lightM - c.eyeM - metres.pow(2) / 1.465e7) / metres * DEG, v) else null
-    val top = foot - clamp(if (lamp == null) 22 * perM else max(foot - lamp, 9 * perM), 6.0, 70.0)
-    if (hidden != 0.0 && hidden < top) null else Tower(x, foot, top, metres, i * 0.37)
-  }
-
-/** How far a lighthouse is seen (m). */
-private fun lightSeen(w: SceneWeather) = if (w.fog) 2500.0 else if (w.rain > 0 || w.snow > 0) 9000.0 else 35_000.0
-
-internal fun drawTowers(g: Pen, towers: List<Tower>, h: LandHour) {
-  val t = h.tones
-  for (o in towers) {
-    if (o.metres > min(7000.0, lightSeen(h.weather))) continue
-    val near = closeness(o.metres)
-    val height = o.foot - o.top
-    val half = clamp(height * 0.13, 1.0, 5.0)
-    g.fillStyle(mix(mix(t.far, t.near, near), WHITE, 0.62 * (1 - h.light.night * 0.8)))
-    g.polygon(o.x - half * 1.25, o.foot + 2, o.x - half * 0.8, o.top + height * 0.16, o.x + half * 0.8, o.top + height * 0.16, o.x + half * 1.25, o.foot + 2)
-    g.fillStyle(mix(t.far, t.near, clamp(near + 0.25)))
-    g.fillRect(o.x - half * 1.1, o.top + height * 0.12, half * 2.2, max(0.8, height * 0.045))
-    g.fillRect(o.x - half * 0.55, o.top, half * 1.1, height * 0.13)
-  }
-}
-
-/** Their light at night, which comes and goes. [flash]: 0 to 1 for a place in the turn. */
-internal fun drawLamps(g: Pen, towers: List<Tower>, h: LandHour, flash: (Double) -> Double) {
-  if (h.light.night <= 0.4) return
-  for (o in towers) {
-    if (o.metres > lightSeen(h.weather)) continue
-    val now = flash(o.turn)
-    g.glow(o.x, o.top + 1, 9 + 34 * now, h.tones.window, 0.35 + 0.6 * now)
-    g.disc(o.x, o.top + 1, 1.1, ink(0xfff6d8))
-  }
-}
-
 // ------------------------------------------------------------------------------------------------------ what lives there
 
-/** Where somebody may stand, shares of the width: the right of the drawing first. */
-private val STANDS = doubleArrayOf(0.72, 0.62, 0.5, 0.8, 0.38, 0.28, 0.88)
-
 /** Someone of 1.75 m on the sand, at the size the distance gives: what the waves are measured by. */
-internal fun drawWalker(g: Pen, look: Look, c: Coast, t: Tones, walker: Walker) {
-  var share = walker.at
-  if (share == null) {
-    // Where the dry sand is the deepest.
-    var deepest = -1.0
-    for (at in STANDS) {
-      val deep = 388 - look.shore(look.w * at)
-      if (deep > 13 && deep > deepest + 20) {
-        deepest = deep
-        share = at
-      }
-    }
-  }
-  val x = look.w * (share ?: return)
+internal fun drawWalker(g: Pen, look: Look, c: Coast, t: Tones, at: Double) {
+  val x = look.w * at
   val y = clamp(look.shore(x) + 17, 300.0, 392.0)
   val size = (y - HORIZON) / c.eyeM * 1.75 / 29
   val dark = mix(t.near, t.sand, 0.04)
@@ -803,14 +577,6 @@ internal fun drawWalker(g: Pen, look: Look, c: Coast, t: Tones, walker: Walker) 
   g.lineTo(0.8, -20.0)
   g.stroke()
   g.disc(1.4, -26.5, 2.9, dark)
-  if (walker.board) {
-    g.save()
-    g.translate(2.0, -15.5)
-    g.rotate(-0.1)
-    g.fillStyle(mix(dark, WHITE, 0.25))
-    g.ellipse(0.0, 0.0, 15.5, 2.6)
-    g.restore()
-  }
   g.fillStyle(alpha(dark, 0.25))
   g.ellipse(-1.0, 1.5, 11.0, 1.6)
   g.restore()

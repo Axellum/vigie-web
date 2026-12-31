@@ -201,7 +201,7 @@ internal object GoBlock {
     val at = GoMountain.shownAt(b, high?.hours.orEmpty(), low?.hours.orEmpty(), now)
     val still =
       DrawnScenes.mountainOf(area.id)?.let { m ->
-        val weather = DrawnScenes.mountainShown(b.answer, high, low, area.footM, area.topM, m.village.altitudeM, at, now, GoOrNot.darkAt(live, at))
+        val weather = DrawnScenes.mountainShown(b.answer, high, low, area.footM, area.topM, m.villageM, at, now, GoOrNot.darkAt(live, at))
         Still(m, SceneAsk(at + 1800, offsetS, weather, snowFromM = snowFromM))
       }
     return Card(area.name, b.answer, beach = b, still = still, offsetS = offsetS, area = followed)

@@ -19,37 +19,39 @@ import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.MountainSection
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaScene
+import fr.auxfilsdesidees.vigie.ui.scene.place.PLACES
+import fr.auxfilsdesidees.vigie.ui.scene.place.PlaceStage
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** A place the app draws: its file in `assets/scene/`, and what is seen there. */
+/**
+ * A place the app draws, and what is seen there; [file]: its name, that of its view in `assets/scene/place/`, or of its landscape in
+ * `assets/scene/kinds/` when that one is made up ([madeUp]).
+ */
 internal sealed class DrawnPlace(val file: String, private val fr: String, private val en: String) {
   /** « La chaîne des Aravis », « The Aravis range ». */
   val subject: String
     get() = Lang.pick(fr, en)
 
-  /** The scene of the place, from its file once unzipped. [cover]: for the picture at the top of its page, narrow and high. */
-  abstract fun stage(file: ByteArray, cover: Boolean = false): Stage
+  /** Nothing in it comes from a map. */
+  open val madeUp: Boolean
+    get() = false
+
+  /** Its file among those of the app. */
+  val asset: String
+    get() = "scene/${if (madeUp) "kinds" else "place"}/$file.bin"
+
+  /** Its scene, from its file once unzipped. */
+  open fun stage(file: ByteArray): Stage = PlaceStage(PLACES.getValue(this.file), file)
 }
 
 /**
- * A mountain, drawn as the village of a ski area sees it; [areas]: the ids of those whose page shows it. [runs]: its ski runs are on it.
- * [depths]: Vigie has the depth of the snow of its massif.
+ * A mountain, drawn as one sees it from over the village of a ski area; [areas]: the ids of those whose page shows it. [villageM]: how
+ * high that village stands. [depths]: Vigie has the depth of the snow of its massif.
  */
-internal class DrawnMountain(
-  file: String,
-  fr: String,
-  en: String,
-  val areas: List<String>,
-  val village: VillageStyle,
-  private val seed: Int,
-  val runs: Boolean = false,
-  val depths: Boolean = true,
-) : DrawnPlace(file, fr, en) {
-  override fun stage(file: ByteArray, cover: Boolean) = MountainStage(readMountain(file), village, seed)
-}
+internal class DrawnMountain(file: String, fr: String, en: String, val areas: List<String>, val villageM: Int, val depths: Boolean = true) : DrawnPlace(file, fr, en)
 
 /** Where something stands, to a hundred metres. */
 internal class Where(val lat: Double, val lon: Double) {
@@ -59,16 +61,10 @@ internal class Where(val lat: Double, val lon: Double) {
 /**
  * A beach, drawn as one sees it from its sand; [sites]: where that sand is, the bathing sites whose page shows it on the site, and
  * where it is seen from when that is another end of the shore. [listed]: the beaches the app lists there, whose pages show it too; null
- * or none, the list has none of that name. [openSea]: that list had it on the open sea when it was drawn. [composed]: drawn by hand, no
- * relief in it, so none is credited.
+ * or none, the list has none of that name. [openSea]: that list had it on the open sea when it was drawn.
  */
-internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<Where>, val listed: List<Where>, val openSea: Boolean, val composed: Boolean = false) :
-  DrawnPlace(file, fr, en) {
+internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<Where>, val listed: List<Where>, val openSea: Boolean) : DrawnPlace(file, fr, en) {
   constructor(file: String, fr: String, en: String, sites: List<Where>, listed: Where?, openSea: Boolean) : this(file, fr, en, sites, listOfNotNull(listed), openSea)
-
-  val style: BeachStyle = BEACH_STYLES.getValue(file)
-
-  override fun stage(file: ByteArray, cover: Boolean) = BeachStage(readCoast(file, style, if (cover) style.coverTurn else 0.0), style, seed = this.file.sumOf { it.code })
 }
 
 /**
@@ -94,160 +90,34 @@ internal data class WavesDrawn(val heightM: Double, val periodS: Double?, val re
 
 /**
  * The places the app draws, and what their drawing is asked and says beside it (the site's `scenes.ts`, `beaches.ts` and
- * `SceneBoard`). The other places of France have one
- * that is made up, as on the site: `BeachKinds.kt`, `MountainKinds.kt`.
- * Pure.
+ * `SceneBoard`). The other places of France have the landscape of their coast or of their range, or one that is made up, as on the site:
+ * `BeachKinds.kt`, `MountainKinds.kt`. Pure.
  */
 internal object DrawnScenes {
   val MOUNTAINS =
     listOf(
-      DrawnMountain(
-        file = "chamonix",
-        fr = "Le mont Blanc",
-        en = "Mont Blanc",
-        areas = listOf("ski-brevent-flegere-chamonix-b29b", "ski-aiguille-du-midi-chamonix-5b6c"),
-        seed = 855,
-        village =
-          VillageStyle(
-            church = 0.27,
-            tower = Steeple.LANTERN,
-            count = 22,
-            altitudeM = 1035,
-            firs = listOf(0.13 to 62.0, 0.05 to 118.0, 0.095 to 90.0, 0.012 to 150.0, 0.19 to 40.0),
-            seed = 57,
-          ),
-      ),
-      DrawnMountain(
-        file = "la-grave",
-        fr = "La Meije",
-        en = "La Meije",
-        areas = listOf("ski-la-grave-bc6c"),
-        seed = 738,
-        village = VillageStyle(church = 0.25, tower = Steeple.ROMANESQUE, houses = Houses.STONE, count = 17, altitudeM = 1480, hillock = true, fence = true, seed = 50),
-      ),
-      DrawnMountain(
-        file = "la-clusaz",
-        fr = "La chaîne des Aravis",
-        en = "The Aravis range",
-        areas = listOf("ski-la-clusaz-74f9"),
-        seed = 863,
-        runs = true,
-        village =
-          VillageStyle(
-            church = 0.7,
-            tower = Steeple.ONION,
-            count = 20,
-            altitudeM = 1040,
-            firs = listOf(0.02 to 84.0, 0.06 to 104.0, 0.1 to 70.0, 0.135 to 88.0, 0.175 to 48.0, 0.24 to 30.0),
-            seed = 57,
-          ),
-      ),
-      DrawnMountain(
-        file = "gavarnie",
-        fr = "Le cirque de Gavarnie",
-        en = "The cirque of Gavarnie",
-        areas = listOf("ski-gavarnie-gedre-ec30"),
-        seed = 845,
-        village =
-          VillageStyle(church = 0.72, tower = Steeple.POINTED, houses = Houses.STONE, count = 14, altitudeM = 1365, firs = listOf(0.035 to 96.0, 0.085 to 58.0, 0.16 to 34.0), seed = 57),
-      ),
-      DrawnMountain(
-        file = "gresse-en-vercors",
-        fr = "Le mont Aiguille",
-        en = "Mont Aiguille",
-        areas = listOf("ski-gresse-en-vercors-c3db"),
-        seed = 649,
-        village = VillageStyle(church = 0.68, tower = Steeple.POINTED, houses = Houses.STONE, count = 13, altitudeM = 1205, firs = listOf(0.2 to 26.0), tree = 0.085, seed = 43),
-      ),
-      DrawnMountain(
-        file = "mont-dore",
-        fr = "Le puy de Sancy",
-        en = "Puy de Sancy",
-        areas = listOf("ski-le-grand-sancy-6945"),
-        seed = 872,
-        // Météo-France models the snow of the Alps, the Pyrenees and Corsica only.
-        depths = false,
-        village = VillageStyle(church = 0.3, tower = Steeple.POINTED, houses = Houses.STONE, count = 20, altitudeM = 1050, fence = true, seed = 57),
-      ),
-      DrawnMountain(
-        file = "la-mongie",
-        fr = "Le pic du Midi",
-        en = "Pic du Midi",
-        areas = listOf("ski-grand-tourmalet-2f2a"),
-        seed = 611,
-        village = VillageStyle(church = 0.3, tower = Steeple.POINTED, houses = Houses.STONE, count = 12, altitudeM = 1800, seed = 21),
-      ),
-      DrawnMountain(
-        file = "avoriaz",
-        fr = "Les Hauts-Forts",
-        en = "Les Hauts-Forts",
-        areas = listOf("ski-avoriaz-b83a"),
-        seed = 733,
-        village =
-          VillageStyle(
-            church = 0.7,
-            tower = Steeple.POINTED,
-            houses = Houses.TALL,
-            count = 16,
-            altitudeM = 1800,
-            firs = listOf(0.03 to 70.0, 0.08 to 96.0, 0.14 to 52.0, 0.93 to 84.0, 0.975 to 58.0),
-            seed = 34,
-          ),
-      ),
-      DrawnMountain(
-        file = "tignes",
-        fr = "La Grande Motte",
-        en = "La Grande Motte",
-        areas = listOf("ski-tignes-val-d-isere-7747"),
-        seed = 519,
-        village = VillageStyle(church = 0.75, tower = Steeple.POINTED, houses = Houses.STONE, count = 12, altitudeM = 2100, lake = 0.27, seed = 61),
-      ),
-      DrawnMountain(
-        file = "alpe-d-huez",
-        fr = "Les Grandes Rousses",
-        en = "The Grandes Rousses",
-        areas = listOf("ski-alpe-d-huez-grand-domaine-fd9f"),
-        seed = 297,
-        village = VillageStyle(church = 0.28, tower = Steeple.SWEPT, count = 20, altitudeM = 1860, firs = listOf(0.95 to 56.0), seed = 12),
-      ),
-      DrawnMountain(
-        file = "le-lioran",
-        fr = "Le puy Griou",
-        en = "Puy Griou",
-        areas = listOf("ski-le-lioran-69b4"),
-        seed = 403,
-        depths = false,
-        village =
-          VillageStyle(
-            church = 0.68,
-            tower = Steeple.POINTED,
-            houses = Houses.STONE,
-            count = 11,
-            altitudeM = 1160,
-            fence = true,
-            firs = listOf(0.02 to 120.0, 0.07 to 86.0, 0.11 to 104.0, 0.16 to 60.0, 0.9 to 66.0, 0.95 to 110.0),
-            seed = 71,
-          ),
-      ),
-      DrawnMountain(
-        file = "la-bresse",
-        fr = "Le Hohneck",
-        en = "The Hohneck",
-        areas = listOf("ski-la-bresse-hohneck-2812"),
-        seed = 188,
-        depths = false,
-        village =
-          VillageStyle(
-            church = 0.3,
-            tower = Steeple.POINTED,
-            houses = Houses.FARM,
-            count = 7,
-            altitudeM = 900,
-            firs = listOf(0.02 to 104.0, 0.055 to 132.0, 0.1 to 90.0, 0.15 to 116.0, 0.2 to 62.0, 0.86 to 76.0, 0.91 to 120.0, 0.96 to 96.0),
-            lake = 0.68,
-            seed = 88,
-          ),
-      ),
+      DrawnMountain("chamonix", "Le mont Blanc", "Mont Blanc", listOf("ski-brevent-flegere-chamonix-b29b", "ski-aiguille-du-midi-chamonix-5b6c"), villageM = 1035),
+      DrawnMountain("la-grave", "La Meije", "La Meije", listOf("ski-la-grave-bc6c"), villageM = 1870),
+      DrawnMountain("la-clusaz", "La chaîne des Aravis", "The Aravis range", listOf("ski-la-clusaz-74f9"), villageM = 1040),
+      DrawnMountain("gavarnie", "Le cirque de Gavarnie", "The cirque of Gavarnie", listOf("ski-gavarnie-gedre-ec30"), villageM = 1365),
+      DrawnMountain("gresse-en-vercors", "Le mont Aiguille", "Mont Aiguille", listOf("ski-gresse-en-vercors-c3db"), villageM = 1205),
+      DrawnMountain("mont-dore", "Le puy de Sancy", "Puy de Sancy", listOf("ski-le-grand-sancy-6945"), villageM = 1050, depths = false),
+      DrawnMountain("la-mongie", "Le pic du Midi", "Pic du Midi", listOf("ski-grand-tourmalet-2f2a"), villageM = 1800),
+      DrawnMountain("avoriaz", "Les Hauts-Forts", "Les Hauts-Forts", listOf("ski-avoriaz-b83a"), villageM = 1800),
+      DrawnMountain("tignes", "La Grande Motte", "La Grande Motte", listOf("ski-tignes-val-d-isere-7747"), villageM = 2100),
+      DrawnMountain("alpe-d-huez", "Les Grandes Rousses", "The Grandes Rousses", listOf("ski-alpe-d-huez-grand-domaine-fd9f"), villageM = 1860),
+      DrawnMountain("le-lioran", "Le puy Griou", "Puy Griou", listOf("ski-le-lioran-69b4"), villageM = 1160, depths = false),
+      DrawnMountain("la-bresse", "Le Hohneck", "The Hohneck", listOf("ski-la-bresse-hohneck-2812"), villageM = 900, depths = false),
+      DrawnMountain("la-plagne", "Le sommet de Bellecôte", "The Sommet de Bellecôte", listOf("ski-la-plagne-6f35"), villageM = 1970),
+      DrawnMountain("les-arcs", "L’aiguille Rouge", "The Aiguille Rouge", listOf("ski-les-arcs-peisey-vallandry-5161"), villageM = 1800),
+      DrawnMountain("val-thorens", "L’aiguille de Péclet", "The Aiguille de Péclet", listOf("ski-val-thorens-c7bc"), villageM = 2300),
+      DrawnMountain("courchevel", "La Saulire", "La Saulire", listOf("ski-les-3-vallees-e0f4"), villageM = 1750),
+      DrawnMountain("les-deux-alpes", "La roche de la Muzelle", "The Roche de la Muzelle", listOf("ski-les-deux-alpes-ec45"), villageM = 1850),
+      DrawnMountain("serre-chevalier", "Le Grand Aréa", "The Grand Aréa", listOf("ski-serre-chevalier-3bc2"), villageM = 1400),
+      DrawnMountain("font-romeu", "Le Cambre d’Aze", "The Cambre d’Aze", listOf("ski-font-romeu-pyrenees-2000-3859"), villageM = 1800),
+      DrawnMountain("saint-lary", "Le pic de l’Arbizon", "The Pic de l’Arbizon", listOf("ski-domaine-de-saint-lary-6f5e"), villageM = 830),
+      DrawnMountain("metabief", "Le mont d’Or", "The Mont d’Or", listOf("ski-metabief-2915"), villageM = 1000, depths = false),
+      DrawnMountain("super-besse", "Le puy Ferrand", "Puy Ferrand", listOf("ski-station-de-ski-de-super-besse-b8b6"), villageM = 1350, depths = false),
     )
 
   val BEACHES =
@@ -316,7 +186,6 @@ internal object DrawnScenes {
         listOf(Where(43.213, 5.537), Where(43.213, 5.531)),
         listed = listOf(Where(43.213, 5.538), Where(43.213, 5.531)),
         openSea = true,
-        composed = true,
       ),
       // One shingle beach, which the lists cut into fourteen bathing sites and eleven private beaches.
       DrawnBeach(
@@ -338,6 +207,58 @@ internal object DrawnScenes {
             Where(43.695, 7.270),
             Where(43.695, 7.272),
           ),
+        openSea = true,
+      ),
+      DrawnBeach(
+        "baule",
+        "La baie de La Baule",
+        "The bay of La Baule",
+        listOf(Where(47.281, -2.392), Where(47.278, -2.416), Where(47.276, -2.367)),
+        listed = listOf(Where(47.277, -2.374), Where(47.277, -2.417)),
+        openSea = true,
+      ),
+      DrawnBeach("arcachon", "La jetée Thiers, à Arcachon", "The Thiers pier, in Arcachon", listOf(Where(44.665, -1.167)), listed = Where(44.664, -1.166), openSea = false),
+      DrawnBeach(
+        "cannes",
+        "La Croisette, à Cannes",
+        "La Croisette, in Cannes",
+        listOf(Where(43.548, 7.029), Where(43.549, 7.026), Where(43.546, 7.032), Where(43.550, 7.020)),
+        listed = listOf(Where(43.550, 7.022), Where(43.549, 7.027)),
+        openSea = true,
+      ),
+      DrawnBeach(
+        "pampelonne",
+        "La plage de Pampelonne",
+        "Pampelonne beach",
+        listOf(Where(43.235, 6.663), Where(43.227, 6.663), Where(43.244, 6.666), Where(43.220, 6.663)),
+        listed = listOf(Where(43.229, 6.663), Where(43.235, 6.663)),
+        openSea = true,
+      ),
+      DrawnBeach(
+        "argeles",
+        "Les Albères, vues d’Argelès",
+        "The Albères, seen from Argelès",
+        listOf(Where(42.552, 3.050), Where(42.545, 3.052), Where(42.570, 3.047)),
+        listed = listOf(Where(42.551, 3.049), Where(42.566, 3.047), Where(42.573, 3.045), Where(42.555, 3.048), Where(42.563, 3.047), Where(42.546, 3.051)),
+        openSea = true,
+      ),
+      DrawnBeach("dinard", "La plage de l’Écluse, à Dinard", "The Plage de l’Écluse, in Dinard", listOf(Where(48.636, -2.055)), listed = Where(48.636, -2.054), openSea = true),
+      DrawnBeach("touquet", "La plage du Touquet", "The beach of Le Touquet", listOf(Where(50.523, 1.578)), listed = null, openSea = true),
+      DrawnBeach(
+        "salines",
+        "La Grande Anse des Salines",
+        "The Grande Anse des Salines",
+        listOf(Where(14.403, -60.878), Where(14.398, -60.867)),
+        listed = Where(14.402, -60.880),
+        openSea = true,
+      ),
+      DrawnBeach("boucan", "Boucan Canot", "Boucan Canot", listOf(Where(-21.029, 55.226)), listed = listOf(Where(-21.028, 55.226), Where(-21.030, 55.224)), openSea = true),
+      DrawnBeach(
+        "calvi",
+        "La citadelle de Calvi",
+        "The citadel of Calvi",
+        listOf(Where(42.557, 8.763), Where(42.556, 8.765), Where(42.561, 8.757), Where(42.556, 8.774)),
+        listed = Where(42.557, 8.776),
         openSea = true,
       ),
     )
@@ -375,6 +296,12 @@ internal object DrawnScenes {
       "biarritz" to Beside(other = listOf(Where(43.490, -1.554), Where(43.488, -1.555), Where(43.483, -1.568), Where(43.484, -1.563))),
       // The Bastille.
       "stguirec" to Beside(other = listOf(Where(48.832, -3.490))),
+      // The Bec de la Vallée and Port Salut, on either side.
+      "dinard" to Beside(other = listOf(Where(48.636, -2.049), Where(48.640, -2.059))),
+      // The Grande Terre, across the point.
+      "salines" to Beside(other = listOf(Where(14.396, -60.869))),
+      // Ti Boucan, the cove to the south.
+      "boucan" to Beside(other = listOf(Where(-21.032, 55.222))),
     )
 
   /** How far from its bathing sites a place of « J'y vais ou pas ? » is still on the sand of a drawn beach, and at a beach beside it (km). */
@@ -597,7 +524,7 @@ internal object DrawnScenes {
    * the area ([footM]) and there is snow at that foot. Null: what was read of the [snow] says enough, or the area is not drawn.
    */
   fun askedBelow(areaId: String, footM: Int?, snow: SnowDepth?): Int? {
-    val villageM = mountainOf(areaId)?.village?.altitudeM ?: return null
+    val villageM = mountainOf(areaId)?.villageM ?: return null
     val lowest = snow?.levels?.minByOrNull { it.elevationM } ?: return null
     return villageM.takeIf { footM != null && it < footM && lowest.depthCm > 0 }
   }
@@ -713,20 +640,20 @@ internal object DrawnScenes {
       .joinToString(" · ")
   }
 
-  /** Whose the relief is, or that there is none such. */
-  fun reliefCredit(place: DrawnPlace): String =
-    when (place) {
-      is DrawnMountain -> Lang.pick("Relief : IGN", "Relief: IGN")
-      is DrawnBeach ->
-        if (place.composed) Lang.pick("Dessin composé à la main · rivage : IGN", "Drawn by hand · shore: IGN") else Lang.pick("Relief : IGN et SRTM", "Relief: IGN and SRTM")
-      is MountainOfKind -> Lang.pick("Illustration : une montagne inventée, pas celle-ci.", "Illustration: a made-up mountain, not this one.")
-      is BeachOfKind -> Lang.pick("Illustration : une plage inventée, pas celle-ci.", "Illustration: a made-up beach, not this one.")
+  /** Whose the relief is; under the landscape of a coast or of a range, that it is another place, and under one made up, that it is. */
+  fun reliefCredit(place: DrawnPlace): String {
+    val relief = Lang.pick("Relief : IGN", "Relief: IGN")
+    return when (place) {
+      is DrawnMountain,
+      is DrawnBeach -> relief
+      is MountainOfKind ->
+        if (place.madeUp) Lang.pick("Illustration : une montagne inventée, pas celle-ci.", "Illustration: a made-up mountain, not this one.")
+        else Lang.pick("Illustration : une autre montagne, pas celle-ci", "Illustration: another mountain, not this one") + " · " + relief
+      is BeachOfKind ->
+        if (place.madeUp) Lang.pick("Illustration : une plage inventée, pas celle-ci.", "Illustration: a made-up beach, not this one.")
+        else Lang.pick("Illustration : une autre plage, pas celle-ci", "Illustration: another beach, not this one") + " · " + relief
     }
-
-  /** Whose the ski runs are, said where they are drawn: they go with the snow. */
-  fun runsCredit(): String = Lang.pick("© contributeurs OpenStreetMap", "© OpenStreetMap contributors")
-
-  const val RUNS_URL = "https://www.openstreetmap.org/copyright"
+  }
 
   // --------------------------------------------------------------------------------------------------------------- the size
 

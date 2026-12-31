@@ -12,12 +12,7 @@ import {
 	type VillageHour
 } from './village';
 
-export function drawFront(
-	g: Ink,
-	W: number,
-	v: FrontStyle,
-	h: Omit<VillageHour, 'snowFromM'> & { white: boolean }
-) {
+export function drawFront(g: Ink, W: number, v: FrontStyle, h: VillageHour) {
 	const { hills: T, white, side } = h,
 		{ day, night } = h.light,
 		lit = litOfVillage(h.light);
@@ -76,7 +71,7 @@ export function drawFront(
 	}
 	if (house != null) {
 		const y = rise(house) + 15;
-		drawHouse(g, house, y, 34, houseLook({ ...h, turned: -1 }), 2, 'wood');
+		drawHouse(g, house, y, 34, houseLook({ ...h, turned: -1 }), 2);
 		if (lit > 0.12) glow(g, house, y - 6, 54, h.sky.window, 0.42 * clamp(lit));
 		fir(g, house + 45, y + 1, 34, small, 3);
 		fir(g, house + 57, y + 3, 24, small, 4);

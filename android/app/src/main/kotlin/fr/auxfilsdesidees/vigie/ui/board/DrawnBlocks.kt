@@ -49,7 +49,7 @@ internal fun MountainDrawing(
   onFailed: () -> Unit,
 ) {
   val off = p.utcOffsetS
-  val villageM = (place as? DrawnMountain)?.village?.altitudeM
+  val villageM = (place as? DrawnMountain)?.villageM
   val ask =
     if (snowWaiting) null
     else

@@ -128,7 +128,7 @@ class MountainFallsTest {
     assertEquals(DrawnScenes.MOUNTAINS.flatMap { it.areas }, areas.map { it.getValue("id").jsonPrimitive.content })
     for (area in areas) {
       val (footM, topM, villageM) = listOf("footM", "topM", "villageM").map { area.getValue(it).jsonPrimitive.int }
-      assertEquals("$area", villageM, DrawnScenes.mountainOf(area.getValue("id").jsonPrimitive.content)!!.village.altitudeM)
+      assertEquals("$area", villageM, DrawnScenes.mountainOf(area.getValue("id").jsonPrimitive.content)!!.villageM)
       val snowed =
         (footM + 1 until topM).filter { isoM ->
           val h = hourIn(footM, topM, Triple(73, -7.0, 2.7), Triple(63, 3.1, 1.2), isoM.toDouble())
@@ -140,10 +140,9 @@ class MountainFallsTest {
   }
 
   @Test
-  fun `the six first mountains are drawn as they were, at every hour`() {
-    val first = setOf("chamonix", "la-grave", "la-clusaz", "gavarnie", "gresse-en-vercors", "mont-dore")
-    val areas = site.getValue("areas").jsonArray.map { it.jsonObject }.filter { DrawnScenes.mountainOf(it.getValue("id").jsonPrimitive.content)!!.file in first }
-    assertEquals(7, areas.size)
+  fun `a mountain whose village is at its foot, to 50 metres, is drawn as if it had none, at every hour`() {
+    val areas = site.getValue("areas").jsonArray.map { it.jsonObject }.filter { it.getValue("villageM").jsonPrimitive.int <= it.getValue("footM").jsonPrimitive.int + 50 }
+    assertEquals(10, areas.size)
     fun end(case: JsonObject, key: String) = case.getValue(key).jsonArray.map { it.jsonPrimitive }.let { (code, c, mm) -> Triple(code.int, c.double, mm.doubleOrNull) }
     for (area in areas) {
       val (footM, topM, villageM) = listOf("footM", "topM", "villageM").map { area.getValue(it).jsonPrimitive.int }
@@ -179,11 +178,11 @@ class MountainFallsTest {
   }
 
   @Test
-  fun `an altitude is seen at the same height as on the site`() {
+  fun `an altitude is seen at the same height on a made-up mountain as on the site`() {
     val places = site.getValue("seen").jsonObject
-    assertEquals(DrawnScenes.MOUNTAINS.map { it.file }.toSet(), places.keys)
+    assertEquals(MountainKind.entries.filter { it.front != null }.map { it.wire }.toSet(), places.keys)
     for ((name, heights) in places) {
-      val seen = AltitudesSeen(readMountain(GZIPInputStream(File("src/main/assets/scene/$name.bin").inputStream()).use { it.readBytes() }))
+      val seen = AltitudesSeen(readMountain(GZIPInputStream(File("src/main/assets/scene/kinds/$name.bin").inputStream()).use { it.readBytes() }))
       for (case in heights.jsonArray.map { it as JsonArray }) assertEquals("$name at ${case[0]} m", case[1].jsonPrimitive.double, seen.at(case[0].jsonPrimitive.double), 1e-3)
     }
   }

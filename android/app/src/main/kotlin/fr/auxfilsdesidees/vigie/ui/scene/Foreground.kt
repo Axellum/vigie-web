@@ -55,7 +55,7 @@ internal fun drawFront(g: Pen, w: Double, v: FrontStyle, h: VillageHour, white: 
   }
   if (house != null) {
     val y = rise(house) + 15
-    drawHouse(g, house, y, 34.0, houseLook(h, white, turned = -1), 2, Houses.WOOD)
+    drawHouse(g, house, y, 34.0, houseLook(h, white, turned = -1), 2)
     if (lit > 0.12) g.glow(house, y - 6, 54.0, h.sky.window, 0.42 * clamp(lit))
     g.fir(house + 45, y + 1, 34.0, small, 3.0)
     g.fir(house + 57, y + 3, 24.0, small, 4.0)

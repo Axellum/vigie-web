@@ -4,7 +4,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
+import { BEACHES } from '../beaches';
 import { MOUNTAIN, SKY, coloursAt, momentOf, weatherOf } from '../light';
+import { SCENES } from '../scenes';
 import { forestOf } from './forest';
 import { colourGround, flow, groundOf } from './ground';
 import { readPanorama, seenAt, villageOf } from './panorama';
@@ -13,8 +15,12 @@ import { PLACES } from './styles';
 import { surfOf } from './surf';
 
 const FIXTURE = new URL('../../../../e2e/fixtures/place-scenes.json', import.meta.url);
-/** The places the app has. */
-const NAMES = ['biarritz', 'la-clusaz'];
+const NAMES = Object.keys(PLACES);
+/**
+ * Those checked pixel by pixel, the others by the mean of their colours: a town by the ocean, a village under snow, a cliff, a lagoon, a
+ * high resort and a round mountain.
+ */
+const CLOSELY = ['biarritz', 'la-clusaz', 'etretat', 'salines', 'val-thorens', 'vosges'];
 const WIDTH = 320,
 	HEIGHT = 200;
 const at = (iso: string) => Date.parse(iso) / 1000;
@@ -38,6 +44,13 @@ function some(pixels: Uint8ClampedArray, step: number) {
 	for (let i = 0; i < pixels.length / 4; i += step)
 		every.push(Buffer.from(pixels.slice(i * 4, i * 4 + 4)).toString('hex'));
 	return every.join(' ');
+}
+
+/** The mean red, green, blue and opacity of a picture, 0 to 255. */
+function mean(pixels: Uint8ClampedArray) {
+	const sums = [0, 0, 0, 0];
+	for (let i = 0; i < pixels.length; i++) sums[i % 4] += pixels[i];
+	return sums.map((v) => near((v * 4) / pixels.length));
 }
 
 function figuresOf(name: string) {
@@ -64,7 +77,7 @@ function figuresOf(name: string) {
 		forest: {
 			count: forest.length,
 			some: forest
-				.filter((_, i) => i % 397 === 0)
+				.filter((_, i) => i % 1997 === 0)
 				.map(({ x, y, tall, kind, metres }) => [x, y, tall, kind, metres].map(near))
 		},
 		surf: {
@@ -74,8 +87,11 @@ function figuresOf(name: string) {
 		hours: HOURS.map(({ snowFromM, ...h }) => {
 			const moment = momentOf(m, h.t, 3600, weatherOf(h)),
 				own = tonesOf(coloursAt(MOUNTAIN, moment), moment, coloursAt(SKY, moment), tones),
-				light = lightingOf(m, moment, own, m.sea ? null : snowFromM);
+				light = lightingOf(m, moment, own, m.sea ? null : snowFromM),
+				pixels = colourGround(m, ground, light);
+			if (!CLOSELY.includes(name)) return { mean: mean(pixels) };
 			return {
+				mean: mean(pixels),
 				light: [
 					light.right,
 					light.sun,
@@ -86,28 +102,39 @@ function figuresOf(name: string) {
 					light.shine
 				].map(near),
 				tones: own,
-				pixels: some(colourGround(m, ground, light), 211)
+				pixels: some(pixels, 211)
 			};
 		})
 	};
 }
 
-it('gives the figures the app is checked against', () => {
-	const now = {
-		width: WIDTH,
-		height: HEIGHT,
-		flow: [
-			[0.2, 0.7],
-			[-13.4, 5.5],
-			[812.3, -44.1]
-		].map(([x, y]) => [x, y, Number(flow(x, y).toFixed(9))]),
-		hours: HOURS,
-		places: NAMES.map(figuresOf)
-	};
+const common = () => ({
+	width: WIDTH,
+	height: HEIGHT,
+	flow: [
+		[0.2, 0.7],
+		[-13.4, 5.5],
+		[812.3, -44.1]
+	].map(([x, y]) => [x, y, Number(flow(x, y).toFixed(9))]),
+	hours: HOURS,
+	beaches: BEACHES.map(({ file, subject }) => ({ file, subject })),
+	mountains: SCENES
+});
+
+const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
+if (process.env.UPDATE_SCENES) {
 	// A line for each figure or group of them, not for each number.
-	const text = JSON.stringify(now, null, '\t')
+	const text = JSON.stringify({ ...common(), places: NAMES.map(figuresOf) }, null, '\t')
 		.replace(/\n\t{4,}/g, ' ')
 		.replace(/\n\t\t\t(?=[\]}])/g, ' ');
-	if (process.env.UPDATE_SCENES) writeFileSync(FIXTURE, `${text}\n`);
-	expect(JSON.parse(JSON.stringify(now))).toEqual(JSON.parse(readFileSync(FIXTURE, 'utf8')));
+	writeFileSync(FIXTURE, `${text}\n`);
+}
+const { places, ...rest } = JSON.parse(readFileSync(FIXTURE, 'utf8')) as { places: { name: string }[] };
+
+it('gives the app its hours and the places there are', () => {
+	expect(plain(common())).toEqual(rest);
+	expect(places.map((p) => p.name)).toEqual(NAMES);
+});
+it.each(NAMES)('%s: gives the figures the app is checked against', (name) => {
+	expect(plain(figuresOf(name))).toEqual(places.find((p) => p.name === name));
 });

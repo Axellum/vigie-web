@@ -1,9 +1,8 @@
-// The land of a beach as it is seen from its sand: silhouettes worked out beforehand from the relief, the roofs and the trees, one
-// file per beach (`coasts/`, `coasts/NOTICE.md`), from the horizon to the feet. Here they become a picture: what is far goes pale in
-// the mist, what is near keeps its colours. Heights and widths in the points of the scene (400 high). Pure but for its canvas.
+// The land of a made-up beach as it is seen from its sand: silhouettes worked out beforehand, one file per beach (`kinds/`), from the
+// horizon to the feet. Here they become a picture: what is far goes pale in the mist, what is near keeps its colours. Heights and
+// widths in the points of the scene (400 high). Pure but for its canvas.
 import type { CoastColours, Light, SceneWeather, SkyColours } from './light';
 import {
-	TAU,
 	across,
 	alpha,
 	chance,
@@ -11,11 +10,9 @@ import {
 	disc,
 	ellipse,
 	fall,
-	glow,
 	lerp,
 	mix,
 	noise,
-	polygon,
 	range,
 	seeded,
 	smooth,
@@ -58,21 +55,19 @@ type Outline = readonly [
 	readonly (number | null)[] | null,
 	readonly number[]
 ];
-/** What a file of `coasts/` holds. */
+/** What the file of a beach holds. */
 export interface Coast {
 	lat: number;
 	lon: number;
 	/** Shut in by cliffs: no open horizon, and its rock comes down to the water. */
 	cove: boolean;
-	/** Dune grass in the foreground. */
-	dune: boolean;
 	/** The height of the eye above the sea (m). */
 	eyeM: number;
 	/** Where the middle of the drawing looks (degrees from the north). */
 	azimuth: number;
 	/** How much the heights are stretched, close to and far away: the eye makes more of a far mountain than a photo does. */
 	stretch: readonly [number, number];
-	/** The mean colour of its sand; of its rock and its water where it is worth telling. */
+	/** The colour of its sand; of its rock and its water where it is worth telling. */
 	sand?: string;
 	rock?: string;
 	water?: string;
@@ -83,10 +78,6 @@ export interface Coast {
 	/** For each column, the height of the edge of the land in front, and whether it is water that stands there. */
 	edge: readonly number[];
 	wet: string;
-	/** Metres east and north of the point of the beach, where the eye stands. */
-	origin: readonly [number, number];
-	/** The lighthouses: azimuth, distance (m), altitude of the light (m; -1000 when it is not known). */
-	lights: readonly (readonly [number, number, number])[];
 	/** From the nearest to the farthest: from and to which distance (m), and the silhouettes between them. */
 	bands: readonly (readonly [number, number, readonly Outline[]])[];
 }
@@ -189,51 +180,6 @@ export const litOf = (l: Light) => Math.max(l.night, l.gold * 0.75, l.grey * 0.6
 /** 1 at one's feet, 0 on the horizon. */
 export const closeness = (metres: number) => clamp(1 - Math.log10(metres / 60) / 3.1) ** 1.3;
 
-/** What a landmark needs to be drawn at its place. */
-export interface Spot {
-	x: number;
-	/** Points in a metre: across, then up. */
-	perM: number;
-	perMUp: number;
-	/** The height in the drawing of an altitude (m). */
-	y(altitudeM: number): number;
-	/** A colour of its own seen through the air there and in the light of the moment. */
-	tint(colour: string, share?: number): string;
-	/** What stands there without a colour of its own. */
-	tone: string;
-	T: Tones;
-	lit: number;
-	/** The top of the land that stands at its distance, where it stands; undefined when there is none. */
-	crest?(): number | undefined;
-}
-/** A landmark drawn by hand: at a direction and a distance, or at metres east and north of the beach. */
-export interface Landmark {
-	at: { azimuth: number; metres: number } | { east: number; north: number } | { light: number };
-	/** In front of what stands farther than this (m), when it is not its own distance. */
-	before?: number;
-	/** Gone in this weather, at night: a sail. */
-	away?(h: LandHour): boolean;
-	draw(g: Ink, spot: Spot): void;
-}
-/** A town whose houses are told apart, each with its roof: the colours of its walls and of its roofs, how high these stand. */
-export interface Town {
-	walls: readonly string[];
-	roofs: readonly string[];
-	/** Metres from the eaves to the ridge. */
-	roofM: number;
-	chimneys?: boolean;
-}
-export interface LandStyle {
-	town?: Town;
-	/** The gravel or the stones of its foreground. */
-	ground?: string;
-	/** No house is drawn close by: the landmarks have them. */
-	bareNearby?: boolean;
-	landmarks?: readonly Landmark[];
-	/** Lighthouses not to draw: a landmark draws them itself, or stands in front of their light. */
-	ownLights?: readonly number[];
-}
-
 export interface LandHour {
 	light: Light;
 	weather: SceneWeather;
@@ -265,22 +211,8 @@ function sightOf(w: SceneWeather): number {
 	return w.cloud > 0.7 ? 60_000 : 1e9;
 }
 
-/** The top of the land that stands at a distance, in a direction: its height in the drawing; undefined when there is none. */
-export function crestAt(c: Coast, look: Look, azimuth: number, metres: number): number | undefined {
-	const column = Math.round((look.azimuthAt(look.x(azimuth)) - c.first) / c.step);
-	let top: number | undefined;
-	for (const [fromM, toM, outlines] of c.bands) {
-		if (metres < fromM || metres >= toM) continue;
-		for (const [first, tops] of outlines) {
-			const at = tops[column - first];
-			if (at !== undefined) top = Math.min(top ?? Infinity, look.y(at / c.unit, look.stretch(fromM)));
-		}
-	}
-	return top;
-}
-
-/** The land, from the farthest to the nearest, with its landmarks between them. */
-export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: LandHour) {
+/** The land, from the farthest to the nearest. */
+export function drawLand(g: Ink, c: Coast, look: Look, h: LandHour) {
 	const { W, x: xOf, y: yOf, stretch: stretchAt } = look,
 		{ T, light } = h,
 		{ night, grey } = light,
@@ -297,43 +229,6 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 		const shows = kind === KIND.sand ? 1 : (0.22 + 0.78 * dayShare) * (1 - 0.35 * grey);
 		const colour = own ? mix(tone, own[0], own[1] * shows) : tone;
 		return kind === KIND.conifer ? mix(colour, T.near, 0.12) : colour;
-	};
-
-	const waiting = (style.landmarks ?? [])
-		.filter((mark) => !mark.away?.(h))
-		.map((mark) => {
-			const { at } = mark;
-			if ('light' in at) return { mark, azimuth: c.lights[at.light][0], metres: c.lights[at.light][1] };
-			if ('azimuth' in at) return { mark, azimuth: at.azimuth, metres: at.metres };
-			const east = at.east - c.origin[0],
-				north = at.north - c.origin[1];
-			return { mark, azimuth: (Math.atan2(east, north) * 360) / TAU, metres: Math.hypot(east, north) };
-		});
-	/** The landmarks that stand farther than `metres`: they go under what comes next. */
-	const place = (metres: number) => {
-		for (let i = 0; i < waiting.length; i++) {
-			const { mark, azimuth, metres: own } = waiting[i];
-			if ((mark.before ?? own) < metres) continue;
-			waiting.splice(i--, 1);
-			const v = stretchAt(own),
-				near = closeness(own),
-				perM = (PX_PER_DEG * DEG) / own;
-			g.save();
-			g.globalAlpha = seen(own);
-			mark.draw(g, {
-				x: xOf(azimuth),
-				perM,
-				perMUp: perM * v,
-				y: (altitudeM) => yOf(((altitudeM - c.eyeM) / own) * DEG, v),
-				tint: (colour, share = 0.5) =>
-					mix(toneAt(near), colour, share * (0.25 + 0.75 * dayShare) * (1 - 0.35 * grey)),
-				tone: toneAt(near),
-				T,
-				lit,
-				crest: () => crestAt(c, look, azimuth, own)
-			});
-			g.restore();
-		}
 	};
 
 	/** The ground of the foreground: the sea never shows through on the side of the land. */
@@ -367,13 +262,11 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 		g.fill();
 	};
 
-	for (const [fromM, toM, outlines] of [...c.bands].reverse()) {
-		place(toM);
+	for (const [fromM, , outlines] of [...c.bands].reverse()) {
 		if (fromM < 170 && !grounded) groundUnder();
 		for (const outline of outlines) drawOutline(outline, fromM);
 	}
 	if (!grounded) groundUnder();
-	place(0);
 
 	function drawOutline([first, top, base, stretches, rock, metres]: Outline, fromM: number) {
 		const v = stretchAt(fromM),
@@ -487,7 +380,6 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 			const j = endOf(k);
 			if (uniform || fromM >= 16_000 || kind === KIND.ground || kind === KIND.water) return;
 			if ((kind === KIND.bare || kind === KIND.sand || kind === KIND.grass) && heightM > 3) return;
-			if (style.bareNearby && kind === KIND.building && fromM < 300) return;
 			const deep =
 				(kind === KIND.conifer || kind === KIND.leafy ? 1 : kind === KIND.shrub ? 0.4 : 0) *
 				clamp(heightM, 4, 24) *
@@ -507,8 +399,7 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 						yBase(m)
 					);
 				walls.set(i, foot);
-				if (style.town && perM > 0.12) drawRoofs(style.town, i, j, yBase);
-				else shape(i, j, yTop, foot, KIND.building, mist * 0.35);
+				shape(i, j, yTop, foot, KIND.building, mist * 0.35);
 			} else shape(i, j, yTop, yBase, kind, mist);
 		});
 
@@ -529,15 +420,7 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 						r * (0.6 + 0.4 * R())
 					);
 			}
-			// The houses of a town have their windows with their walls.
-			if (
-				kind === KIND.building &&
-				!(style.bareNearby && fromM < 300) &&
-				perM > 0.3 &&
-				!style.town &&
-				(j - i) * dx > 2
-			)
-				drawWindows(i, j, walls.get(i) ?? yBase);
+			if (kind === KIND.building && perM > 0.3 && (j - i) * dx > 2) drawWindows(i, j, walls.get(i) ?? yBase);
 		});
 		if (fromM < 3000) drawFoot();
 		g.restore();
@@ -566,50 +449,6 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 					});
 				}
 				i = j;
-			}
-		}
-		/** The stretch cut into houses: a wall of its own for each, and a roof inside the outline of the relief. */
-		function drawRoofs(town: Town, i: number, j: number, foot: (m: number) => number) {
-			const R = seeded(i * 11 + fromM),
-				flat = (PX_PER_DEG * DEG) / middleM,
-				wide = clamp(flat * 13, 5, 30),
-				rise = clamp(town.roofM * perM, 1.6, 15),
-				shown = (0.22 + 0.78 * dayShare) * (1 - 0.35 * grey),
-				own = (colour: string, share: number) => mix(toneAt(near), colour, share * shown);
-			const pick = (from: readonly string[]) =>
-				from[Math.min(from.length - 1, Math.floor(R() * from.length))];
-			for (let at = x(i); at < x(j) - 2;) {
-				const end = Math.min(x(j), at + wide * (0.65 + 0.8 * R())),
-					column = clamp(Math.round(((at + end) / 2 - x0) / dx), i, j),
-					top = yTop(column),
-					low = Math.max(foot(column), top + rise + 2);
-				g.fillStyle = own(pick(town.walls), 0.8 * (1 - 0.6 * (1 - near) ** 2));
-				g.fillRect(at, top + rise, end - at + 0.3, low - top - rise);
-				const high = clamp(perM * 3, 4.6, 9);
-				for (let wy = top + rise + 2; wy + high * 0.55 < low - 1; wy += high)
-					for (let wx = at + 1.8; wx + 2 < end - 1; wx += 4.6) {
-						const on = lit > 0.15 && R() < 0.34 * lit + 0.05;
-						g.fillStyle = on ? T.window : alpha(T.near, 0.34 * near + 0.14);
-						g.fillRect(wx, wy, 2, high * 0.55);
-					}
-				const roof = own(pick(town.roofs), 0.85 * (1 - 0.6 * (1 - near) ** 2)),
-					slope = Math.min(rise * 0.7, (end - at) / 2.4);
-				polygon(
-					g,
-					[
-						[at - 0.5, top + rise + 0.4],
-						[at + slope, top],
-						[end - slope, top],
-						[end + 0.5, top + rise + 0.4]
-					],
-					roof
-				);
-				if (town.chimneys && end - at > 5) {
-					g.fillStyle = roof;
-					g.fillRect(at + slope, top - rise * 0.45, 1.6, rise * 0.55);
-					g.fillRect(end - slope - 1.6, top - rise * 0.45, 1.6, rise * 0.55);
-				}
-				at = end;
 			}
 		}
 		function drawWindows(i: number, j: number, foot: (m: number) => number) {
@@ -672,91 +511,9 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 	}
 }
 
-/** A lighthouse where it stands: its foot and its top, or null when the land hides it or the weather does. */
-export interface Tower {
-	x: number;
-	foot: number;
-	top: number;
-	metres: number;
-	/** Its place in the turn of its light, so that two of them never flash together. */
-	turn: number;
-}
-export function towersOf(c: Coast, look: Look, style: LandStyle): Tower[] {
-	return c.lights.flatMap(([azimuth, metres, lightM], i): Tower[] => {
-		const x = look.x(azimuth);
-		if (x < -20 || x > look.W + 20 || style.ownLights?.includes(i)) return [];
-		const column = Math.round((azimuth - c.first) / c.step),
-			v = look.stretch(metres);
-		let foot = 0,
-			hidden = 0;
-		for (const [fromM, toM, outlines] of c.bands)
-			for (const [first, top] of outlines) {
-				const at = top[column - first];
-				if (at === undefined) continue;
-				const y = look.y(at / c.unit, look.stretch(fromM));
-				if (toM < metres * 0.8 && y < HORIZON - 4) hidden ||= y;
-				if (metres >= fromM * 0.85 && metres < toM * 1.1) foot = foot ? Math.min(foot, y) : y;
-			}
-		foot ||= HORIZON;
-		const perM = (PX_PER_DEG * DEG * v) / metres;
-		// The light by its altitude, the roundness of the Earth taken off; else a tower of 22 m.
-		const lamp = lightM > 0 ? look.y(((lightM - c.eyeM - metres ** 2 / 1.465e7) / metres) * DEG, v) : null;
-		const height = clamp(lamp == null ? 22 * perM : Math.max(foot - lamp, 9 * perM), 6, 70),
-			top = foot - height;
-		return hidden && hidden < top ? [] : [{ x, foot, top, metres, turn: i * 0.37 }];
-	});
-}
-/** How far a lighthouse is seen (m). */
-const lightSeen = (w: SceneWeather) => (w.fog ? 2500 : w.rain > 0 || w.snow > 0 ? 9000 : 35_000);
-export function drawTowers(g: Ink, towers: readonly Tower[], h: LandHour) {
-	const { T, light } = h;
-	for (const { x, foot, top, metres } of towers) {
-		if (metres > Math.min(7000, lightSeen(h.weather))) continue;
-		const near = closeness(metres),
-			height = foot - top,
-			half = clamp(height * 0.13, 1, 5);
-		polygon(
-			g,
-			[
-				[x - half * 1.25, foot + 2],
-				[x - half * 0.8, top + height * 0.16],
-				[x + half * 0.8, top + height * 0.16],
-				[x + half * 1.25, foot + 2]
-			],
-			mix(mix(T.far, T.near, near), '#ffffff', 0.62 * (1 - light.night * 0.8))
-		);
-		g.fillStyle = mix(T.far, T.near, clamp(near + 0.25));
-		g.fillRect(x - half * 1.1, top + height * 0.12, half * 2.2, Math.max(0.8, height * 0.045));
-		g.fillRect(x - half * 0.55, top, half * 1.1, height * 0.13);
-	}
-}
-/** Their light at night, which comes and goes. `flash`: 0 to 1 for a place in the turn. */
-export function drawLamps(g: Ink, towers: readonly Tower[], h: LandHour, flash: (turn: number) => number) {
-	if (h.light.night <= 0.4) return;
-	for (const { x, top, metres, turn } of towers) {
-		if (metres > lightSeen(h.weather)) continue;
-		const now = flash(turn);
-		glow(g, x, top + 1, 9 + 34 * now, h.T.window, 0.35 + 0.6 * now);
-		disc(g, x, top + 1, 1.1, '#fff6d8');
-	}
-}
-
 /** Someone of 1.75 m on the sand, at the size the distance gives: what the waves are measured by. */
-export function drawWalker(g: Ink, look: Look, c: Coast, T: Tones, o: { at?: number; board?: boolean }) {
-	const { W } = look;
-	let x = o.at ? W * o.at : 0;
-	if (!x) {
-		// Where the dry sand is the deepest, the right of the drawing first.
-		let deepest = -1;
-		for (const share of [0.72, 0.62, 0.5, 0.8, 0.38, 0.28, 0.88]) {
-			const deep = 388 - look.shore(W * share);
-			if (deep > 13 && deep > deepest + 20) {
-				deepest = deep;
-				x = W * share;
-			}
-		}
-		if (!x) return;
-	}
+export function drawWalker(g: Ink, look: Look, c: Coast, T: Tones, at: number) {
+	const x = look.W * at;
 	const y = clamp(look.shore(x) + 17, 300, 392),
 		size = (((y - HORIZON) / c.eyeM) * 1.75) / 29,
 		dark = mix(T.near, T.sand, 0.04);
@@ -778,14 +535,6 @@ export function drawWalker(g: Ink, look: Look, c: Coast, T: Tones, o: { at?: num
 	g.lineTo(0.8, -20);
 	g.stroke();
 	disc(g, 1.4, -26.5, 2.9, dark);
-	if (o.board) {
-		g.save();
-		g.translate(2, -15.5);
-		g.rotate(-0.1);
-		g.fillStyle = mix(dark, '#ffffff', 0.25);
-		ellipse(g, 0, 0, 15.5, 2.6);
-		g.restore();
-	}
 	g.fillStyle = alpha(dark, 0.25);
 	ellipse(g, -1, 1.5, 11, 1.6);
 	g.restore();

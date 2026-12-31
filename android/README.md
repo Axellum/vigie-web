@@ -180,8 +180,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   give the heights asked, or not their hour by hour temperature (`temp_hourly`, for the curve of the days at the top), is
   read as before, a `/v1/point` for each end, until the app is started again: that first answer costs one more turn of
   the share (three for the first area instead of two), so vigie-api #466 goes on the server before this app is offered.
-- The drawn places (`ui/scene/`, `ui/board/DrawnBlocks.kt`): the Pistes page of thirteen ski areas (and their sheet on the
-  map) opens on their mountain, and sixteen beaches are drawn, as the site draws them, for a place followed within 1 km of
+- The drawn places (`ui/scene/`, `ui/board/DrawnBlocks.kt`): the Pistes page of twenty-three ski areas (and their sheet on the
+  map) opens on their mountain, and twenty-six beaches are drawn, as the site draws them, for a place followed within 1 km of
   their sand (« Autour »), on their own page in Plages and in their sheet on the map, and in Mer for a surf spot within 1 km, under the name of the beach drawn: the code of the site's `src/lib/scene/` written again in Kotlin on the phone's canvas, with its data, its
   chance and its light. The mountain follows the hour of the section under it, the beach a ribbon of its own 72 hours, in Mer that of the page, where it takes the place
   of the living scene, the height of the tide its gauge gave being in the line under the ribbon (`SeaScene.line`); where it cannot be made, the scene comes back;
@@ -196,12 +196,15 @@ The user chooses the places and their spots; two home screen widgets show one of
   the hours of that spot (every ten minutes), and the snow between the village and the foot of the area where the village is the
   lower (Gavarnie, Chamonix, Gresse; every hour). An hour is painted
   in layers out of the thread of the screen, one at a time and at most 1,100 pixels wide, then a frame only lays them
-  down; the scene moves and stops as that of Mer does. A drawing that cannot be made leaves its page as it was without one. The
-  chance, the light, the relief, the shore and how each place is composed are checked against the site's own figures
-  (`e2e/fixtures/drawn-scenes.json`, written by `src/lib/scene/reference.test.ts`, and `mountain-falls.json` for that snow, written by the site's
-  `src/lib/mountainEnds.test.ts`); the strokes are not (the waves, the clouds, the
-  houses, the look of a landmark): changed on the site, they are to be changed here by hand, no test says so. Another place is its file in `assets/scene/`, its lines in `DrawnScenes.kt` and, for a beach, its
-  landmarks (`BeachMarks.kt`, `BeachMarks2.kt` for the second series) and what stands on its sand (`BeachSand.kt`, `BeachSand2.kt`).
+  down; the scene moves and stops as that of Mer does. A drawing that cannot be made leaves its page as it was without one.
+- The real places (`ui/scene/place/`): sixty-six views, the very files of the site (`assets/scene/place/`, 7.5 MB, all of them in the
+  installation), made from the relief, the ground, the buildings and the trees the IGN measured; the code of the site's
+  `src/lib/scene/place/` written again. A view is seven wide for four high: a wider box draws it higher and cuts it (`StillPicture.kt`).
+  What each is read into, its trees, its shore, its colours and its ground at four hours are checked against the site's own figures
+  (`e2e/fixtures/place-scenes.json`, written by `src/lib/scene/place/app.test.ts`), as are the light, the chance, the relief and the shore of the made-up
+  places (`e2e/fixtures/drawn-scenes.json`, written by `src/lib/scene/reference.test.ts`, and `mountain-falls.json` for the snow of the summits, written by the site's
+  `src/lib/mountainEnds.test.ts`); the strokes are not (the waves, the clouds, the houses, the boats): changed on the site, they are to be
+  changed here by hand, no test says so. Another place is its file in `assets/scene/place/`, its style in `Styles.kt` and its line in `DrawnScenes.kt`.
 - The cover of a drawn place (`ui/Cover.kt`, `SeaCover*.kt`, `SkiCover*.kt`, chosen by the author on 2026-12-31): on a phone held
   upright, Mer and Pistes open on the drawing itself, up to 560 dp high and under the status bar, with more sky over it (`Room` of
   `Stage.kt`: the drawing keeps its scale, and without a room it is painted as before) and, for a mountain, some ground under it. On it are the place
@@ -209,16 +212,15 @@ The user chooses the places and their spots; two home screen widgets show one of
   in the season of the snow) and three figures; the pages and the rest are in the card under it, which does not say
   them again (`SeaBoard.tiles(covered)`, `SkiCover.tiles`), and the section of the mountain is folded. A veil under the words follows the light of the
   scene (`Cover.veil`). A tablet, a phone laid flat, a low split screen, a place without a drawing or one that cannot be made keep the page they had.
-- The made-up places (`BeachKinds.kt`, `MountainKinds.kt`): every other ski area and beach by the sea of France has on the same pages
-  one of the site's eight landscapes of no place in particular, five beaches and three mountains, under its own sky, and the line of
-  the credit says it is an illustration. Outside France nothing changes. Which one is given is held to the cases of the site
-  (`e2e/fixtures/scene-kinds.json`, read by `src/lib/scene/kindCases.test.ts` and `SceneKindsTest.kt`), so that a rule, a kind or a
-  file changed on one side only fails on the other. Three things are not as on the site: the site first gives a place the real view of
-  another one of its coast or its range (`src/lib/scene/place/`), which the app does not have yet; the app has no list of the towns with their
-  people, so the sea front of a town is drawn but never chosen, the plain beach of sand is; and it asks nothing more of the
-  network, so the waves of a made-up beach are those read now, kept for the other hours and said to be. « J'y vais ou pas ? » on the home page
-  has real places only. One more kind is its file in `assets/scene/kinds/`, an entry of `BeachKind` with its style in
-  `BeachKindMarks.kt`, or an entry of `MountainKind`, and the fixture.
+- The places nobody drew (`BeachKinds.kt`, `MountainKinds.kt`): every other ski area and beach by the sea of France has on the same pages
+  the real view of another one of its coast or of its range (eighteen of the views) or, where none is told apart, one of seven landscapes
+  of no place in particular, four beaches and three mountains, under its own sky; the line of the credit says it is another place, or made
+  up. Outside France nothing changes. Which one is given is held to the cases of the site (`e2e/fixtures/scene-kinds.json`, read by
+  `src/lib/scene/kindCases.test.ts` and `SceneKindsTest.kt`), so that a rule, a kind or a file changed on one side only fails on the
+  other. Two things are not as on the site: the app has no list of the towns with their people, so the sea front of a town is drawn but
+  never chosen; and it asks nothing more of the network, so the waves of such a beach are those read now, kept for the other hours and said
+  to be. « J'y vais ou pas ? » on the home page has the drawn places only. One more kind is an entry of `BeachKind` or of `MountainKind`,
+  its view in `assets/scene/place/` or, made up, its file in `assets/scene/kinds/` with its style in `BeachKindMarks.kt`, and the fixture.
 - The sea in Plages: the waves and the tide are shown at a beach on the open sea only (`exposure` of `GET /v1/beaches`, France);
   sheltered, not known or by a lake, a beach has its weather alone, and « Autour » follows the nearest beach by the sea. Where the
   answer does not judge a beach by the sea (an older API, another country), its sea is shown as before.
