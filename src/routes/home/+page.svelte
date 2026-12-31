@@ -237,6 +237,7 @@
 			sentenceOf(w, today, hours, now, {
 				lang,
 				tr,
+				offsetS,
 				hour: (t) => f.hour(t, offsetS),
 				deg: (v) => f.deg(v),
 				wind: (v) => f.wind(v),

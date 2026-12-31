@@ -4,6 +4,7 @@
 // where a finer one does not have it, and wherever one of them is missing or old.
 import { KEPT, servedHours, soonSaid, type DayHour } from './dayPage';
 import { LIKELY_PCT, likelyRain, rainAhead, WET } from './rainAhead';
+import { gustWords, STRONG_GUST, strongWind, type StrongWind } from './strongGusts';
 import type { PointWeather } from './types';
 import { translator, type Lang } from './i18n';
 import { LOCALE } from './langRules';
@@ -20,8 +21,6 @@ const SOON_S = 6 * HOUR;
 const FAR_S = 72 * HOUR;
 /** An answer older than this says nothing of now. */
 const FRESH_S = 1800;
-/** From this gust on (km/h) a place is not calm: the strong gusts of the sentences. */
-const STRONG_GUST = 50;
 /** From this code on, every WMO code is drizzle, rain, snow or a storm. */
 const FALLS = 51;
 /** A chance of hail or of a storm worth a line, %: that of the chips. */
@@ -33,8 +32,8 @@ export interface Calm {
 	until: number;
 	/** What ends it: rain (or snow) expected or likely, or the end of what is looked at or known. */
 	then: 'rain' | 'snow' | 'far' | 'unknown';
-	/** The last strong gust of the next 12 hours, past the six that are calm; null without one. */
-	gustsAt: number | null;
+	/** The strong wind of the next 12 hours, past the six that are calm; null without one. */
+	strong: StrongWind | null;
 	/** The strongest gust until `gustTo`, km/h. */
 	gustKmh: number;
 	gustTo: number;
@@ -145,11 +144,10 @@ export function calmPlace(w: (PointWeather & { stale?: boolean }) | null, now: n
 	if (gustKnown < soon || gusts.some((g) => g.v >= STRONG_GUST)) return null;
 	const gustTo = Math.min(last ?? gustKnown, gustKnown);
 	const gustKmh = Math.max(w.current?.gustKmh ?? 0, ...gusts.filter((g) => g.from < gustTo).map((g) => g.v));
-	const strong = hours.findLast((h) => h.t < now + 12 * HOUR && (h.gustKmh ?? 0) >= STRONG_GUST);
 	return {
 		until,
 		then: ends ? (ends.snow ? 'snow' : 'rain') : known >= far ? 'far' : 'unknown',
-		gustsAt: strong?.t ?? null,
+		strong: strongWind(hours, now),
 		gustKmh,
 		gustTo,
 		visibility: quarters.length ? (st?.visibility.level ?? null) : null
@@ -191,7 +189,10 @@ export function calmWords(
 		.join(' · ');
 	return {
 		title:
-			title + (calm.gustsAt == null ? '' : tr('day.gustsAround', { h: fmt.hour(calm.gustsAt, offsetS) })),
+			title +
+			(calm.strong
+				? gustWords(calm.strong, now, { lang, tr, offsetS, hour: (t) => fmt.hour(t, offsetS) })
+				: ''),
 		line
 	};
 }
