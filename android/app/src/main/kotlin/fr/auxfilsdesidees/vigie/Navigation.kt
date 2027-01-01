@@ -133,7 +133,7 @@ fun MainNavigation(
     if (placeAsked.value == null) viewModel.refreshIfStale()
     onStopOrDispose {}
   }
-  // The Plages and Pistes tab, where the fourth tab is not « Mer »: its reads on a share of `/v1/point` of their own, four a minute.
+  // The beaches around (Mer without a followed spot) and Pistes: their reads on a share of `/v1/point` of their own, four a minute.
   val nearby: NearbyViewModel = viewModel { NearbyViewModel(AppData.nearby(context, baseUrl), KeptNearby(AppData.settings(context))) }
   val lifecycleOwner = LocalLifecycleOwner.current
   LaunchedEffect(lifecycleOwner, viewModel, nearby) {

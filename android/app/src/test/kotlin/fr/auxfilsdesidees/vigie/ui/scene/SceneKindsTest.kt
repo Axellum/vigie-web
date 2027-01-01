@@ -144,17 +144,6 @@ class SceneKindsTest {
   }
 
   @Test
-  fun `around a place it is that of the nearest beach, a kilometre away at most, none beside a lake`() {
-    val sand = beach("Plage du Large", lat = 49.305)
-    val cove = beach("La Crique", lat = 49.303)
-    val lake = beach("Plage du Lac", sea = false, lat = 49.301)
-    assertEquals(BeachKind.COVE, BeachKinds.around(listOf(sand, cove), 49.3, -1.65)!!.kind)
-    assertNull(BeachKinds.around(listOf(sand, cove, lake), 49.3, -1.65))
-    assertNull(BeachKinds.around(listOf(beach("Plage", lat = 49.32)), 49.3, -1.65))
-    assertNull(BeachKinds.around(emptyList(), 49.3, -1.65))
-  }
-
-  @Test
   fun `the page says in both languages that the view is that of another place`() {
     val others = listOf(BeachKinds.of("Plage", 43.65, -1.45), MountainOfKind(MountainKind.JURA, 46.77, 6.35))
     assertEquals(listOf("La plage", "La montagne"), others.map { it.subject })

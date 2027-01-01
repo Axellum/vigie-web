@@ -27,7 +27,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * A read of the Plages and Pistes tab that fails is tried again (seen on 28/11/2026: the beaches of Fort-de-France asked while the
+ * A read of the beaches around or of Pistes that fails is tried again (seen on 28/11/2026: the beaches of Fort-de-France asked while the
  * API restarted never came, and the tab stayed « Mer »). Made-up beach, in the shape of `/v1/beaches`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

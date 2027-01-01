@@ -142,10 +142,11 @@ private fun followedCard(place: FollowedPlace, choices: Choices, now: Long, near
 
 /**
  * What « J'y vais ou pas ? » answers on the page of a [beach]: as the Accueil when [place] is at that one ([GoOrNot.sameShore]), else from the weather and the warnings of that
- * very beach, read as often as on the Accueil. Null while they are read, and where its position is not known.
+ * very beach, read as often as on the Accueil. Null while they are read, and where its position is not known. [weather]: the weather of that
+ * beach where its page has read it already, which is then not asked again.
  */
 @Composable
-internal fun beachGo(state: HomeState.Ready, place: FollowedPlace, beach: Beach, name: String, now: Long, nearby: NearbyReads): CoverGo? {
+internal fun beachGo(state: HomeState.Ready, place: FollowedPlace, beach: Beach, name: String, now: Long, nearby: NearbyReads, weather: NearbyRead? = null): CoverGo? {
   val base = nearby.baseUrl
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val around = NearbyReader.beaches(base, place.place.lat, place.place.lon)
@@ -165,10 +166,10 @@ internal fun beachGo(state: HomeState.Ready, place: FollowedPlace, beach: Beach,
         val point = NearbyReader.followed(base, at)
         val warnings = NearbyReader.followedWarnings(base, at)
         LaunchedEffect(point.first, now) {
-          nearby.ask(point, 15 * MIN, VigieParser::point)
+          if (weather == null) nearby.ask(point, 15 * MIN, VigieParser::point)
           nearby.ask(warnings, 15 * MIN, VigieParser::vigilances)
         }
-        remember(at, reads[point.first], reads[warnings.first], now) { GoBlock.followed(FollowedBeach(at, place.key), reads[point.first], reads[warnings.first], now) }
+        remember(at, weather ?: reads[point.first], reads[warnings.first], now) { GoBlock.followed(FollowedBeach(at, place.key), weather ?: reads[point.first], reads[warnings.first], now) }
       }
       ?: return null
   return coverGo(card, name, card.offsetS ?: state.snapshot.point.utcOffsetS)

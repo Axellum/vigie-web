@@ -31,7 +31,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * When the Lieu, Plages and Pistes pages ask again (seen on 30/12/2026: pulled down four times, the page of a ski area read its weather,
+ * When the Lieu, Mer and Pistes pages ask again (seen on 30/12/2026: pulled down four times, the page of a ski area read its weather,
  * its avalanches and its snow at the first pull only). The composable itself is run, without a screen.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

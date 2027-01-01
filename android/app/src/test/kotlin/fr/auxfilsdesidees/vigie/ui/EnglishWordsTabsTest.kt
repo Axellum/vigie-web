@@ -1,14 +1,12 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.LangRes
-import fr.auxfilsdesidees.vigie.data.AuroraAlert
 import fr.auxfilsdesidees.vigie.data.PillVerdict
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.RainAlert
 import fr.auxfilsdesidees.vigie.data.TideExtreme
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.notify.RuleSeen
-import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,7 +34,6 @@ class EnglishWordsTabsTest {
     val hereNoName = Place("", 47.75, -3.37, here = true)
     assertEquals("you", hereNoName.nearName)
     assertEquals("near you", Words.near(hereNoName.nearName))
-    assertEquals("read near you at 14:18", NearbyBoard.readNote(hereNoName.nearName, t, off))
     assertEquals("58,112${nb}inh.", Words.population(58_112))
     assertEquals("2.4${nb}mm", Words.mm(2.4))
     assertEquals("Shore fishing", Words.activity("shore_fishing"))
@@ -59,7 +56,6 @@ class EnglishWordsTabsTest {
     assertEquals("près d'Ajaccio", Words.near("Ajaccio"))
     assertEquals("vous", hereNoName.nearName)
     assertEquals("près de vous", Words.near(hereNoName.nearName))
-    assertEquals("lue près de vous à 14${nb}h${nb}18", NearbyBoard.readNote(hereNoName.nearName, t, off))
     assertEquals("58\u202F112${nb}hab.", Words.population(58_112))
     assertEquals("2,4${nb}mm", Words.mm(2.4))
     assertEquals("Pêche à pied", Words.activity("shore_fishing"))

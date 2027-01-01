@@ -39,7 +39,7 @@ object Favourites {
 
   /**
    * The beaches followed, whichever star made them so: the followed places that are at one themselves, the surf spots followed
-   * ([catalogue]: where they are) and the beaches kept in the Plages tab ([kept], their ids), which a place whose spots are followed
+   * ([catalogue]: where they are) and the beaches kept in Mer ([kept], their ids), which a place whose spots are followed
    * does not have. [around]: the beaches around a followed place. What is not read yet is left out.
    */
   fun beaches(c: Choices, catalogue: List<CatalogueSpot>, kept: List<String>, around: (Place) -> List<NearBeach>): List<FollowedBeach> {

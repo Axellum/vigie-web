@@ -523,6 +523,12 @@ internal object SeaBoard {
   data class RibbonBox(val x: Float, val y: Float, val w: Float, val h: Float, val tone: String, val alpha: Float, val round: Boolean = false)
 
   /**
+   * How many of the hours must give a figure for it to have a row. A beach without a forecast of its waves has those of now alone: its
+   * figures say them, a row of one bar or of one cell would look like a hole.
+   */
+  fun rowFrom(b: Beach): Int = if (b.listed != null) 6 else 1
+
+  /**
    * The ribbon of the 72 hours of the beach in [w] dp (the card's `marineRibbon`): the days and their midnights, the nights as
    * bands, the tide in runs of hours in a row (a value the API did not give is a gap, never a line drawn across it) with the high
    * and low waters, the coefficients beside the high water they belong to and the baïnes in orange; the swell an hour a bar in
@@ -564,7 +570,9 @@ internal object SeaBoard {
   }
 
   /** The words of the ribbon, the card's (`ribbon_swell`, `ribbon_wind`, `pl_baines_key`, `coef_short`). */
-  fun ribbonSwellLabel(): String = Lang.pick("Houle (${Units.seaUnit()}) · note de Vigie", "Swell (${Units.seaUnit()}) · Vigie score")
+  fun ribbonSwellLabel(scored: Boolean = true): String =
+    if (scored) Lang.pick("Houle (${Units.seaUnit()}) · note de Vigie", "Swell (${Units.seaUnit()}) · Vigie score")
+    else Lang.pick("Houle (${Units.seaUnit()})", "Swell (${Units.seaUnit()})")
   fun ribbonWindLabel(unit: String = Units.windUnit()): String = Lang.pick("Vent et rafales ($unit)", "Wind and gusts ($unit)")
   fun ribbonBainesKey(): String = Lang.pick("baïnes en orange", "rip currents in orange")
   fun ribbonTitle(): String = Lang.pick("Les 72 heures", "The 72 hours")
@@ -626,7 +634,7 @@ internal object SeaBoard {
     val winds = hours.map { SeaScene.windAt(b, it) }
     val gustsV = hours.map { SeaScene.gustAt(b, it) }
     val hasTide = tides.count { it != null } >= 6
-    val hasSwell = swells.any { it != null }
+    val hasSwell = swells.count { it != null } >= rowFrom(b)
     val hasWind = winds.any { it != null } || gustsV.any { it != null }
     val dayH = 15f
     val fs = if (wide) 12f else 11f
@@ -756,7 +764,7 @@ internal object SeaBoard {
     if (hasSwell) {
       val hsMax = max(2.5, swells.filterNotNull().max()) * 1.08
       val room = swellH - fs - 6
-      words += RibbonWord(ribbonSwellLabel(), 3f, sTop + 12, "start", fs - 1, "t2", listOf(night), true)
+      words += RibbonWord(ribbonSwellLabel(b.listed == null), 3f, sTop + 12, "start", fs - 1, "t2", listOf(night), true)
       hours.forEachIndexed { i, t ->
         val m = swells[i] ?: return@forEachIndexed
         val s = sea.getValue(t)

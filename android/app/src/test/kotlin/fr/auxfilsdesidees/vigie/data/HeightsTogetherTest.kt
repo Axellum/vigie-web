@@ -151,7 +151,7 @@ class HeightsTogetherTest {
     assertEquals(1.2, VigieParser.point(reader.saved(foot.first)!!.text).tempC!!, 0.0)
     assertTrue(reader.readsHeightsTogether)
     // The gate holds two a minute: the read of the two heights took one turn, one `/v1/point` still goes at once, the next waits.
-    val sea = NearbyReader.placeSea("https://api", 45.25, 6.74)
+    val sea = "sea" to "https://api/v1/point?lat=45.25&lon=6.74"
     reader.read(sea.first, sea.second)
     assertEquals(1_000_000L, now)
     reader.read(sea.first, sea.second)

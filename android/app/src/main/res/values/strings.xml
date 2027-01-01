@@ -407,7 +407,6 @@
     <string name="map_credits_short_photo_ign">© IGN © OpenStreetMap</string>
     <string name="map_credits_short_meteo">Météo-France</string>
     <string name="map_credits_short_towns">Open-Meteo</string>
-    <string name="tab_beaches">Plages</string>
     <string name="tab_ski">Pistes</string>
     <string name="travel_later">Plus tard</string>
     <string name="travel_ok">D\'accord</string>
@@ -801,7 +800,7 @@
     <string name="icons_badge">Pastilles</string>
     <string name="icons_hint">Les widgets et la carte gardent les icônes pleines.</string>
     <string name="pages_bar">Dans la barre</string>
-    <string name="pages_sea">Mer, Plages ou Pistes</string>
+    <string name="pages_sea">Mer ou Pistes</string>
     <string name="pages_hint">L\'Accueil reste toujours. Une page qui n\'existe pas pour un lieu ne s\'y affiche pas ; une page retirée revient si une alerte l\'ouvre.</string>
     <string name="pages_start">Page d\'ouverture</string>
     <string name="idle_title">Écran au repos</string>

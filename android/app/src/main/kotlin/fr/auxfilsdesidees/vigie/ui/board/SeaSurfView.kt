@@ -74,7 +74,7 @@ import kotlin.math.sin
 
 /** The tabs of the beach (the card's `.mc-switch`): Plage, Surf, Vent, the width of the page. */
 @Composable
-internal fun SeaTabsView(tab: String, pal: BoardPalette, onTab: (String) -> Unit) = SeaSwitch(SeaSurf.tabs(), tab, pal, fill = true, onPick = onTab)
+internal fun SeaTabsView(tab: String, pal: BoardPalette, surf: Boolean = true, onTab: (String) -> Unit) = SeaSwitch(SeaSurf.tabs(surf), tab, pal, fill = true, onPick = onTab)
 
 /** The switch: a round chip a choice, the one made ringed in green ([chosenMark]); [fill] spreads them over the width (the tabs of the beach). */
 @Composable

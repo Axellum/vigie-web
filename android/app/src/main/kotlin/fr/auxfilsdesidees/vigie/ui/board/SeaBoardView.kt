@@ -106,7 +106,7 @@ import kotlin.math.roundToInt
  * for one beach). A spot on a beach the app draws has its drawing first, the ribbon under it. The tiles of the waves and the
  * swell open what the sea is made of in place of the activities, at their height. [under]: a line under the sentence of the beach, what
  * its pill says on the sea map. The Plage and Vent tabs have their table of the hours only with [table], a setting; [onHours] opens the
- * Heures page from the title of the ribbon of the Plage tab.
+ * Heures page from the title of the ribbon of the Plage tab. [scene] false: no sea is drawn, the beach is that of a lake.
  */
 @Composable
 fun SeaBoardView(
@@ -126,9 +126,12 @@ fun SeaBoardView(
   under: (@Composable () -> Unit)? = null,
   table: Boolean = false,
   onHours: (() -> Unit)? = null,
+  scene: Boolean = true,
 ) {
   val pal = BoardPalette.current
-  var tab by rememberSaveable { mutableStateOf("plage") }
+  var asked by rememberSaveable { mutableStateOf("plage") }
+  val surf = beach?.listed == null
+  val tab = if (asked == "surf" && !surf) "plage" else asked
   // Kept with the unit of the settings it was chosen under: once that one changes, the switch follows it again.
   var speeds by rememberSaveable { mutableStateOf("") }
   val knots = if (speeds.startsWith("${Units.wind.key}:")) speeds.endsWith(":kn") else Units.wind == WindUnit.Kn
@@ -155,7 +158,7 @@ fun SeaBoardView(
             PageSentence(PageWords.sea(SeaScene.seaAt(beach, at)?.waveM, SeaScene.windAt(beach, at), knots.takeIf { tab == "wind" }))
             under?.invoke()
             // The tab of the beach, above its head as in the card: Plage, Surf or Vent, the same for every beach.
-            SeaTabsView(tab, pal) { tab = it }
+            SeaTabsView(tab, pal, surf) { asked = it }
             HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)
             if (note != null) Text(note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
             val choose = { i: Int -> chosen = if (i <= 0 || ribbon == null) null else ribbon.hours[i] }
@@ -163,7 +166,7 @@ fun SeaBoardView(
             val (drawn, undraw) = rememberDrawn(if (tab == "plage") DrawnScenes.beachOf(beach.spot) ?: BeachKinds.of(beach.spot) else null)
             if (drawn != null) {
               SpotDrawing(drawn, beach, at, label ?: HomeBoard.hm(now, offsetS), now, offsetS, w, pal, undraw)
-            } else if (tab == "plage") {
+            } else if (tab == "plage" && scene) {
               // The living scene at the hour chosen.
               val words = remember(beach, at, at != now, Lang.en) { SeaScene.words(beach, at, at != now) }
               SceneView(remember(beach, at) { SeaScene.moment(beach, at) }, SeaScene.tideWord(SeaScene.tideAt(beach, at)), SeaScene.aria(words), w, at)
@@ -236,6 +239,10 @@ internal fun SeaTabBody(
 
 @Composable
 internal fun SeaCredits(beach: Beach?, tab: String, pal: BoardPalette) {
+  beach?.listed?.let { listed ->
+    AlertSources(pal, SeaBoard.providers(beach), listOfNotNull(listed.credit, DetailsBoard.cloudCredit(beach.weather?.credit)).joinToString("\n"))
+    return
+  }
   // On the Plage tab, who the values are from is one line that unfolds.
   val folded = beach?.takeIf { tab == "plage" }
   listOfNotNull(beach?.takeIf { folded == null }?.let { SeaBoard.credits(it, floor = tab == "surf") }, DetailsBoard.cloudCredit(beach?.weather?.credit)).forEach {
@@ -542,6 +549,8 @@ internal fun ribbonGrounds(pal: BoardPalette, layers: List<SeaBoard.Layer>): Lis
 @Composable
 internal fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Boolean, pal: BoardPalette, onHours: (() -> Unit)?, onIndex: (Int) -> Unit) {
   val measurer = rememberTextMeasurer()
+  // The rims have a measurer of their own: it keeps its last texts, and would give a word the thick stroke of its rim.
+  val rims = rememberTextMeasurer()
   val dens = LocalDensity.current
   val inks = remember(r, pal) { r.words.map { ribbonInk(pal, it) } }
   val halo = remember(pal) { pal.grounds.let { g -> TempScale.mix(g.first(), g.last(), 0.5) } }
@@ -553,7 +562,7 @@ internal fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Boo
     remember(r, pal, dens) {
       r.words.map { wd ->
         if (!wd.halo) null
-        else measurer.measure(wd.text, TextStyle(color = halo, fontSize = with(dens) { wd.size.dp.toSp() }, fontWeight = FontWeight.Bold, drawStyle = Stroke(width = with(dens) { 3.dp.toPx() }, join = StrokeJoin.Round)), softWrap = false, maxLines = 1)
+        else rims.measure(wd.text, TextStyle(color = halo, fontSize = with(dens) { wd.size.dp.toSp() }, fontWeight = FontWeight.Bold, drawStyle = Stroke(width = with(dens) { 3.dp.toPx() }, join = StrokeJoin.Round)), softWrap = false, maxLines = 1)
       }
     }
   val paths =

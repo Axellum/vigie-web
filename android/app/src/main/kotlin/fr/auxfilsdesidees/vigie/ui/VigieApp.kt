@@ -384,7 +384,7 @@ private val LocalSettings = compositionLocalOf { AppSettings.DEFAULT }
 /** The map button of the head of the card, on every tab: given once here rather than through every page. */
 private val LocalOpenMap = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** What the fourth tab is at the place of the page (« Mer », « Plages », « Pistes », or none): its name in the bar of every tab. */
+/** What the fourth tab is at the place of the page (« Mer », « Pistes », or none): its name in the bar of every tab. */
 private val LocalFourth = compositionLocalOf { FourthTab(NearbyBoard.Fourth.Sea, true) }
 
 /** Whether a place has [page]: its Détails and its « Lieu » by what was read of it ([point], null: nothing yet, it may have them), the fourth tab by what is around. */
@@ -460,7 +460,7 @@ private fun PlacePages(
   onSettings: () -> Unit,
   onWarnings: () -> Unit,
 ) {
-  // The fourth tab follows the place: « Plages » by the sea, « Pistes » near a ski area, « Mer » where spots are followed.
+  // The fourth tab follows the place: « Mer » by the sea or where spots are followed, « Pistes » near a ski area.
   AskCatalogues(f.place, f.spots.isNotEmpty(), nearby)
   val fourth = fourthOf(f.place, f.spots.isNotEmpty(), nearby)
   val state = app.pageOf(f)
@@ -471,7 +471,7 @@ private fun PlacePages(
     onTab(t)
   }
   // « Plus suivi » and its « Annuler » for a few seconds after the star of a beach's tab, as on the sea map. Kept here: when
-  // the last spot of the place goes, the tab turns into « Plages » or leaves, and the note stays.
+  // the last spot of the place goes, the tab shows the beaches around or leaves, and the note stays.
   var unstarred by remember { mutableStateOf<UnstarNote?>(null) }
   LaunchedEffect(unstarred) {
     if (unstarred != null) {
@@ -506,7 +506,7 @@ private fun PlacePages(
             null -> CardHead(top)
             NearbyBoard.Fourth.Sea ->
               SeaTab(top, f, app.choices.places.flatMap { p -> p.spots }.toSet(), sea, nearby) { text, spot -> viewModel.unstarSpot(spot)?.let { u -> unstarred = UnstarNote(text, u) } }
-            else -> NearbyPage(page, it.snapshot.place, it.snapshot.point, nearby, CoverFrame(f) { hour -> PageHead(top, onPicture = true, hour) }) { board -> CardHead(top) { board() } }
+            else -> NearbyPage(page, it.snapshot.place, it.snapshot.point, nearby, CoverFrame(f, it, onHours = if (LocalSettings.current.shows(AppPage.Hours)) ({ go(Tab.Hours) }) else null) { hour -> PageHead(top, onPicture = true, hour) }) { board -> CardHead(top) { board() } }
           }
         Tab.Place -> CardHead(top) { PlacePage(it, nearby) }
       }
@@ -634,7 +634,7 @@ internal fun Glass(modifier: Modifier = Modifier, padding: Dp = 12.dp, content: 
 private fun fourthLabel(f: NearbyBoard.Fourth): Int =
   when (f) {
     NearbyBoard.Fourth.Sea -> R.string.tab_sea
-    NearbyBoard.Fourth.Beaches -> R.string.tab_beaches
+    NearbyBoard.Fourth.Beaches -> R.string.tab_sea
     NearbyBoard.Fourth.Ski -> R.string.tab_ski
   }
 
@@ -1168,6 +1168,8 @@ private fun SeaTab(top: PageTop, place: FollowedPlace, followed: Set<String>, se
       drawn,
       undraw,
       beach = b.beach,
+      name = shownName,
+      where = null,
       tabs = chips,
       selected = i,
       onSelect = { shown = it },

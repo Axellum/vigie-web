@@ -5,7 +5,6 @@ import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainNowcast
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
-import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -81,11 +80,5 @@ class DayRainTest {
     assertFalse(DayRain.dry(day, daily(30.0, snowCm = 2.0), seen = false))
     assertFalse(DayRain.dry(day.drop(1) + hour(23, chance = 77.0), null, seen = false))
     assertFalse(DayRain.dry(day.drop(1) + hour(23, mm = 0.1), null, seen = false))
-  }
-
-  @Test
-  fun `around, it rains now when the radar sees it`() {
-    assertEquals(NearbyBoard.Showers(true, null, 24, null), NearbyBoard.showers(point(), now))
-    assertEquals(NearbyBoard.Showers(false, null, 24, null), NearbyBoard.showers(point(wet = false), now))
   }
 }

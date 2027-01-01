@@ -391,7 +391,6 @@
     <string name="map_credits_short_photo_ign">© IGN © OpenStreetMap</string>
     <string name="map_credits_short_meteo">Météo-France</string>
     <string name="map_credits_short_towns">Open-Meteo</string>
-    <string name="tab_beaches">Beaches</string>
     <string name="tab_ski">Slopes</string>
     <string name="travel_later">Later</string>
     <string name="travel_ok">OK</string>
@@ -783,7 +782,7 @@
     <string name="icons_badge">Badges</string>
     <string name="icons_hint">The widgets and the map keep the filled icons.</string>
     <string name="pages_bar">In the bar</string>
-    <string name="pages_sea">Sea, Beaches or Ski</string>
+    <string name="pages_sea">Sea or Ski</string>
     <string name="pages_hint">Home always stays. A page a place does not have is not shown there; a page taken out comes back when an alert opens it.</string>
     <string name="pages_start">Opening page</string>
     <string name="idle_title">Screen left alone</string>

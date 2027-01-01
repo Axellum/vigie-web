@@ -7,7 +7,6 @@ import fr.auxfilsdesidees.vigie.data.AvalancheTrend
 import fr.auxfilsdesidees.vigie.data.BathingSite
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachSpot
-import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.ClimateNormals
 import fr.auxfilsdesidees.vigie.data.ClimateRecent
 import fr.auxfilsdesidees.vigie.data.ClimateRecord
@@ -184,18 +183,11 @@ class EnglishBoardsTest {
 
   @Test
   fun `nearby board formats beaches, ski areas and keeps official BRA text verbatim`() {
-    assertEquals("Around", NearbyBoard.aroundChip())
-    assertEquals("read near Lorient at 10:07", NearbyBoard.readNote("Lorient", now, off))
     assertEquals("1.2${nb}km south · sea", NearbyBoard.beachWhere(1.2, "south", sea = true))
     assertEquals("+3 around", NearbyBoard.moreAround(3))
     assertEquals("Save", NearbyBoard.starLabel(false))
     assertEquals("Remove from saved", NearbyBoard.starLabel(true))
-    assertEquals("Sea here", NearbyBoard.seaHereTitle())
     assertEquals("2 beaches within 14 km", NearbyBoard.beachesWithinTitle(2))
-    assertEquals("see 4 more", NearbyBoard.seeOthers(4))
-    assertEquals("Wind and showers, 24 h", NearbyBoard.windShowersTitle())
-    assertEquals("24 hours at the beach", NearbyBoard.beachHoursTitle())
-    assertEquals("7 days", NearbyBoard.days7Title())
     assertEquals("Alert set at 15${nb}cm of fresh snow", NearbyBoard.snowAlertLabel(15))
     assertEquals("Alert me for fresh snow", NearbyBoard.snowAlertLabel(null))
     assertEquals("0°C level", NearbyBoard.iso0Title())
@@ -229,8 +221,6 @@ class EnglishBoardsTest {
         days = emptyList(),
         hours = emptyList(),
       )
-    val tideTileEn = NearbyBoard.beachTiles(beachPoint, now, BeachTide(rising = true, nextHigh = now + 3600, nextLow = null, coefficient = 85), quality = "excellent")
-    assertEquals("rising · coeff. 85", tideTileEn.first { it.key == "High tide" }.detail)
     // the note under the hours at the foot: an inversion keeps the model's 0 °C isotherm, a contradiction says what replaced it
     fun at(m: Double, t: Double, level: Double) = beachPoint.copy(elevationM = m, tempC = t, hours = listOf(HourWeather(now, t, 0.0, 3.0, 5.0, 0.0, 0, false, freezingLevelM = level)))
     assertEquals("Colder at the base than at the top (inversion): the 0°C level stays the model’s.", NearbyBoard.isoNote(at(2486.0, 3.0, 3000.0), at(1047.0, -2.0, 3000.0), listOf(now)))
@@ -267,19 +257,14 @@ class EnglishBoardsTest {
     assertEquals("“Départs spontanés possibles.”", NearbyBoard.quote(requireNotNull(bra.activity)))
 
     LangRes.french()
-    assertEquals("Autour", NearbyBoard.aroundChip())
-    assertEquals("lue près de Lorient à 10${nb}h${nb}07", NearbyBoard.readNote("Lorient", now, off))
     assertEquals("1,2${nb}km au sud · mer", NearbyBoard.beachWhere(1.2, "au sud", sea = true))
     assertEquals("+ 3 autour", NearbyBoard.moreAround(3))
-    assertEquals("La mer ici", NearbyBoard.seaHereTitle())
     assertEquals("2 plages à moins de 14 km", NearbyBoard.beachesWithinTitle(2))
     assertEquals("O", NearbyBoard.roseWest())
     assertEquals("plaques à vent", NearbyBoard.problem("wind_slab"))
     assertEquals("« Départs spontanés possibles. »", NearbyBoard.quote(requireNotNull(bra.activity)))
     assertEquals("16 remontées (4 télécabines, 8 télésièges, 4 téléskis) · 2${nb}300 à 3${nb}200${nb}m · sur le domaine", NearbyBoard.areaLine(area))
     assertEquals("2${nb}300", NearbyBoard.thousands(2300))
-    val tideTileFr = NearbyBoard.beachTiles(beachPoint, now, BeachTide(rising = true, nextHigh = now + 3600, nextLow = null, coefficient = 85), quality = "excellent")
-    assertEquals("monte · coef. 85", tideTileFr.first { it.key == "Pleine mer" }.detail)
   }
 
   @Test
