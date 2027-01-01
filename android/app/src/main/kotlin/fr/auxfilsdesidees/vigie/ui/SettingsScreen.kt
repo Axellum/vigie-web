@@ -212,14 +212,14 @@ private fun tapLabel(t: Tap): Int =
     Tap.Nothing -> R.string.tap_nothing
   }
 
-/** The name of a page of the bar; the fourth has three, [short] gives the first alone. */
+/** The name of a page of the bar. */
 @StringRes
-internal fun pageLabel(p: AppPage, short: Boolean = false): Int =
+internal fun pageLabel(p: AppPage): Int =
   when (p) {
     AppPage.Home -> R.string.tab_home
     AppPage.Details -> R.string.tab_details
     AppPage.Hours -> R.string.tab_hours
-    AppPage.Sea -> if (short) R.string.tab_sea else R.string.pages_sea
+    AppPage.Sea -> R.string.tab_outings
     AppPage.Place -> R.string.tab_place
   }
 
@@ -240,8 +240,11 @@ internal fun PagesScreen(onBack: () -> Unit) {
     }
     SettingHint(R.string.pages_hint)
 
+    BlockTitle(stringResource(R.string.outings_choice))
+    OutingSwitches(s, store::set)
+
     BlockTitle(stringResource(R.string.pages_start))
-    Pills(s.order.filter(s::shows), s.start, { stringResource(pageLabel(it, short = true)) }) { store.set(s.copy(start = it)) }
+    Pills(s.order.filter(s::shows), s.start, { stringResource(pageLabel(it)) }) { store.set(s.copy(start = it)) }
 
     LineList {
       SwitchRow(stringResource(R.string.look_details_full), s.detailsFull, hint = stringResource(R.string.look_details_full_hint)) { store.set(s.copy(detailsFull = it)) }

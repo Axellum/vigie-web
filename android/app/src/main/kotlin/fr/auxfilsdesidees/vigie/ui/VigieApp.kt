@@ -52,6 +52,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
@@ -110,6 +111,7 @@ import fr.auxfilsdesidees.vigie.data.FollowedBeach
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.Idle
+import fr.auxfilsdesidees.vigie.data.Outing
 import fr.auxfilsdesidees.vigie.data.PlaceAsks
 import fr.auxfilsdesidees.vigie.data.PlacePicture
 import fr.auxfilsdesidees.vigie.data.PointNow
@@ -154,7 +156,7 @@ private enum class Tab(@StringRes val label: Int, val page: AppPage) {
   Home(R.string.tab_home, AppPage.Home),
   Details(R.string.tab_details, AppPage.Details),
   Hours(R.string.tab_hours, AppPage.Hours),
-  Sea(R.string.tab_sea, AppPage.Sea),
+  Sea(R.string.tab_outings, AppPage.Sea),
   Place(R.string.tab_place, AppPage.Place);
 
   companion object {
@@ -164,7 +166,7 @@ private enum class Tab(@StringRes val label: Int, val page: AppPage) {
 
 /**
  * The app's frame: no bar at the bottom. The place, the day, the time of the read, the warnings and the gear are at the top of every page, with the
- * bar Accueil · Détails · Heures · Mer · Lieu under the name (chosen by the author on 31/12/2026): at the same height on all of them, with a
+ * bar Accueil · Détails · Heures · Sorties · Lieu under the name (chosen by the author on 31/12/2026): at the same height on all of them, with a
  * picture under it or without. Everything scrolls, the system bars included, and a tab is changed at the top of the page.
  * The tabs switch instantly (no animation, by taste); back returns to the Accueil before it leaves the app.
  * No place followed yet: the first-launch steps instead. Every tab swipes between the followed places, except where a frise or a strip keeps
@@ -193,6 +195,7 @@ internal fun VigieApp(
   onDay: (String, Long, Long?) -> Unit = { _, _, _ -> },
   onSpot: (CatalogueSpot) -> Unit = {},
   pictures: PictureChoice = rememberPictureChoice(),
+  onNewRoute: () -> Unit = {},
 ) {
   val app by viewModel.app.collectAsStateWithLifecycle()
   if (app.firstLaunch) {
@@ -203,8 +206,7 @@ internal fun VigieApp(
   // The app opens on the page chosen in the settings, the Accueil without a choice, or where the place shown has not that page.
   val point = (app.choices.currentPlace?.let(app::stateOf) as? HomeState.Ready)?.snapshot?.point
   val wallNowUtc = remember(point) { System.currentTimeMillis() / 1000 }
-  val fourth = app.choices.currentPlace?.let { fourthOf(it.place, it.spots.isNotEmpty(), nearby) }
-  val has = { page: AppPage -> hasPage(page, point, fourth, wallNowUtc) }
+  val has = { page: AppPage -> hasPage(page, point, wallNowUtc) }
   val first = Tab.of(settings.opening(has))
   var shown by rememberSaveable { mutableIntStateOf(Tab.of(settings.start).ordinal) }
   val tab = Tab.entries[shown]
@@ -230,13 +232,15 @@ internal fun VigieApp(
       viewModel.detailsShown()
     }
   }
-  // A notification of a slot or of the snow: the fourth tab, where the Mer page shows the spot and the Pistes page the area.
-  val seaAsked by viewModel.seaAsked.collectAsStateWithLifecycle()
-  LaunchedEffect(seaAsked) {
-    if (seaAsked) {
+  // A notification of a slot or of the snow: « Sorties », which opens the Mer page on the spot or the Pistes page on the area.
+  val outing = remember { mutableStateOf<AskedOuting?>(null) }
+  val outingAsked by viewModel.outingAsked.collectAsStateWithLifecycle()
+  LaunchedEffect(outingAsked) {
+    if (outingAsked != null) {
+      outing.value = outingAsked
       shown = Tab.Sea.ordinal
       asked++
-      viewModel.seaShown()
+      viewModel.outingShown()
     }
   }
   val hoursAsked by viewModel.hoursAsked.collectAsStateWithLifecycle()
@@ -275,13 +279,13 @@ internal fun VigieApp(
         b.spot?.let { sea.askSpot(it.id) }
         b.beachId?.let(nearby::askBeach)
         viewModel.show(holder)
-        viewModel.askSea()
+        viewModel.askOuting(Outing.Sea, holder)
       }
     },
     LocalOpenArea provides { a ->
       nearby.askArea(a.area.id)
       viewModel.show(a.holder)
-      viewModel.askSea()
+      viewModel.askOuting(Outing.Mountain, a.holder)
     },
     LocalOpenHomeLook provides onHomeLook,
     LocalSettings provides settings,
@@ -290,6 +294,8 @@ internal fun VigieApp(
     LocalComingRoutes provides comingRoutes,
     LocalOpenSavedRoute provides onOpenRoute,
     LocalPictureChoice provides pictures,
+    LocalNewRoute provides onNewRoute,
+    LocalAskedOuting provides outing,
   ) {
     LeftAlone(settings, seen, first, onTab, { t -> Tab.of(settings.next(t.page, has)) }, asked, busy = rainSheet != null || spotSheet != null || gustSheet != null || drawer != null) {
       Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
@@ -388,7 +394,7 @@ private val LocalPlacesMenu = compositionLocalOf<PlacesMenuLink?> { null }
 /** Opens « Plages et spots », where the spots of a place are chosen. */
 private val LocalOpenSpots = staticCompositionLocalOf<() -> Unit> { {} }
 
-/** Opens a followed beach: the fourth tab of the place that shows it, or its sheet on the map. */
+/** Opens a followed beach: the Mer page of the place that shows it, or its sheet on the map. */
 private val LocalOpenBeach = staticCompositionLocalOf<(FollowedBeach) -> Unit> { {} }
 
 /** Opens a ski area « J'y vais ou pas ? » answered for, on the Pistes page of its place. */
@@ -403,15 +409,17 @@ private val LocalSettings = compositionLocalOf { AppSettings.DEFAULT }
 /** The map button of the head of the card, on every tab: given once here rather than through every page. */
 private val LocalOpenMap = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** What the fourth tab is at the place of the page (« Mer », « Plages », « Pistes », or none): its name in the bar of every tab. */
-private val LocalFourth = compositionLocalOf { FourthTab(NearbyBoard.Fourth.Sea, true) }
+/** What a touch on the Accueil asks « Sorties » to open, once: the page of the sea or that of the mountain. */
+private val LocalAskedOuting = staticCompositionLocalOf<MutableState<AskedOuting?>> { mutableStateOf(null) }
 
-/** Whether a place has [page]: its Détails and its « Lieu » by what was read of it ([point], null: nothing yet, it may have them), the fourth tab by what is around. */
-private fun hasPage(page: AppPage, point: PointNow?, fourth: FourthTab?, now: Long): Boolean =
+/** Opens the map to draw a new trip. */
+private val LocalNewRoute = staticCompositionLocalOf<() -> Unit> { {} }
+
+/** Whether a place has [page]: its Détails and its « Lieu » by what was read of it ([point], null: nothing yet, it may have them). Every place has « Sorties »: the trips are of none. */
+private fun hasPage(page: AppPage, point: PointNow?, now: Long): Boolean =
   when (page) {
     AppPage.Details -> point == null || DetailsBoard.available(point, now)
     AppPage.Place -> point == null || PlaceBoard.available(point)
-    AppPage.Sea -> fourth == null || fourth.page != null || !fourth.known
     else -> true
   }
 
@@ -479,18 +487,17 @@ private fun PlacePages(
   onSettings: () -> Unit,
   onWarnings: () -> Unit,
 ) {
-  // The fourth tab follows the place: « Plages » by the sea, « Pistes » near a ski area, « Mer » where spots are followed.
+  // What « Sorties » opens follows the place: the sea or the spots followed, the ski areas.
   AskCatalogues(f.place, f.spots.isNotEmpty(), nearby)
-  val fourth = fourthOf(f.place, f.spots.isNotEmpty(), nearby)
   val state = app.pageOf(f)
-  val seen = if (hasPage(tab.page, (state as? HomeState.Ready)?.snapshot?.point, fourth, rememberWallNowUtc())) tab else Tab.Home
+  val seen = if (hasPage(tab.page, (state as? HomeState.Ready)?.snapshot?.point, rememberWallNowUtc())) tab else Tab.Home
   val select = { viewModel.select(dots.page) }
   val go = { t: Tab ->
     select()
     onTab(t)
   }
   // « Plus suivi » and its « Annuler » for a few seconds after the star of a beach's tab, as on the sea map. Kept here: when
-  // the last spot of the place goes, the tab turns into « Plages » or leaves, and the note stays.
+  // the last spot of the place goes, the tab shows the beaches around or leaves, and the note stays.
   var unstarred by remember { mutableStateOf<UnstarNote?>(null) }
   LaunchedEffect(unstarred) {
     if (unstarred != null) {
@@ -498,37 +505,40 @@ private fun PlacePages(
       unstarred = null
     }
   }
-  CompositionLocalProvider(LocalFourth provides fourth) {
-    PlaceContent(state, seen, pull) {
-      val top =
-        PageTop(it, seen, go, dots, onSettings, onBeachWarning = if (seen == Tab.Hours) null else ({ go(Tab.Hours) })) {
-          select()
-          onWarnings()
-        }
-      when (seen) {
-        Tab.Home,
-        Tab.Details -> {
-          // The card of a journey, on the Accueil of « Ici » only (sketch B of the voyage plan).
-          val travel = app.choices.travel
-          val journey: (@Composable () -> Unit)? =
-            if (f.place.here && travel.card != TravelCard.NONE && seen == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel, hasError = it.warningsFailed) }) else null
-          val analysis = if (analysisShown(it.snapshot, nearby)) ({ go(Tab.Place) }) else null
-          HomeTab(top, f, app.choices, sea, nearby, journey, analysis, onSelect = select)
-        }
-        Tab.Hours -> {
-          CardHead(top)
-          HoursTab(it, followsSpots = f.spots.isNotEmpty())
-        }
-        Tab.Sea ->
-          when (val page = fourth.page) {
-            // Known in a moment: what is around was read before, or is being read.
-            null -> CardHead(top)
-            NearbyBoard.Fourth.Sea ->
-              SeaTab(top, f, app.choices.places.flatMap { p -> p.spots }.toSet(), sea, nearby) { text, spot -> viewModel.unstarSpot(spot)?.let { u -> unstarred = UnstarNote(text, u) } }
-            else -> NearbyPage(page, it.snapshot.place, it.snapshot.point, nearby, CoverFrame(f) { hour -> PageHead(top, onPicture = true, hour) }) { board -> CardHead(top) { board() } }
-          }
-        Tab.Place -> CardHead(top) { PlacePage(it, nearby) }
+  // The page of « Sorties » on show; each time the tab is opened, the one it opens on.
+  var view by rememberSaveable(f.place.pointKey) { mutableStateOf<String?>(null) }
+  LaunchedEffect(seen) { if (seen != Tab.Sea) view = null }
+  PlaceContent(state, if (seen == Tab.Sea) "$seen ${view.orEmpty()}" else seen.name, pull) {
+    val top =
+      PageTop(it, seen, go, dots, onSettings, onBeachWarning = if (seen == Tab.Hours) null else ({ go(Tab.Hours) })) {
+        select()
+        onWarnings()
       }
+    when (seen) {
+      Tab.Home,
+      Tab.Details -> {
+        // The card of a journey, on the Accueil of « Ici » only (sketch B of the voyage plan).
+        val travel = app.choices.travel
+        val journey: (@Composable () -> Unit)? =
+          if (f.place.here && travel.card != TravelCard.NONE && seen == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel, hasError = it.warningsFailed) }) else null
+        val analysis = if (analysisShown(it.snapshot, nearby)) ({ go(Tab.Place) }) else null
+        HomeTab(top, f, app.choices, sea, nearby, journey, analysis, onSelect = select)
+      }
+      Tab.Hours -> {
+        CardHead(top)
+        HoursTab(it, followsSpots = f.spots.isNotEmpty())
+      }
+      Tab.Sea -> {
+        val asked = LocalAskedOuting.current
+        val openSavedRoute = LocalOpenSavedRoute.current
+        val links = OutingLinks(LocalOpenBeach.current, LocalOpenArea.current, { trip, leavesUtc -> openSavedRoute(trip, GoBlock.WAY, leavesUtc) }, LocalNewRoute.current, LocalPlacesMenu.current?.onManage ?: {})
+        OutingsPage(f, it, app.choices, sea, nearby, view, { v -> view = v }, asked.value?.takeIf { a -> a.place == null || a.place == f.key }?.outing, { asked.value = null }, links, { board -> CardHead(top) { board() } }) { page ->
+          if (page == NearbyBoard.Fourth.Sea)
+            SeaTab(top, f, app.choices.places.flatMap { p -> p.spots }.toSet(), sea, nearby) { text, spot -> viewModel.unstarSpot(spot)?.let { u -> unstarred = UnstarNote(text, u) } }
+          else NearbyPage(page, it.snapshot.place, it.snapshot.point, nearby, CoverFrame(f, it, onHours = if (LocalSettings.current.shows(AppPage.Hours)) ({ go(Tab.Hours) }) else null) { hour -> PageHead(top, onPicture = true, hour) }) { board -> CardHead(top) { OutingsBackLine(); board() } }
+        }
+      }
+      Tab.Place -> CardHead(top) { PlacePage(it, nearby) }
     }
   }
   unstarred?.let { n ->
@@ -555,10 +565,10 @@ private fun analysisShown(snap: Snapshot, nearby: NearbyReads): Boolean {
 
 /**
  * What was read for a place: a wait, a failure with « Réessayer », or the [content] with « pull to refresh ». The page opens at
- * its top for each [tab]: the rain tile opens the Détails at the top of the card, not in the middle of it.
+ * its top for each [page]: the rain tile opens the Détails at the top of the card, not in the middle of it.
  */
 @Composable
-private fun PlaceContent(state: HomeState, tab: Tab, pull: PagePull, content: @Composable (HomeState.Ready) -> Unit) {
+private fun PlaceContent(state: HomeState, page: String, pull: PagePull, content: @Composable (HomeState.Ready) -> Unit) {
   when (state) {
     HomeState.Loading -> Centered { CircularProgressIndicator(color = VigieColors.Accent); Text(stringResource(R.string.loading), color = VigieColors.Text2) }
     is HomeState.Failed ->
@@ -566,7 +576,7 @@ private fun PlaceContent(state: HomeState, tab: Tab, pull: PagePull, content: @C
         Text(state.message, color = VigieColors.Text, textAlign = TextAlign.Center)
         FailedFoot(state, pull::all)
       }
-    is HomeState.Ready -> Refreshable(state, tab, pull::all) { content(state) }
+    is HomeState.Ready -> Refreshable(state, page, pull::all) { content(state) }
   }
 }
 
@@ -604,8 +614,8 @@ private fun headRoom(): Dp =
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit, content: @Composable () -> Unit) {
-  val scroll = rememberSaveable(tab, saver = ScrollState.Saver) { ScrollState(0) }
+private fun Refreshable(state: HomeState.Ready, page: String, onRefresh: () -> Unit, content: @Composable () -> Unit) {
+  val scroll = rememberSaveable(page, saver = ScrollState.Saver) { ScrollState(0) }
   val pull = rememberPullToRefreshState()
   // On a page made ready beside the one on show, its wheel would turn unseen, 120 frames a second.
   val refreshing = state.refreshing && LocalPageShown.current
@@ -647,15 +657,6 @@ internal fun Glass(modifier: Modifier = Modifier, padding: Dp = 12.dp, content: 
   }
 }
 
-
-/** The name of the fourth tab. */
-@StringRes
-private fun fourthLabel(f: NearbyBoard.Fourth): Int =
-  when (f) {
-    NearbyBoard.Fourth.Sea -> R.string.tab_sea
-    NearbyBoard.Fourth.Beaches -> R.string.tab_beaches
-    NearbyBoard.Fourth.Ski -> R.string.tab_ski
-  }
 
 /** The followed places: the one of the page and how many, dots at the end of the line under its name. */
 private class Dots(val page: Int, val count: Int)
@@ -867,11 +868,9 @@ private fun HeadButton(@DrawableRes icon: Int, label: String, cover: Boolean, on
 @Composable
 private fun PagesBar(state: HomeState.Ready, tab: Tab, onTab: (Tab) -> Unit, onPicture: Boolean) {
   val now = rememberWallNowUtc()
-  val fourth = LocalFourth.current
-  val tabs =
-    LocalSettings.current.bar(tab.page) { hasPage(it, state.snapshot.point, fourth, now) && (it != AppPage.Sea || fourth.page != null || tab == Tab.Sea) }.map(Tab::of)
+  val tabs = LocalSettings.current.bar(tab.page) { hasPage(it, state.snapshot.point, now) }.map(Tab::of)
   val shown = if (tab in tabs) tab else Tab.Home
-  BoardPages(tabs.map { stringResource(if (it == Tab.Sea) fourthLabel(fourth.page ?: NearbyBoard.Fourth.Sea) else it.label) }, tabs.indexOf(shown), { onTab(tabs[it]) }, onPicture = onPicture)
+  BoardPages(tabs.map { stringResource(it.label) }, tabs.indexOf(shown), { onTab(tabs[it]) }, onPicture = onPicture)
 }
 
 /**
@@ -1033,10 +1032,14 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
   // Only the block « Jour et heures » chooses an hour: without it the whole page is now.
   val then = if (board && HomeBlock.DayHours in look.drawn) homeThen(state, chosen) else null
   val openSpots = LocalOpenSpots.current
+  val asked = LocalAskedOuting.current
   val opens =
     HomeOpens(
       hours = { onTab(Tab.Hours) },
-      fourth = { onTab(Tab.Sea) },
+      outing = {
+        asked.value = AskedOuting(it, null)
+        onTab(Tab.Sea)
+      },
       spots = openSpots,
       trip = { trip, leavesUtc -> openSavedRoute(trip, GoBlock.WAY, leavesUtc) },
       beach = LocalOpenBeach.current,
@@ -1204,6 +1207,8 @@ private fun SeaTab(top: PageTop, place: FollowedPlace, followed: Set<String>, se
       drawn,
       undraw,
       beach = b.beach,
+      name = shownName,
+      where = null,
       tabs = chips,
       selected = i,
       onSelect = { shown = it },
@@ -1222,6 +1227,7 @@ private fun SeaTab(top: PageTop, place: FollowedPlace, followed: Set<String>, se
     return
   }
   CardHead(top) {
+    OutingsBackLine()
     SeaBoardView(
       tabs = chips,
       selected = i,

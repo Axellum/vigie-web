@@ -13,6 +13,7 @@ import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Geo
 import fr.auxfilsdesidees.vigie.data.GustAlert
 import fr.auxfilsdesidees.vigie.data.HailAlert
+import fr.auxfilsdesidees.vigie.data.Outing
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.PlaceIcon
@@ -1060,17 +1061,18 @@ class HomeViewModel(
     _details.value = false
   }
 
-  private val _sea = MutableStateFlow(false)
+  private val _outing = MutableStateFlow<AskedOuting?>(null)
 
-  /** A notification of a slot or of the snow was touched: the tabs show the fourth tab (Mer, Pistes), once. */
-  val seaAsked: StateFlow<Boolean> = _sea.asStateFlow()
+  /** A notification of a slot or of the snow, a widget or a followed beach was touched: « Sorties » shows that page (Mer, Pistes), once. */
+  val outingAsked: StateFlow<AskedOuting?> = _outing.asStateFlow()
 
-  fun askSea() {
-    _sea.value = true
+  /** [place]: the key of the one that has the page; null, the one shown. */
+  fun askOuting(outing: Outing, place: String?) {
+    _outing.value = AskedOuting(outing, place)
   }
 
-  fun seaShown() {
-    _sea.value = false
+  fun outingShown() {
+    _outing.value = null
   }
 
   private val _hours = MutableStateFlow(false)

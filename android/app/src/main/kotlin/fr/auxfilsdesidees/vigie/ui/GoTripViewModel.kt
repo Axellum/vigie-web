@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.ViewModel
+import fr.auxfilsdesidees.vigie.data.GoOrNot
 import fr.auxfilsdesidees.vigie.data.RouteDeparture
 import fr.auxfilsdesidees.vigie.data.RouteWeatherResponse
 import fr.auxfilsdesidees.vigie.data.SavedRoute
@@ -70,6 +71,11 @@ class GoTripViewModel(
       }
       forget()
     }
+
+  private val others = mutableMapOf<String, GoTripViewModel>()
+
+  /** What reads [trip] in « Sorties », which shows several: this one for the trip of the Accueil, asked for once for both, else one of its own. */
+  fun of(trip: SavedRoute): GoTripViewModel = if (GoOrNot.tripOf(routes.value)?.id == trip.id) this else others.getOrPut(trip.id) { GoTripViewModel(routes, signedIn, clock, ask) }
 
   private fun forget() {
     _read.value = null

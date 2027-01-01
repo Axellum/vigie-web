@@ -83,7 +83,7 @@ internal object SeaWind {
         Triple(Lang.pick("Rafales", "Gusts"), unit(knots)) { _: SeaHour?, t: Long -> SeaScene.gustAt(b, t)?.let { SeaScene.Cell(sp(it)!!, "gust", it) } },
         Triple(Lang.pick("Vagues", "Waves"), Units.seaUnit()) { s: SeaHour?, _: Long -> s?.waveM?.let { SeaScene.Cell(Units.seaFigure(it), "waves", it) } },
         Triple(Lang.pick("Marée", "Tide"), Units.seaUnit()) { _: SeaHour?, t: Long -> SeaScene.tideAt(b, t)?.let { SeaScene.Cell(Units.seaFigure(it, 2)) } },
-      ).filter { r -> hours.indices.any { r.third(sea[it], at[it]) != null } }
+      ).filter { r -> hours.indices.count { r.third(sea[it], at[it]) != null } >= SeaBoard.rowFrom(b) }
     if (rows.isEmpty()) return null
     val n = min(hours.size, max(3, floor((w - 100) / 54).toInt()))
     val chosen = index.coerceIn(0, hours.size - 1)

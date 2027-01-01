@@ -77,6 +77,17 @@ class AppSettingsTest {
   }
 
   @Test
+  fun `all the outings are shown until one is taken off, which stays off`() {
+    assertTrue(Outing.entries.all(AppSettings.DEFAULT::shows))
+    assertFalse("outings_off" in AppSettings.encode(AppSettings.DEFAULT))
+    val s = AppSettings.DEFAULT.show(Outing.Mountain, false)
+    assertEquals(s, AppSettings.decode(AppSettings.encode(s)))
+    assertFalse(s.shows(Outing.Mountain))
+    assertEquals(AppSettings.DEFAULT, s.show(Outing.Mountain, true))
+    assertEquals(setOf(Outing.Trips), AppSettings.decode("""{"outings_off":["trips","later"]}""").outingsOff)
+  }
+
+  @Test
   fun `a value unknown here falls back, a page not named comes last`() {
     val s = AppSettings.decode("""{"order":["sea","moon","sea"],"icons":"gold","idle_minutes":3,"hidden":["home","details"],"start":"details"}""")
     assertEquals(listOf(AppPage.Sea, AppPage.Home, AppPage.Details, AppPage.Hours, AppPage.Place), s.order)

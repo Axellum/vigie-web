@@ -1,8 +1,8 @@
 # Vigie for Android
 
-A first, small native app that reads the public Vigie API, in French. Four tabs: the weather and the official warnings
-of a place (Accueil, and its Détails), a frise of the next 24 hours (Heures), and the beaches of the spots followed near
-it (Mer), or, where no spot is followed, the beaches around it (Plages) or its ski areas (Pistes).
+A first, small native app that reads the public Vigie API, in French. Its tabs: the weather and the official warnings
+of a place (Accueil, and its Détails), a frise of the next 24 hours (Heures), and what one goes
+out for (Sorties): the beaches of the spots followed near it or those around it (Mer), its ski areas (Pistes), and the saved trips.
 The user chooses the places and their spots; two home screen widgets show one of them. It is not on any store.
 
 - Kotlin and Jetpack Compose, one module (`app`), package `fr.auxfilsdesidees.vigie`.
@@ -37,8 +37,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   turned on, the map of the tides: `GET /data/tide-field.json`, the grid of the model `GET /data/tide-field/grid.bin` (the
   whole world, or the box in view once close) and the hours of ten ports of France, `GET /data/tide-ports.json` (again
   after 10 minutes). For
-  the Plages and Pistes tab: `GET /v1/beaches` and `GET /v1/ski/areas` around the place (its point at two decimals, once
-  a day), `GET /v1/point?marine=true` at the place (two decimals too) and at a beach shown, `GET /v1/tides` and
+  the beaches of Mer and the Pistes tab: `GET /v1/beaches` and `GET /v1/ski/areas` around the place (its point at two decimals, once
+  a day), `GET /v1/point?marine=true` at a beach shown, `GET /v1/tides` and
   `GET /v1/sea/places?type=bathing` at a beach of mainland France, `GET /v1/points?at=lat,lon,elevation` at the top and
   the foot of an area shown, both in one request (`GET /v1/point?elevation=` for each from a server that does not take the
   altitude), and `GET /v1/avalanches` there; for « J'y vais ou pas ? » at a place that is at no beach, `GET /v1/point` and
@@ -55,7 +55,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   Accueil of the settings). The page passes under the clock of the phone, which has a small plate behind it, as the icons and the
   three buttons: never a band. The head of the page holds the place (and a dot per followed place on the
   Accueil), « Relevé à 14 h 36 » (on a line of its own when the read is old or failed), the mark of the warnings (a
-  green check when none is in force; not read, or no source here: a line of words too) and the gear, over the bar Accueil · Détails · Heures · Mer. Everything scrolls; a tab is changed at the
+  green check when none is in force; not read, or no source here: a line of words too) and the gear, over the bar Accueil · Détails · Heures · Sorties. Everything scrolls; a tab is changed at the
   top of the page.
 - « Réglages », one page a subject (the author's choice of 31/12/2026): Lieux (and from there Plages et spots, Domaines skiables),
   Alertes (the bell of each place, « Mes alertes », then Déjà reçues), Trajets réguliers; Accueil (its blocks, each opening its own settings: Heures, Jours,
@@ -159,13 +159,20 @@ The user chooses the places and their spots; two home screen widgets show one of
   water, and the weather at the beach that comes in the same answer, is asked once an hour at most, since `/v1/point` is
   limited per address on the public server, its bathing site and its sea floor once a day. A copy shown because the read
   failed says how old it is.
-- Plages and Pistes (the sketches chosen by the author on 2026-11-28): where the place follows no spot, the fourth tab is
-  « Plages » when a sea beach is within 3 km, « Pistes » when a ski area is within 15 km, else « Mer » as before. Plages:
-  a chip « Autour », then one per beach kept (the star, kept on the phone); « Autour » shows the sea here (waves and the
-  state of the sea, swell, water, wind, gusts, UV, the next shower, the sun), the beaches within 14 km with how far and
-  where they are and their star, and 24 hours of wind and showers; a beach (kept, or touched in the list) its nine tiles
-  read at the beach (sea, swell, water, wind, air, UV, showers, current, sun; the tide and the bathing water in mainland
-  France), its 24 hours and its 7 days with the UV. Pistes: a chip per area kept (else the nearest) and the next one,
+- Sorties, for the sea, the mountain and the trips (the author, 2027-01-01; `ui/OutingsTab.kt`, `ui/board/OutingsBoard.kt`): a card each,
+  with its drawing, the answer of « J'y vais ou pas ? » and the three figures of its page, which a touch opens. A place that has one page of its
+  own and nothing beside it (no saved trip, no beach or area followed elsewhere) opens on that page; « ‹ Sorties » and the back of the phone
+  lead to the cards. A beach or an area followed elsewhere comes by the rule of the Accueil: within 60 km, farther when it is switched on. A saved trip has its answer, the
+  rain along its way and its hours, read by who has an account for the first five; a touch opens it on the map. What is shown is chosen at the foot of the page or in Réglages, Pages.
+- Mer and Pistes around a place (the sketches chosen by the author on 2026-11-28; one page for every beach since 2027-01-01, the
+  author): where the place follows no spot, « Mer » has the beaches of the catalogue when a sea beach is within
+  3 km; « Pistes » comes when a ski area is within 15 km, beside « Mer » where both are near. Mer: a chip per beach kept (the star, kept on the phone),
+  else three near ones, the first of them on the open sea, and « + n autour » for the list of the beaches within 14 km with how far
+  and where they are and their star (`ui/BeachesPage.kt`). A beach has the page of a followed spot (`ui/board/SeaCoverView.kt`): the
+  picture, its name on it, the ribbon of 72 hours, the hours under it, one cursor for all (`ui/board/ListedBeach.kt` makes its
+  `Beach`). Its weather and its tide (mainland France, open sea) are its own; its waves hour by hour are those of a surf spot within
+  8 km, which the page names, else only those read now: no row is drawn then. A tide of less than half a metre has no curve, a beach
+  that is sheltered or not judged neither waves nor tide. Pistes: a chip per area kept (else the nearest) and the next one,
   « + n autour » for the list; an area shows its lifts and heights, a sentence (the top and the foot now, the avalanche
   level at its heights, the snow to come), the mountain in section with the ribbon of its 72 hours, moved by a finger (no button plays
   them: a player stays on the map) and a line of the wind and the feels-like, which it does not draw, never folded, the snow on the ground, the bulletin (the
@@ -174,7 +181,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   blocks of the top and the foot, and the tile of the 0 °C, stay only where no section can say them
   (`ui/board/NearbyBoard*.kt`). The hours and the days are the Accueil's columns. Each read is asked when its page shows
   it, its copy on the phone first (`data/Nearby.kt`, a folder of its own, two days at most): the catalogues once a day,
-  the sea of the place every 15 minutes, a beach every 10, an area every 15 and its bulletin every 30, after a minute
+  a beach every 10 (its tide every 30), an area every 15 and its bulletin every 30, after a minute
   when the place is read again; their `/v1/point` wait for a share of their own, four a minute. The top and the foot
   of an area are one read of `/v1/points` at their two heights, one turn of that share; a server whose answer does not
   give the heights asked, or not their hour by hour temperature (`temp_hourly`, for the curve of the days at the top), is
@@ -182,7 +189,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   the share (three for the first area instead of two), so vigie-api #466 goes on the server before this app is offered.
 - The drawn places (`ui/scene/`, `ui/board/DrawnBlocks.kt`): the Pistes page of twenty-five ski areas (and their sheet on the
   map) opens on their mountain, and twenty-seven beaches are drawn, as the site draws them, for a place followed within 1 km of
-  their sand (« Autour »), on their own page in Plages and in their sheet on the map, and in Mer for a surf spot within 1 km, under the name of the beach drawn: the code of the site's `src/lib/scene/` written again in Kotlin on the phone's canvas, with its data, its
+  their sand, on their own page in Mer and in their sheet on the map, and for a surf spot within 1 km, under the name of the beach drawn: the code of the site's `src/lib/scene/` written again in Kotlin on the phone's canvas, with its data, its
   chance and its light. The mountain follows the hour of the section under it, the beach a ribbon of its own 72 hours, in Mer that of the page, where it takes the place
   of the living scene, the height of the tide its gauge gave being in the line under the ribbon (`SeaScene.line`); where it cannot be made, the scene comes back;
   the sky is the forecast's; what falls on a mountain is what its page says falls at the foot (`MountainSection.falling`, read by
@@ -225,8 +232,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   all is drawn on the phone's canvas (`TownMarks.kt`), for the season of the date, under the sun, the moon and the weather of the place, with snow on the ground when
   `SceneAsk.snowFromM` is given. They look south and hold the whole way of the sun. `DrawnTowns.at` chooses by the people who live around, without asking a server anything: the towns are
   in `assets/scene/towns.bin`, written from the site's `data/places.tsv.gz` by `tools/town_list_asset.py`. The site does not have them.
-- The sea in Plages: the waves and the tide are shown at a beach on the open sea only (`exposure` of `GET /v1/beaches`, France);
-  sheltered, not known or by a lake, a beach has its weather alone, and « Autour » follows the nearest beach by the sea. Where the
+- The sea of a beach of the list: the waves and the tide are shown at a beach on the open sea only (`exposure` of `GET /v1/beaches`, France);
+  sheltered, not known or by a lake, a beach has its weather alone. Where the
   answer does not judge a beach by the sea (an older API, another country), its sea is shown as before.
 - The sea map, as the site's `/sea` (the sketch chosen by the author on 2026-11-28): the map button in the head of the
   card, next to the gear, opens it on the place shown (France when there is none). The site's dark OpenFreeMap base map,
@@ -624,10 +631,11 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/HoursTab.kt` | the hours tab: day pills, the frise drawn on a canvas, the reading of an hour |
 | `ui/Drawing.kt` | weather icons, wind arrow, activity glyphs, monotone curve |
 | `ui/VigieApp.kt` | the frame: the head of the card and its bar of tabs, Accueil and Détails swiped between the places, Mer |
+| `ui/OutingsTab.kt`, `ui/board/OutingsBoard.kt` | Sorties: its cards, the page it opens at once, the rain along a trip (the second tested on the JVM) |
 | `ui/SeaViewModel.kt` | the beaches of Mer: the copy first, then the network when it is older than asked |
 | `data/Nearby.kt` | the beaches and ski areas around a place, the avalanche bulletin, the tide and the bathing water of a beach; their reader, its copies and its share of `/v1/point`; the beaches and areas kept (tested on the JVM) |
-| `ui/NearbyViewModel.kt` | the reads of Plages and Pistes: the copy first, then the network when it is older than asked; the stars |
-| `ui/NearbyTab.kt` | what the fourth tab is at a place, and the Plages and Pistes pages: their chips and what each asks |
+| `ui/NearbyViewModel.kt` | the reads of the beaches around and of Pistes: the copy first, then the network when it is older than asked; the stars |
+| `ui/NearbyTab.kt` | the pages Sorties opens at a place, and the Plages and Pistes pages: their chips and what each asks |
 | `app/src/main/baseline-prof.txt` | the baseline profile, written by `baselineprofile/` (never by hand) |
 | `app/proguard-rules.pro` | the app's own keep rules for R8 |
 | `data/Http.kt` | the app's HTTP client: one pool of connections, a disk cache that follows the server's `Cache-Control`; MapLibre's, without it |
@@ -658,7 +666,7 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/board/SeaBoardView.kt` | the Sea page drawn: the tabs of the beaches, the head, the tiles, the activities, the tide, the table |
 | `ui/board/SeaSurf.kt`, `SeaWind.kt` | what the Surf and Wind tabs of a beach say, its sea floor in section (tested on the JVM) |
 | `ui/board/SeaSurfView.kt` | the tabs Plage, Surf, Vent and the two last drawn: the round, the section, the days, the wind |
-| `ui/board/NearbyBoard.kt` | what Plages and Pistes say: the fourth tab, the sea around, a beach's tiles, an area's line and sentence, the avalanche level at its heights (tested on the JVM) |
+| `ui/board/NearbyBoard.kt` | what Plages and Pistes say: the pages a place has, the sea around, a beach's tiles, an area's line and sentence, the avalanche level at its heights (tested on the JVM) |
 | `ui/board/NearbyBoardView.kt` | Plages and Pistes drawn: the chips, « Autour », a beach, an area, its bulletin with the band of heights and the slopes |
 | `ui/board/DrawnBlocks.kt` | the mountain of a ski area and a beach on their pages: the drawing at the hour of the page, its words, the beach's hours |
 | `ui/scene/place/` | the real places, painted from what is seen from one point: the file read, the ground, the buildings, the trees, the sea, and how each is composed (tested on the JVM against the site's figures) |

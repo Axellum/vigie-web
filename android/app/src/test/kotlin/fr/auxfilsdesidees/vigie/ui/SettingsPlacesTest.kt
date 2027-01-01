@@ -49,6 +49,8 @@ class SettingsPlacesTest {
         "start" to pages.sets("copy(start ="),
         "detailsFull" to pages.sets("copy(detailsFull ="),
         "seaTable" to pages.sets("copy(seaTable ="),
+        // The switches of « Sorties », here and at the foot of its page.
+        "outingsOff" to ("ui/OutingsTab.kt" to "OutingSwitches").sets("s.show("),
         "tapStrip" to pages.sets("copy(tapStrip ="),
         "tapRain" to pages.sets("copy(tapRain ="),
         "idle" to pages.sets("copy(idle ="),
@@ -76,7 +78,7 @@ class SettingsPlacesTest {
         "blocks" to Triple(home, "BlocksChoice", "look.show("),
         "order" to Triple(home, "BlocksChoice", "look.move("),
         "againstYesterday" to Triple(home, "HomeLookScreen", "copy(againstYesterday ="),
-        "farBeaches" to Triple(home, "FarBeaches", ".fromAfar("),
+        "farBeaches" to Triple(home, "FarRows", ".fromAfar("),
         "hours" to Triple(strip, "StripScreen", "copy(hours ="),
         "days" to Triple(strip, "StripScreen", "copy(days ="),
         "hoursShown" to Triple(strip, "StripScreen", "copy(hoursShown ="),
@@ -113,10 +115,12 @@ class SettingsPlacesTest {
     val lines =
       mapOf(
         ("ui/SettingsScreen.kt" to "SettingsScreen") to listOf("open.places", "open.alerts", "open.routes", "open.home", "open.pages", "open.appearance", "open.units", "open.account", "AboutLine()"),
+        ("ui/SettingsScreen.kt" to "PagesScreen") to listOf("OutingSwitches("),
         ("ui/SettingsScreen.kt" to "AboutLine") to listOf("settings_terms", "settings_source"),
         ("ui/PlacesScreen.kt" to "PlacesScreen") to listOf("open.add", "open.spots", "open.skiAreas", "open.alerts"),
         ("ui/AlertsScreen.kt" to "AlertsScreen") to listOf("onClick = onRoutes", "onClick = onTold"),
         ("ui/HomeLookScreen.kt" to "HomeLookScreen") to listOf("BlocksChoice(", "FarBeaches("),
+        ("ui/HomeLookScreen.kt" to "FarBeaches") to listOf("FarRows("),
         ("ui/HomeLookScreen.kt" to "BlocksChoice") to listOf("open.strip(false)", "open.strip(true)", "open.strip(days)", "open.lines", "open.spots"),
       )
     lines.forEach { (at, words) -> words.forEach { assertTrue("${at.second}: $it", it in body(at.first, at.second)) } }
