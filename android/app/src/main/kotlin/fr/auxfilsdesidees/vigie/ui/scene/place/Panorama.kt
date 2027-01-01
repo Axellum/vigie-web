@@ -171,6 +171,13 @@ internal class Panorama(
     return seen[i] + (seen[i + 1] - seen[i]) * (k - i)
   }
 
+  /** The height in the drawing of the lowest point of the skyline, where the sky goes down the furthest. */
+  fun skylineFoot(): Double {
+    val crest = FloatArray((width / ridgeStep).toInt() + 1) { Float.NEGATIVE_INFINITY }
+    for (p in planes) for (i in p.ridge.indices) if (p.i0 + i in crest.indices) crest[p.i0 + i] = max(crest[p.i0 + i], p.ridge[i])
+    return eyeY - (crest.filter { it.isFinite() }.minOrNull() ?: return eyeY)
+  }
+
   /** Nothing more will be painted of it: lets go of its land, some 12 MB, but for what the drawing of a frame reads. */
   fun close() {
     seen

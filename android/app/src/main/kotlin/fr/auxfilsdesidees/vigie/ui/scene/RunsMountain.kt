@@ -17,9 +17,11 @@ import kotlin.math.roundToInt
 
 /**
  * The whole mountain of a ski area with its runs, seen from higher up than from its village. [name]: that of its files in `assets/scene/runs/`; [area]: the id of
- * the area; [style]: the place whose houses, trees and grass it has, its own where the app draws it from its village too.
+ * the area; [style]: the place whose houses, trees and grass it has, its own where the app draws it from its village too; [twin]: the same
+ * area under another id, where OpenStreetMap has it twice.
  */
-internal class MountainOfRuns(val name: String, val area: String, villageM: Int, val style: String = name) : DrawnMountain("runs-$name", "Les pistes", "The runs", listOf(area), villageM) {
+internal class MountainOfRuns(val name: String, val area: String, villageM: Int, val style: String = name, twin: String? = null) :
+  DrawnMountain("runs-$name", "Les pistes", "The runs", listOfNotNull(area, twin), villageM) {
   override val asset: String
     get() = "scene/runs/$name.bin"
 
@@ -42,12 +44,12 @@ internal object RunsMountains {
       MountainOfRuns("les-3-vallees", "ski-les-3-vallees-e0f4", 1750, style = "courchevel"),
       MountainOfRuns("brevent-flegere", "ski-brevent-flegere-chamonix-b29b", 1035, style = "chamonix"),
       MountainOfRuns("grands-montets", "ski-les-grands-montets-2b69", 1250, style = "chamonix"),
-      MountainOfRuns("chamrousse", "ski-domaine-skiable-chamrousse-36fa", 1670, style = "la-clusaz"),
+      MountainOfRuns("chamrousse", "ski-domaine-skiable-chamrousse-36fa", 1670, style = "la-clusaz", twin = "ski-chamrousse-064e"),
       MountainOfRuns("flaine", "ski-flaine-60bd", 1560, style = "la-clusaz"),
       MountainOfRuns("val-cenis", "ski-val-cenis-e1b8", 1400, style = "la-clusaz"),
     )
 
-  fun of(areaId: String): MountainOfRuns? = ALL.find { it.area == areaId }
+  fun of(areaId: String): MountainOfRuns? = ALL.find { areaId in it.areas }
 }
 
 /** How wide a side of the mountain is painted, in the points of its own drawing, [HEIGHT] high: what a phone shows of it and some more on each side. */

@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.scene.place
 
+import fr.auxfilsdesidees.vigie.ui.scene.CLOUD_FOOT
 import fr.auxfilsdesidees.vigie.ui.scene.FOG_TOP
 import fr.auxfilsdesidees.vigie.ui.scene.HEIGHT
 import fr.auxfilsdesidees.vigie.ui.scene.Hour
@@ -52,6 +53,8 @@ internal class PlaceStage(style: PlaceStyle, file: ByteArray, lat: Double? = nul
       m.azimuth,
       m.pxPerDeg,
       horizon = if (m.sea) m.eyeY + 4 else m.eyeY - 20,
+      // From high up, the crests are seen under the horizon: the clouds go down to the lowest of them.
+      cloudFoot = if (m.sea) m.eyeY + 4 + CLOUD_FOOT else max(m.eyeY - 20 + CLOUD_FOOT, m.skylineFoot() + 2),
       altitude = m::seenAt,
       // The sky over a beach is higher than the drawing: the sun goes up fast near the horizon, and never out of it.
       up = { if (m.sea) m.eyeY - 1 - (m.eyeY - 12) * (1 - exp(-max(-1.0, it) / 20)) else m.eyeY - it * m.pxPerDeg },

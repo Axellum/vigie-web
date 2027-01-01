@@ -27,6 +27,8 @@ internal class View(
   val pxPerDeg: Double,
   /** The height the sky ends at, behind what stands there. */
   val horizon: Double,
+  /** How far down the clouds are painted: what stands there hides where they stop. */
+  val cloudFoot: Double = horizon + CLOUD_FOOT,
   /** The height in the drawing an altitude is seen at, where snow turns to rain; a beach has none. */
   val altitude: (Double) -> Double = { HEIGHT / 2 },
   /** The height in the drawing of the sun or the moon, from its degrees above the horizon. */
@@ -139,6 +141,9 @@ private fun moonShape(g: Pen, elongation: Double, r: Double) {
 }
 
 internal const val CLOUD_LAYERS = 2
+
+/** The clouds are painted down to this far under the horizon (points). */
+internal const val CLOUD_FOOT = 60.0
 
 /** One of the two layers of clouds, which drift one against the other. */
 internal fun drawClouds(f: Frame, layer: Int) {

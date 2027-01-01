@@ -1,8 +1,11 @@
 package fr.auxfilsdesidees.vigie.ui.runs
 
 import fr.auxfilsdesidees.vigie.data.RunsParser
+import fr.auxfilsdesidees.vigie.ui.scene.CLOUD_FOOT
 import fr.auxfilsdesidees.vigie.ui.scene.RunsMountains
 import fr.auxfilsdesidees.vigie.ui.scene.place.PLACES
+import fr.auxfilsdesidees.vigie.ui.scene.place.PlaceStage
+import fr.auxfilsdesidees.vigie.ui.scene.place.readPanorama
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -84,6 +87,28 @@ class RunsFramingTest {
     }
   }
 
-  private fun panorama(name: String) =
-    fr.auxfilsdesidees.vigie.ui.scene.place.readPanorama(java.util.zip.GZIPInputStream(File("src/main/assets/scene/runs/$name.bin").inputStream()).use { it.readBytes() })
+  /** Seen from 7 000 m, the crests are far under the horizon: the clouds stopped over them, in a straight line across the sky. */
+  @Test
+  fun theCloudsGoDownToTheCrests() {
+    val under = mutableListOf<String>()
+    for (mountain in RunsMountains.ALL) {
+      val view = PlaceStage(PLACES.getValue(mountain.style), unzipped(mountain.name)).view
+      val foot = panorama(mountain.name).skylineFoot()
+      assertTrue("${mountain.name}: $foot, ${view.cloudFoot}", view.cloudFoot > foot)
+      if (foot > view.horizon + CLOUD_FOOT) under += mountain.name
+    }
+    assertTrue("$under", under.containsAll(listOf("les-3-vallees", "la-plagne")))
+  }
+
+  /** Chamrousse is twice in OpenStreetMap: both lead to its runs. */
+  @Test
+  fun everyAreaHasItsRuns() {
+    for (mountain in RunsMountains.ALL) for (id in mountain.areas) assertEquals(mountain.name, RunsMountains.of(id)?.name)
+    assertEquals("chamrousse", RunsMountains.of("ski-chamrousse-064e")?.name)
+    assertEquals(null, RunsMountains.of("ski-gavarnie-gedre-ec30"))
+  }
+
+  private fun unzipped(name: String) = java.util.zip.GZIPInputStream(File("src/main/assets/scene/runs/$name.bin").inputStream()).use { it.readBytes() }
+
+  private fun panorama(name: String) = readPanorama(unzipped(name))
 }
