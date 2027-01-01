@@ -8,6 +8,7 @@ import fr.auxfilsdesidees.vigie.data.GoOrNot
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.PlacePicture
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.ui.CoverFigure
@@ -19,10 +20,13 @@ import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.scene.AerialPlaces
 import fr.auxfilsdesidees.vigie.ui.scene.BeachKinds
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnMountain
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnPlace
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnTown
 import fr.auxfilsdesidees.vigie.ui.scene.MountainKinds
+import fr.auxfilsdesidees.vigie.ui.scene.PictureCatalog
+import fr.auxfilsdesidees.vigie.ui.scene.PictureView
 import fr.auxfilsdesidees.vigie.data.WindScale
 
 /**
@@ -50,8 +54,12 @@ internal object HomeCover {
     /** What is around the place is still being read. */
     data object Reading : Drawing
 
-    /** The landscape of [place]: of a beach, with the waves of its [shore]; of the ski [area] it is at; or of a town, neither. */
-    data class Of(val place: DrawnPlace, val shore: Shore? = null, val area: SkiArea? = null) : Drawing
+    /** The landscape of [place]: of a beach, with the waves of its [shore]; of the ski [area] it is at; or of a town, neither. [chosen]: the user chose it, whatever the place is, instead of its [own]; its shore and its area are still those of the place. */
+    data class Of(val place: DrawnPlace, val shore: Shore? = null, val area: SkiArea? = null, val chosen: PictureView? = null, val own: DrawnPlace? = null) : Drawing {
+      /** Where the snow of the area is counted from on a picture chosen: the village of the view the place has of its own, else the foot of the area. */
+      val baseM: Int?
+        get() = if (chosen == null) area?.footM else (own as? DrawnMountain)?.villageM ?: area?.footM
+    }
   }
 
   /** What is around a place, as far as it is read: null once it could not be, or while it is [reading]. */
@@ -87,6 +95,17 @@ internal object HomeCover {
     GoMountain.areaAt(place, areas.items.orEmpty(), kept)?.let { a -> (DrawnScenes.mountainOf(a.id) ?: MountainKinds.of(a))?.let { return Drawing.Of(it, area = a) } }
     shore(SHORE_KM)?.let { return it }
     return town?.let { Drawing.Of(it) } ?: if (townKnown) Drawing.None else Drawing.Reading
+  }
+
+  /**
+   * The [drawing] of a [place] with the [picture] the user chose over it. Only what is seen changes: the answer, the weather of the top of a ski area and the
+   * waves stay those of the place. One the app no longer has leaves the place its own.
+   */
+  fun chosen(drawing: Drawing, picture: PlacePicture?, place: Place): Drawing {
+    val view = (picture as? PlacePicture.Drawing)?.let { PictureCatalog.of(it.file) } ?: return drawing
+    if (drawing == Drawing.Reading || (drawing as? Drawing.Of)?.place?.file == view.file) return drawing
+    val at = view.at(place.lat, place.lon) ?: return drawing
+    return if (drawing is Drawing.Of) drawing.copy(place = at, chosen = view, own = drawing.place) else Drawing.Of(at, chosen = view)
   }
 
   /** Whether [place] is the [area] itself: its page opens on the weather of the top. */

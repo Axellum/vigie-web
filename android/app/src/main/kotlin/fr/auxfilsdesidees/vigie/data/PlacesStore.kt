@@ -76,6 +76,13 @@ data class Choices(
     return if (marked[index].home && !places[index].home) next.homed(key, currentPlace?.key) else next
   }
 
+  /** What is over the Accueil of the place [key]: [picture], or the landscape the app finds for it (null). « Ici » may have one too: it stays as the phone moves. */
+  fun picture(key: String, picture: PlacePicture?): Choices = copy(places = places.map { if (it.key == key) it.copy(picture = picture) else it })
+
+  /** The photos the places have, by their names. */
+  val photos: Set<String>
+    get() = places.mapNotNull { (it.picture as? PlacePicture.Photo)?.file }.toSet()
+
   /**
    * « Ma maison » first of the list, and only one: when [chosen] has the house, any other goes back to the pin. The place
    * [shown] stays the one shown.
@@ -328,6 +335,9 @@ data class Choices(
 class PlacesStore(private val kv: KeyValue) {
   fun load(): Choices = kv.read(KEY)?.let(::decode) ?: Choices.EMPTY
 
+  /** The photos of the places as last saved; null when what is saved cannot be read: nothing is known of them then. */
+  fun photos(): Set<String>? = kv.read(KEY).let { if (it == null) emptySet() else decode(it)?.photos }
+
   fun save(choices: Choices) = kv.write(KEY, encode(choices))
 
   /**
@@ -361,6 +371,7 @@ class PlacesStore(private val kv: KeyValue) {
                     if (f.parked.isNotEmpty()) put("parked", JsonArray(f.parked.map(::JsonPrimitive)))
                     f.icon?.let { put("icon", it.key) }
                     f.keptUtc?.let { put("kept", it) }
+                    f.picture?.let { put("picture", it.wire) }
                     f.rain?.let { r ->
                       put(
                         "rain",
@@ -550,7 +561,7 @@ class PlacesStore(private val kv: KeyValue) {
             // A place that follows the phone has the phone's picture.
             val icon = PlaceIcon.of((o["icon"] as? JsonPrimitive)?.contentOrNull)?.takeIf { !here }
             val kept = (o["kept"] as? JsonPrimitive)?.longOrNull?.takeIf { !here }
-            FollowedPlace(Place(name, lat, lon, region, here), spots, bell, parked, rain, gusts, hail, aurora, icon, kept)
+            FollowedPlace(Place(name, lat, lon, region, here), spots, bell, parked, rain, gusts, hail, aurora, icon, kept, PlacePicture.of((o["picture"] as? JsonPrimitive)?.contentOrNull))
           }
         val current = root["current"]?.jsonPrimitive?.intOrNull ?: 0
         val travel = if (hereSeen) travel(root["travel"] as? JsonObject) else Travel.NONE

@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -15,11 +16,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -137,7 +140,8 @@ internal fun coordsText(lat: Double, lon: Double): String {
 /**
  * The name and the picture of a place (« Garder ce lieu » on the map, « Nom et icône » in « Lieux »): its name, up to
  * [Choices.NAME_MAX] characters, a few ideas, the six pictures and a word on the house, then « Annuler » and [keep]. The
- * name cannot be blank.
+ * name cannot be blank. [writes]: the keyboard opens at once for its name;
+ * [picture]: the line of what is over its Accueil, which the keyboard would hide.
  */
 @Composable
 internal fun NamingForm(
@@ -148,9 +152,11 @@ internal fun NamingForm(
   keep: String,
   onCancel: () -> Unit,
   onKeep: () -> Unit,
+  writes: Boolean = true,
+  picture: (@Composable () -> Unit)? = null,
 ) {
   val focus = remember { FocusRequester() }
-  LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+  LaunchedEffect(Unit) { if (writes) runCatching { focus.requestFocus() } }
   val ready = name.isNotBlank()
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -215,6 +221,7 @@ internal fun NamingForm(
       Spacer(Modifier.width(8.dp))
       Text(stringResource(R.string.place_home_note), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
     }
+    picture?.invoke()
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       val shape = RoundedCornerShape(12.dp)
       Text(
@@ -246,19 +253,23 @@ internal fun NamingForm(
   }
 }
 
-/** « Nom et icône » of a followed place, from « Lieux »: the same form, in a window; [onSave] with what was chosen. */
+/**
+ * « Nom, icône et image » of a followed place, from « Lieux »: the same form, in a window; [onSave] with what was chosen. « Changer » keeps it too, then goes on
+ * to the picture ([onPicture]). [found]: the landscape the app finds for the place.
+ */
 @Composable
-internal fun PlaceNameDialog(f: FollowedPlace, onSave: (String, PlaceIcon) -> Unit, onClose: () -> Unit) {
+internal fun PlaceNameDialog(f: FollowedPlace, found: String?, onSave: (String, PlaceIcon) -> Unit, onPicture: () -> Unit, onClose: () -> Unit) {
   var name by rememberSaveable(f.key) { mutableStateOf(f.place.name) }
   var icon by rememberSaveable(f.key) { mutableStateOf((f.icon ?: PlaceIcon.Pin).key) }
   Dialog(onDismissRequest = onClose) {
     PageSize {
       val shape = RoundedCornerShape(22.dp)
       Column(
-        Modifier.fillMaxWidth().background(VigieColors.Bar.copy(alpha = 1f), shape).border(1.5.dp, VigieColors.GlassBorder, shape).padding(16.dp),
+        Modifier.fillMaxWidth().background(VigieColors.Bar.copy(alpha = 1f), shape).border(1.5.dp, VigieColors.GlassBorder, shape).clip(shape).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Text(stringResource(R.string.place_edit_title), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+        // An old Android gives the focus of a new window to the first that takes it: the title, not the name and its keyboard.
+        Text(stringResource(R.string.place_edit_title), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.focusable())
         NamingForm(
           name,
           { name = it },
@@ -269,6 +280,14 @@ internal fun PlaceNameDialog(f: FollowedPlace, onSave: (String, PlaceIcon) -> Un
           onKeep = {
             onSave(name, PlaceIcon.of(icon) ?: PlaceIcon.Pin)
             onClose()
+          },
+          writes = false,
+          picture = {
+            PictureLine(f.picture, found, stringResource(R.string.picture_change)) {
+              onSave(name, PlaceIcon.of(icon) ?: PlaceIcon.Pin)
+              onClose()
+              onPicture()
+            }
           },
         )
       }

@@ -94,18 +94,19 @@ import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
+import fr.auxfilsdesidees.vigie.ui.board.HomeCover
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlinx.coroutines.launch
 
-/** The pages « Lieux » opens. */
-internal class PlacesLinks(val add: () -> Unit, val spots: () -> Unit, val skiAreas: () -> Unit, val alerts: () -> Unit)
+/** The pages « Lieux » opens; [picture]: the drawer of the pictures of a place, by its key. */
+internal class PlacesLinks(val add: () -> Unit, val spots: () -> Unit, val skiAreas: () -> Unit, val alerts: () -> Unit, val picture: (String) -> Unit)
 
 /**
  * « Lieux », in the settings: the followed places (touch one to show it, drag it by its handle, the pencil for its name and its picture, the
  * cross to stop following it) and « Ajouter un lieu »; then what is followed around them, each on its page, and the way to their alerts.
  */
 @Composable
-internal fun PlacesScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, routeStore: RouteStore, open: PlacesLinks, onBack: () -> Unit) {
+internal fun PlacesScreen(viewModel: HomeViewModel, sea: SeaReads, nearby: NearbyViewModel, routeStore: RouteStore, open: PlacesLinks, onBack: () -> Unit) {
   val app by viewModel.app.collectAsStateWithLifecycle()
   val kept by nearby.kept.collectAsStateWithLifecycle()
   val context = LocalContext.current
@@ -166,7 +167,11 @@ internal fun PlacesScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, rou
     }
   }
   editing?.let { key ->
-    choices.places.firstOrNull { it.key == key }?.let { f -> PlaceNameDialog(f, { name, icon -> viewModel.markPlace(f.key, name, icon) }) { editing = null } } ?: run { editing = null }
+    choices.places.firstOrNull { it.key == key }?.let { f ->
+      val readUtc = (app.stateOf(f) as? HomeState.Ready)?.snapshot?.point?.serverUtc ?: 0L
+      val found = (rememberHomeDrawing(f, readUtc, sea, nearby) as? HomeCover.Drawing.Of)?.place?.file
+      PlaceNameDialog(f, found, { name, icon -> viewModel.markPlace(f.key, name, icon) }, onPicture = { open.picture(f.key) }) { editing = null }
+    } ?: run { editing = null }
   }
 }
 
@@ -218,10 +223,10 @@ private fun PlaceLine(f: FollowedPlace, shown: Boolean, onShow: () -> Unit, onEd
 
 /**
  * « Ajouter un lieu », from « Lieux » and from the menu of the places on the Accueil: by name or position. The place added is the one shown, with
- * the spots nearest to it; a ski area is followed with the place it is at. [onAdded]: it is done.
+ * the spots nearest to it; a ski area is followed with the place it is at. [onAdded]: it is done, with the key of the place when it is a new one.
  */
 @Composable
-internal fun AddPlaceScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, routeStore: RouteStore, onAdded: () -> Unit, onBack: () -> Unit) {
+internal fun AddPlaceScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, routeStore: RouteStore, onAdded: (String?) -> Unit, onBack: () -> Unit) {
   val catalogue by viewModel.catalogue.collectAsStateWithLifecycle()
   val account = phoneAccount(viewModel, routeStore)
   LaunchedEffect(Unit) { viewModel.loadCatalogue() }
@@ -232,6 +237,7 @@ internal fun AddPlaceScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, r
       val spots =
         if (skiAreaId != null) emptyList()
         else (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.suggested(it, place.lat, place.lon) }.orEmpty()
+      val before = viewModel.app.value.choices.places.map { it.key }
       val added = viewModel.addPlace(place, spots)
       if (added) account.syncPlacesQuietly()
       if (skiAreaId != null) {
@@ -241,7 +247,7 @@ internal fun AddPlaceScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, r
       exists = !added && skiAreaId == null
       if (!exists) {
         viewModel.clearSearch()
-        onAdded()
+        onAdded(viewModel.app.value.choices.currentPlace?.key?.takeIf { added && it !in before })
       }
     }
     AccountFull(account)

@@ -17,6 +17,7 @@ import fr.auxfilsdesidees.vigie.data.Outing
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.PlaceIcon
+import fr.auxfilsdesidees.vigie.data.PlacePicture
 import fr.auxfilsdesidees.vigie.data.PlacesStore
 import fr.auxfilsdesidees.vigie.data.RainAlert
 import fr.auxfilsdesidees.vigie.data.SlotAlert
@@ -527,6 +528,9 @@ class HomeViewModel(
   /** The places as last saved: what a sync compares, even when another window of the app changed them. */
   fun savedPlaces(): List<FollowedPlace> = store.load().places
 
+  /** The photos they have ([PlacesStore.photos]). */
+  fun savedPhotos(): Set<String>? = store.photos()
+
   /**
    * What a sync with the Vigie account changed: new names, moved and new places, then removals, without touching « Ici » or
    * the local alerts of the places that stay. A new or moved place gets the spots near it, as one added by hand. Nothing
@@ -809,6 +813,12 @@ class HomeViewModel(
     // The new name is the one of its page at once, and of its widgets.
     _app.value.states[key]?.let { setState(key, it.namedNow(key)) }
     viewModelScope.launch { tell() }
+  }
+
+  /** « Image » of a followed place ([Choices.picture]); null, the landscape the app finds. Neither the widgets nor the server show it: they are told nothing. */
+  fun choosePicture(key: String, picture: PlacePicture?) {
+    val next = _app.value.choices.picture(key, picture)
+    if (next != _app.value.choices) save(next)
   }
 
   /** The town nearest to a point (the site's, as for « Ici »): what a point picked on the map is « près de »; null when none. */
