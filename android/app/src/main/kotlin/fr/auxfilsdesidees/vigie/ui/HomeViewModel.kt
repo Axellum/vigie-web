@@ -797,8 +797,13 @@ class HomeViewModel(
    * « Garder ce lieu » on a point of the map: followed alone under its name, with its [icon], and shown; « Annuler » takes
    * it away ([undoStar]). Null when a place at that point is followed already.
    */
-  fun keepPlace(place: Place, icon: PlaceIcon): Starred? {
-    val next = _app.value.choices.keep(place, icon, clock() / 1000) ?: return null
+  fun keepPlace(place: Place, icon: PlaceIcon): Starred? = kept(_app.value.choices.keep(place, icon, clock() / 1000))
+
+  /** « Enregistrer l'endroit où je suis »: a place that stays where the phone was, with the [spots] near it; false when one is there already. */
+  fun keepWhereIAm(place: Place, icon: PlaceIcon, spots: List<String>): Boolean = kept(_app.value.choices.keep(place, icon, null, spots)) != null
+
+  private fun kept(next: Choices?): Starred? {
+    if (next == null) return null
     val kept = next.currentPlace ?: return null
     afterStar(next, kept.key)
     return Starred.Town(kept.key, kept.place.label)

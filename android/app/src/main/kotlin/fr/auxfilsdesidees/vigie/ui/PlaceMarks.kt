@@ -184,7 +184,7 @@ internal fun NamingForm(
         ),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      stringArrayResource(R.array.place_name_ideas).forEach { idea ->
+      stringArrayResource(R.array.place_name_ideas).forEachIndexed { i, idea ->
         val pill = RoundedCornerShape(50)
         Text(
           idea,
@@ -193,7 +193,11 @@ internal fun NamingForm(
           modifier =
             Modifier.clip(pill)
               .border(1.dp, VigieColors.Rule, pill)
-              .clickable(role = Role.Button) { onName(idea) }
+              .clickable(role = Role.Button) {
+                onName(idea)
+                // « Maison », the first one, is the house too: its name alone did not make the place « ma maison ».
+                if (i == 0) onIcon(PlaceIcon.Home)
+              }
               .padding(horizontal = 12.dp, vertical = 6.dp),
         )
       }

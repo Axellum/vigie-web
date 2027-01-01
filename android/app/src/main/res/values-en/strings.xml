@@ -144,6 +144,12 @@
     <string name="search_hamlets">Also show %1$d hamlets named %2$s</string>
     <string name="search_busy">Searching…</string>
     <string name="locate">Use my position (within 1 km)</string>
+    <string name="locate_follow">Follow my position: the place “Here”</string>
+    <string name="keep_here">Save where I am</string>
+    <string name="keep_here_hint">A fixed place, with the name you give it: it stays there when you move.</string>
+    <string name="keep_here_near">You are %1$s.</string>
+    <string name="keep_here_denied">Location denied: allow it in the phone\'s settings, or search for the place by name.</string>
+    <string name="keep_here_precision">An approximate position, within a kilometre or two. For an exact point, press and hold on the map.</string>
     <string name="locating">Locating…</string>
     <string name="locate_denied">Location denied: search for the place by name.</string>
     <string name="locate_none">Location unavailable: is the phone\'s location turned on?</string>

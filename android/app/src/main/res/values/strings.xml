@@ -152,6 +152,12 @@
     <string name="search_hamlets">Voir aussi %1$d hameaux nommés %2$s</string>
     <string name="search_busy">Recherche…</string>
     <string name="locate">Utiliser ma position (à 1 km près)</string>
+    <string name="locate_follow">Suivre ma position : le lieu « Ici »</string>
+    <string name="keep_here">Enregistrer l\'endroit où je suis</string>
+    <string name="keep_here_hint">Un lieu fixe, avec le nom que vous voulez : il reste là quand vous bougez.</string>
+    <string name="keep_here_near">Vous êtes %1$s.</string>
+    <string name="keep_here_denied">Position refusée : autorisez-la dans les réglages du téléphone, ou cherchez le lieu par son nom.</string>
+    <string name="keep_here_precision">Position approximative, à un ou deux kilomètres. Pour un point précis, touchez longuement la carte.</string>
     <string name="locating">Position en cours…</string>
     <string name="locate_denied">Position refusée : cherchez le lieu par son nom.</string>
     <string name="locate_none">Position indisponible : la localisation du téléphone est-elle activée ?</string>
