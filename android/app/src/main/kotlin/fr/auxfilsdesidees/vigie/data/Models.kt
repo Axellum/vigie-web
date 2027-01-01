@@ -40,6 +40,7 @@ data class Place(val name: String, val lat: Double, val lon: Double, val region:
  * possible; [aurora] its alert of the aurora visible. The place « Ici » never has one: Vigie does not follow the phone for
  * its alerts. [icon] is the picture chosen for it (null, none: the pin), [PlaceIcon.Home] making it « ma maison », first of
  * the list and the only one; [keptUtc] when it was kept from a point of the map (null for a place found by its name).
+ * [picture]: what was chosen to be over its Accueil (null, none: the landscape the app finds for it).
  */
 data class FollowedPlace(
   val place: Place,
@@ -52,6 +53,7 @@ data class FollowedPlace(
   val aurora: AuroraAlert? = null,
   val icon: PlaceIcon? = null,
   val keptUtc: Long? = null,
+  val picture: PlacePicture? = null,
 ) {
   /** Whether this place is « ma maison »: the house was chosen for it. */
   val home: Boolean
@@ -70,6 +72,41 @@ data class FollowedPlace(
 
   companion object {
     const val HERE_KEY = "here"
+  }
+}
+
+/** What the user chose to have over the Accueil of a place, kept as [wire]. It is on this phone alone: the account has no room for it. */
+sealed interface PlacePicture {
+  val wire: String
+
+  /** One of the landscapes the app draws, by the name of its file. */
+  data class Drawing(val file: String) : PlacePicture {
+    override val wire
+      get() = DRAWING + file
+  }
+
+  /** A photo of the user: [file], the name of the copy the app keeps of it ([PlacePhotos]). */
+  data class Photo(val file: String) : PlacePicture {
+    override val wire
+      get() = PHOTO + file
+  }
+
+  companion object {
+    private const val DRAWING = "drawing:"
+    private const val PHOTO = "photo:"
+
+    /** The names the app gives: nothing read from the settings leads out of its own folder. */
+    private val NAME = Regex("[a-z0-9-]+")
+    private val PHOTO_NAME = Regex("[a-z0-9-]+\\.jpg")
+
+    /** The picture of [wire]; null for none, or one this version does not know. */
+    fun of(wire: String?): PlacePicture? =
+      when {
+        wire == null -> null
+        wire.startsWith(DRAWING) -> wire.removePrefix(DRAWING).takeIf(NAME::matches)?.let(::Drawing)
+        wire.startsWith(PHOTO) -> wire.removePrefix(PHOTO).takeIf(PHOTO_NAME::matches)?.let(::Photo)
+        else -> null
+      }
   }
 }
 

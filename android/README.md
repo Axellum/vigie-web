@@ -65,7 +65,7 @@ The user chooses the places and their spots; two home screen widgets show one of
 - Places and spots: the first launch asks for a place (search, or the phone's approximate position rounded to about
   1 km, asked only when touched), then offers the nearest spots, those within 60 km ticked (three at most). Later, the
   gear in the head of the card opens « Réglages », then « Lieux »: the followed places (touch one to show it, drag it by its
-  handle, pencil for its name and its picture, cross to stop
+  handle, pencil for its name, its icon and its picture, cross to stop
   following it, « Ajouter un lieu », also in the menu of the places on the Accueil), then « Plages et spots » (the spots of a place, the
   curve puts one first: the frise draws it, and the nearest other ones) and « Domaines skiables ». Accueil and Détails swipe between the places; Heures and Mer show the place shown last. The
   search puts the places of France first (the site ranks equal matches by population).
@@ -675,3 +675,14 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/board/FamilyIcons.kt` | the family's weather icons and the card's glyphs, drawn from their SVG (tested on the JVM) |
 | `ui/board/FamilyIconData.kt` | those SVG, written by `tools/family_icons.py` from the card; not edited by hand |
 | `ui/theme/` | the four themes of « Couleurs de l'appli » (`AppPalette`, read through `VigieColors`) and the type scale |
+
+## The picture of a place
+
+Each place may have a picture chosen by the user over its Accueil ([`PictureDrawer.kt`](app/src/main/kotlin/fr/auxfilsdesidees/vigie/ui/PictureDrawer.kt)):
+one of the drawings of the app ([`PictureCatalog.kt`](app/src/main/kotlin/fr/auxfilsdesidees/vigie/ui/scene/PictureCatalog.kt)), under the sun and the
+weather of the place, or a photo. Only the picture changes: the numbers, the answer and the sea stay those of the place. The choice is in the settings of
+the phone, not in the account.
+
+- A new drawing needs its line in the catalogue and its small picture, 320 x 200, in `assets/scene/thumb/<file>.webp`; a test counts them.
+- A photo comes from Android's own picker, so the app asks for no permission. A cut and smaller copy, without the data of the original, is in
+  `noBackupFilesDir/place-photos`; it goes with its place. Where it is missing (a phone restored from a backup), the place has its own landscape again.

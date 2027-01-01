@@ -259,4 +259,27 @@ class PlacesStoreTest {
     val all = listOf(none, belled, rainOn, rainOff, gustsOn, gustsOff, hailOn, hailOff, auroraOn, auroraOff, hereAlerted, hereBelled)
     assertEquals(all.filter { it.told }, Choices(all, 0).sent)
   }
+
+  @Test
+  fun `the picture chosen for a place is kept with it, « Ici » too, and follows neither its name nor the account`() {
+    val kv = Memory()
+    val photo = PlacePicture.Photo("0f8fad5b-d9cb-469f-a165-70867728950e.jpg")
+    val here = FollowedPlace(Place("", 47.7, -3.3, here = true), emptyList())
+    val choices = Choices(listOf(here, lorient, quiberon), 0).picture(here.key, photo).picture(lorient.key, PlacePicture.Drawing("la-clusaz"))
+    PlacesStore(kv).save(choices)
+    assertEquals(choices, PlacesStore(kv).load())
+    assertEquals(setOf(photo.file), choices.photos)
+    assertNull(choices.places[2].picture)
+    val named = choices.mark(lorient.key, "Maison", PlaceIcon.Pin)
+    assertEquals(PlacePicture.Drawing("la-clusaz"), named.places.first { it.place.lat == lorient.place.lat }.picture)
+    assertEquals(emptySet<String>(), choices.picture(here.key, null).photos)
+  }
+
+  @Test
+  fun `a list written before the pictures reads as it was, and no name leads out of the folder of the photos`() {
+    val read = PlacesStore.decode("""{"current":0,"places":[{"name":"Paris","lat":48.85,"lon":2.35,"spots":[]}]}""")!!
+    assertNull(read.places[0].picture)
+    for (bad in listOf("", "photo:", "photo:../settings.jpg", "photo:a/b.jpg", "photo:a.png", "drawing:../x", "drawing:", "other:x")) assertNull(bad, PlacePicture.of(bad))
+    for (p in listOf(PlacePicture.Drawing("etretat"), PlacePicture.Photo("a-1.jpg"))) assertEquals(p, PlacePicture.of(p.wire))
+  }
 }

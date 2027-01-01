@@ -16,6 +16,7 @@ import fr.auxfilsdesidees.vigie.data.HailAlert
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.PlaceIcon
+import fr.auxfilsdesidees.vigie.data.PlacePicture
 import fr.auxfilsdesidees.vigie.data.PlacesStore
 import fr.auxfilsdesidees.vigie.data.RainAlert
 import fr.auxfilsdesidees.vigie.data.SlotAlert
@@ -808,6 +809,12 @@ class HomeViewModel(
     // The new name is the one of its page at once, and of its widgets.
     _app.value.states[key]?.let { setState(key, it.namedNow(key)) }
     viewModelScope.launch { tell() }
+  }
+
+  /** « Image » of a followed place ([Choices.picture]); null, the landscape the app finds. Neither the widgets nor the server show it: they are told nothing. */
+  fun choosePicture(key: String, picture: PlacePicture?) {
+    val next = _app.value.choices.picture(key, picture)
+    if (next != _app.value.choices) save(next)
   }
 
   /** The town nearest to a point (the site's, as for « Ici »): what a point picked on the map is « près de »; null when none. */

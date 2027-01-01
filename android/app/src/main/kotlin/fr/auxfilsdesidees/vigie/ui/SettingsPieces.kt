@@ -70,6 +70,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.auxfilsdesidees.vigie.data.PlacePicture
+import fr.auxfilsdesidees.vigie.ui.scene.PhotoState
+import fr.auxfilsdesidees.vigie.ui.scene.rememberPlacePhoto
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.HomeLook
@@ -398,9 +401,10 @@ internal fun LookPreview(viewModel: HomeViewModel, sea: SeaViewModel, nearby: Ne
     Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp), contentAlignment = Alignment.Center) { BlockTitle(title) }
     // Drawn afresh when a unit changes: the blocks keep the words they have written.
     val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
-    val drawing = rememberHomeDrawing(place, snap.point.serverUtc, sea, nearby)
+    val drawing = HomeCover.chosen(rememberHomeDrawing(place, snap.point.serverUtc, sea, nearby), place.picture, place.place)
+    val photo = rememberPlacePhoto(place.picture as? PlacePicture.Photo).takeUnless { it == PhotoState.Missing }
     val drawn = (drawing as? HomeCover.Drawing.Of)?.place
-    val covered = drawing != HomeCover.Drawing.None
+    val covered = drawing != HomeCover.Drawing.None || photo != null
     val look = lookAt(place).let { if (covered) it else it.uncovered }
     val (extras, _) = homeExtras(state, place, look, now, remember { HomeHour() }, sea, nearby, opens = null, choices = app.choices, drawing = drawing)
     val picture = if (covered) homePicture(drawing, place, snap.point, now, null, look.againstYesterday, sea, nearby) else null
@@ -410,7 +414,7 @@ internal fun LookPreview(viewModel: HomeViewModel, sea: SeaViewModel, nearby: Ne
       content = {
         CompositionLocalProvider(LocalBleed provides 0.dp) {
           // The picture of the page is over every block, whatever their order is.
-          if (picture != null) key("picture", settings) { SmallCover(drawn, picture) }
+          if (picture != null) key("picture", settings) { SmallCover(drawn, picture, photo) }
           HomeLook.rows(look.drawn).forEach { row -> key(row, settings) { Box { HomeBoardView(snap.point, now, look = look.copy(blocks = row.toSet()), extras = extras, covered = covered) } } }
         }
       },

@@ -79,7 +79,7 @@ internal object ScenePictures {
 }
 
 /** Lets go ([clear]) when the phone runs short of memory, or no longer shows the app. */
-private class Trim(private val clear: () -> Unit) : ComponentCallbacks2 {
+internal class Trim(private val clear: () -> Unit) : ComponentCallbacks2 {
   override fun onConfigurationChanged(newConfig: Configuration) {}
 
   @Deprecated("Deprecated in Java") override fun onLowMemory() = clear()

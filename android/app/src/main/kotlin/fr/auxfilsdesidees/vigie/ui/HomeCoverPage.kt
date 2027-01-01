@@ -1,7 +1,9 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,10 +35,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,6 +79,8 @@ import fr.auxfilsdesidees.vigie.ui.scene.DrawnTown
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnTowns
 import fr.auxfilsdesidees.vigie.ui.scene.MountainKinds
 import fr.auxfilsdesidees.vigie.ui.scene.MountainOfKind
+import fr.auxfilsdesidees.vigie.ui.scene.PhotoState
+import fr.auxfilsdesidees.vigie.ui.scene.PlaceElsewhere
 import fr.auxfilsdesidees.vigie.ui.scene.SceneAsk
 import fr.auxfilsdesidees.vigie.ui.scene.ScenePicture
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
@@ -160,7 +169,10 @@ internal class PictureCredits(val sea: String? = null, val mountain: Boolean = f
  * What the top of the Accueil shows of the hour: the picture asked for ([ask], null while a read it needs is awaited) and what is written on it and right under it;
  * the [credits] of what is not from the weather of the place.
  */
-internal class HomePicture(val ask: SceneAsk?, val weather: CoverWeather, val figures: List<CoverFigure>, val said: List<String>, val under: List<String>, val label: String, val credits: PictureCredits = PictureCredits())
+internal class HomePicture(val ask: SceneAsk?, val weather: CoverWeather, val figures: List<CoverFigure>, val said: List<String>, val under: List<String>, val label: String, val credits: PictureCredits = PictureCredits()) {
+  /** The same under a photo, which shows neither the hour nor the sea: [said] right under it instead. */
+  fun underPhoto(said: String) = HomePicture(null, weather, figures, this.said, listOf(said), label, credits)
+}
 
 /**
  * The weather and the sea of a [drawing] at the hour the Accueil shows, that [then] chosen or now: the weather of the place, that of the top where the place is
@@ -181,7 +193,7 @@ internal fun homePicture(drawing: HomeCover.Drawing, place: FollowedPlace, p: Po
   val area = of?.area
   if (of == null) return HomePicture(null, own, figures, listOfNotNull(before, fog), emptyList(), label)
   // A drawing of no real place says so right under it, as on the pages of the beach and of the mountain.
-  val illustration = DrawnScenes.reliefCredit(of.place).takeIf { !picturedPlace(of.place) }
+  val illustration = (of.chosen?.credit ?: DrawnScenes.reliefCredit(of.place)).takeIf { !picturedPlace(of.place) }
   if (shore != null) {
     val beaches by sea.beaches.collectAsStateWithLifecycle()
     val beach = shore.spot?.let { beaches[it]?.beach }
@@ -231,7 +243,10 @@ internal fun homePicture(drawing: HomeCover.Drawing, place: FollowedPlace, p: Po
 }
 
 /** Whether a landscape is that very place, and not one of its kind. */
-internal fun picturedPlace(place: DrawnPlace): Boolean = place !is BeachOfKind && place !is MountainOfKind && place !is DrawnTown
+internal fun picturedPlace(place: DrawnPlace): Boolean = place !is BeachOfKind && place !is MountainOfKind && place !is DrawnTown && place !is PlaceElsewhere
+
+/** Whether a landscape is a mountain, whose village stands at its very foot. */
+internal fun mountainous(place: DrawnPlace?): Boolean = place is DrawnMountain || place is MountainOfKind || place is PlaceElsewhere && place.of is DrawnMountain
 
 /** What a picture of a ski area says and shows: its two ends and its snow, [waiting] until each has answered. */
 private class AreaNow(val topRead: NearbyRead?, val footRead: NearbyRead?, val snow: SnowDepth?, below: SnowDepth?, val waiting: Boolean) {
@@ -263,7 +278,8 @@ private fun areaNow(a: SkiArea, placeReadUtc: Long, nearby: NearbyReads): AreaNo
 /**
  * The Accueil under its picture (sketch B, chosen by the author on 31/12/2026): the landscape of the place from edge to edge with the [head] over it, the warnings
  * in force ([alerts]), the weather, the answer ([go]) and three figures; then the [card], with the rest of the page. [place] null: which landscape it is
- * is not known yet, its room is kept. [onTemperature]: what a touch on the weather opens; [onGo]: on the answer.
+ * is not known yet, its room is kept. [photo]: that of the user is there instead. [onTemperature]: what a touch on the weather opens; [onGo]: on the answer;
+ * [onHold]: a long one on the picture, to change it.
  */
 @Composable
 internal fun HomeCoverPage(
@@ -278,16 +294,29 @@ internal fun HomeCoverPage(
   onTemperature: (() -> Unit)?,
   alerts: (@Composable () -> Unit)?,
   head: @Composable () -> Unit,
+  photo: PhotoState? = null,
+  onHold: (() -> Unit)? = null,
   card: @Composable ColumnScope.() -> Unit,
 ) {
   val pal = BoardPalette.current
-  val mountain = place is DrawnMountain || place is MountainOfKind
+  val mountain = mountainous(place)
+  val hold by rememberUpdatedState(onHold)
+  val holdLabel = stringResource(R.string.picture_change_it)
+  val photoSaid = stringResource(R.string.picture_photo_aria)
   CoverPage(
     size,
-    veil = picture.ask?.let { Cover.veil(it, lat, lon, mountain) } ?: Cover.WAITING_VEIL,
+    veil = (photo as? PhotoState.Shown)?.veil ?: picture.ask?.let { Cover.veil(it, lat, lon, mountain) } ?: Cover.WAITING_VEIL,
     picture = { high, room ->
-      if (place != null) ScenePicture(place, picture.ask, DrawnScenes.aria(place, picture.label), size.w, high, pal, RectangleShape, onFailed, room)
-      else Box(Modifier.fillMaxWidth().height(high.dp).background(pal.text.copy(alpha = 0.05f)))
+      Box(
+        if (onHold == null) Modifier
+        else
+          Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { hold?.invoke() }) }
+            .semantics { onLongClick(holdLabel) { hold?.invoke(); true } }
+      ) {
+        if (photo is PhotoState.Shown) Image(photo.picture, photoSaid, Modifier.fillMaxWidth().height(high.dp), contentScale = ContentScale.Crop)
+        else if (place != null && photo == null) ScenePicture(place, picture.ask, DrawnScenes.aria(place, picture.label), size.w, high, pal, RectangleShape, onFailed, room)
+        else Box(Modifier.fillMaxWidth().height(high.dp).background(pal.text.copy(alpha = 0.05f)))
+      }
     },
     words = { head() },
     weather = {
@@ -307,12 +336,13 @@ internal fun HomeCoverPage(
 
 /** The top of the Accueil in the small one of the settings: a still of its [place], the weather and the figures on it. */
 @Composable
-internal fun SmallCover(place: DrawnPlace?, picture: HomePicture) {
+internal fun SmallCover(place: DrawnPlace?, picture: HomePicture, photo: PhotoState? = null) {
   val shape = RoundedCornerShape(16.dp)
   Box(Modifier.fillMaxWidth().height(260.dp).clip(shape).background(BoardPalette.current.text.copy(alpha = 0.05f))) {
-    if (place != null && picture.ask != null) StillPicture(Still(place, picture.ask), Modifier.fillMaxSize()) {}
+    if (photo is PhotoState.Shown) Image(photo.picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    else if (photo == null && place != null && picture.ask != null) StillPicture(Still(place, picture.ask), Modifier.fillMaxSize()) {}
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(color = Color.White)) {
-      Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(CoverInk.Veil.copy(alpha = 0.5f), CoverInk.Veil.copy(alpha = 0f)))).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+      Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(CoverInk.Veil.copy(alpha = (photo as? PhotoState.Shown)?.veil ?: 0.5f), CoverInk.Veil.copy(alpha = 0f)))).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
         CoverWeatherView(picture.weather)
         CoverFigures(picture.figures)
       }

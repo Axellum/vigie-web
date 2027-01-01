@@ -36,6 +36,7 @@ import fr.auxfilsdesidees.vigie.notify.PhoneAccount
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.ui.AccountScreen
 import fr.auxfilsdesidees.vigie.ui.AddPlaceScreen
+import fr.auxfilsdesidees.vigie.ui.rememberPictureChoice
 import fr.auxfilsdesidees.vigie.ui.AlertsScreen
 import fr.auxfilsdesidees.vigie.ui.AppColorsScreen
 import fr.auxfilsdesidees.vigie.ui.BellLink
@@ -304,6 +305,16 @@ fun MainNavigation(
     backStack.add(AddPlacePage)
     Unit
   }
+  // « Changer » on the picture of a place: the drawer is over its Accueil.
+  val pictures = rememberPictureChoice()
+  val choosePicture = { key: String ->
+    viewModel.app.value.choices.places.firstOrNull { it.key == key }?.let { f ->
+      while (backStack.size > 1) backStack.removeLastOrNull()
+      viewModel.show(key)
+      pictures.open(f)
+    }
+    Unit
+  }
   CompositionLocalProvider(LocalGoTrip provides goTrip) {
     NavDisplay(
       backStack = backStack,
@@ -339,6 +350,7 @@ fun MainNavigation(
                 seaMap.open(SeaMapViewModel.Sheet.Spot(it))
                 if (backStack.lastOrNull() == Main) backStack.add(MapPage)
               },
+              pictures = pictures,
             )
             val app by viewModel.app.collectAsStateWithLifecycle()
             CrashReportsQuestion(ready = !app.firstLaunch)
@@ -362,13 +374,26 @@ fun MainNavigation(
           entry<PlacesPage> {
             PlacesScreen(
               viewModel,
+              sea,
               nearby,
               routeStore,
-              PlacesLinks(add = addPlace, spots = { backStack.add(SpotsPage) }, skiAreas = { backStack.add(SkiAreasPage) }, alerts = { backStack.add(AlertsPage) }),
+              PlacesLinks(add = addPlace, spots = { backStack.add(SpotsPage) }, skiAreas = { backStack.add(SkiAreasPage) }, alerts = { backStack.add(AlertsPage) }, picture = choosePicture),
               back,
             )
           }
-          entry<AddPlacePage> { AddPlaceScreen(viewModel, nearby, routeStore, onAdded = back, onBack = back) }
+          entry<AddPlacePage> {
+            AddPlaceScreen(
+              viewModel,
+              nearby,
+              routeStore,
+              onAdded = { key ->
+                back()
+                // Said on the Accueil alone: from « Lieux », the pencil of the place is right there.
+                pictures.added = key.takeIf { backStack.lastOrNull() == Main }
+              },
+              onBack = back,
+            )
+          }
           entry<SpotsPage> { SpotsScreen(viewModel, back) }
           entry<SkiAreasPage> { SkiAreasScreen(viewModel, nearby, back) }
           entry<PagesPage> { PagesScreen(back) }
@@ -382,7 +407,7 @@ fun MainNavigation(
           entry<AccountPage> { AccountScreen(viewModel, routeStore, back) }
           entry<DayPage> { DayScreen(viewModel, it) { backStack.removeLastOrNull() } }
           entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
-          entry<MapPage> { PhoneSize { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } } }
+          entry<MapPage> { PhoneSize { SeaMapScreen(seaMap, viewModel, nearby, routeStore, onPicture = choosePicture) { backStack.removeLastOrNull() } } }
           entry<AlertsPage> { AlertsScreen(viewModel, nearby, routeStore, onRoutes = { backStack.add(RoutesPage) }, onTold = { backStack.add(ToldPage) }, onBack = back) }
           entry<ToldPage> { ToldScreen(viewModel, back) }
           entry<RoutesPage> {
