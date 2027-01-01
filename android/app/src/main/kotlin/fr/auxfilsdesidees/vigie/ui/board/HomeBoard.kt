@@ -697,8 +697,8 @@ object HomeBoard {
   private val AVALANCHE_WORD_EN = listOf("", "low", "moderate", "considerable", "high", "very high")
 
   /**
-   * The word of an avalanche risk level, 1 to 5 (« limité »); empty out of the scale. In French unless [english]: the Plages and
-   * Pistes tab, still in French, asks it so.
+   * The word of an avalanche risk level, 1 to 5 (« limité »); empty out of the scale. In French unless [english]: the
+   * Pistes tab asks it so.
    */
   fun avalancheWord(level: Int, english: Boolean = false): String = (if (english) AVALANCHE_WORD_EN else AVALANCHE_WORD).getOrElse(level) { "" }
 
@@ -835,7 +835,7 @@ object HomeBoard {
     val share: Double? = null,
     /** The day under way at the place (« Auj. »); false for every day of an answer that has no today any more. */
     val today: Boolean = false,
-    /** Its date at the place (`2026-11-28`), to find what the column does not draw (the UV, the snow of the Plages and Pistes tab). */
+    /** Its date at the place (`2026-11-28`), to find what the column does not draw (the UV, the snow of Pistes). */
     val date: String = "",
     /** Its fresh snow in cm (`snowfall_cm`), for the tiles of the classic style. */
     val snowCm: Double? = null,

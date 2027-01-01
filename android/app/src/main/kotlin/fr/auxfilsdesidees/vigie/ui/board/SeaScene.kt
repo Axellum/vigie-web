@@ -355,7 +355,7 @@ object SeaScene {
     val sea = hours.map { seaAt(b, it) }
     val air = hours.map { airAt(b, it) }
     val at = hours.indices.map { SeaBoard.ribbonTime(hours, it, now) }
-    val rows = all.filter { r -> hours.indices.any { r.read(sea[it], air[it], at[it]) != null } }
+    val rows = all.filter { r -> hours.indices.count { r.read(sea[it], air[it], at[it]) != null } >= SeaBoard.rowFrom(b) }
     if (rows.isEmpty()) return null
     var n = floor((w - 100) / 50).toInt().coerceIn(3, if (wide) 9 else 5)
     if (n % 2 == 0) n--

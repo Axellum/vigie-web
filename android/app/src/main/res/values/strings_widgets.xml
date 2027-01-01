@@ -21,7 +21,7 @@
     <string name="widget_forecast_empty">Prévisions non disponibles</string>
 
     <!-- Quick shortcuts. -->
-    <string name="widget_shortcut_beaches">Plages</string>
+    <string name="widget_shortcut_beaches">Mer</string>
     <string name="widget_shortcut_mountain">Montagne</string>
     <string name="widget_shortcut_routes">Trajets</string>
     <string name="widget_shortcut_map">Carte</string>

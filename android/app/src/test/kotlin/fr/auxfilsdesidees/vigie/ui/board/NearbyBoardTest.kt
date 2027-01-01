@@ -21,7 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The words of the Plages and Pistes tab (the sketches chosen on 28/11/2026). The mountain is read on Saturday 28/11/2026 at
+ * The words of the beaches around and of Pistes (the sketches chosen on 28/11/2026). The mountain is read on Saturday 28/11/2026 at
  * 18 h 10 at the place (UTC+1), the sea at 13 h 10 (UTC−4); the places are made up.
  */
 class NearbyBoardTest {
@@ -72,10 +72,17 @@ class NearbyBoardTest {
     )
 
   @Test
-  fun `the fourth tab is Mer where spots are followed, else Plages by the sea, Pistes near an area, none elsewhere`() {
+  fun `a place has the sea and the mountain when both are near`() {
+    assertEquals(listOf(NearbyBoard.Fourth.Sea, NearbyBoard.Fourth.Ski), NearbyBoard.around(true, null, listOf(area(1.0))))
+    assertEquals(listOf(NearbyBoard.Fourth.Beaches, NearbyBoard.Fourth.Ski), NearbyBoard.around(false, listOf(beach(2.9)), listOf(area(14.0))))
+    assertEquals(emptyList<NearbyBoard.Fourth>(), NearbyBoard.around(false, listOf(beach(3.5)), listOf(area(15.5))))
+  }
+
+  @Test
+  fun `the first page of a place is Mer where spots are followed, else the beaches by the sea, Pistes near an area, none elsewhere`() {
     assertEquals(NearbyBoard.Fourth.Sea, NearbyBoard.fourth(true, listOf(beach(0.5)), listOf(area(1.0))))
     assertEquals(NearbyBoard.Fourth.Beaches, NearbyBoard.fourth(false, listOf(beach(2.9)), listOf(area(1.0))))
-    // A beach by a lake, or a sea beach farther than 3 km, does not make it « Plages ».
+    // A beach by a lake, or a sea beach farther than 3 km, does not put the beaches in it.
     assertEquals(NearbyBoard.Fourth.Ski, NearbyBoard.fourth(false, listOf(beach(1.0, sea = false), beach(3.5)), listOf(area(14.0))))
     assertNull(NearbyBoard.fourth(false, listOf(beach(3.5)), emptyList()))
     assertNull(NearbyBoard.fourth(false, null, null))
@@ -243,66 +250,17 @@ class NearbyBoardTest {
   }
 
   @Test
-  fun `the sea around and the tiles of a beach, each only when known`() {
-    val sea = Marine(1.74, 79.0, 7.0, 1.48, 78.0, 6.3, 1.7, 257.0, 29.2, "Open-Meteo, Copernicus")
-    val now = evening
-    val hours = (0 until 12).map { i -> HourWeather(now - 600 + i * 3600L, 28.0, if (i == 9) 0.4 else 0.0, 18.0, 35.0, 84.0, 1, true) }
-    val p = point(29.0, -4 * 3600, listOf(Day("2026-11-28", 1, 25.0, 29.0, 2.4, uvMax = 7.0)), hours, sea, uv = 7.2)
-    val minis = NearbyBoard.seaAround(p, now)
-    assertEquals(listOf("1,7${nb}m", "1,5${nb}m", "29°", "18", "38", "UV 7", "sec"), minis.take(7).map { it.value })
-    assertEquals("mer agitée", minis[0].label)
-    assertEquals("km/h d’est", minis[3].label)
-    assertEquals("jusqu’à 22${nb}h", minis[6].label)
-    // No amount, and yet rain likelier than not: the dry spell ends there, or is not said when it is now.
-    fun rain(vararg pct: Pair<Int, Double>) =
-      NearbyBoard.seaAround(p.copy(hours = hours.mapIndexed { i, h -> h.copy(rainProbabilityPct = pct.toMap()[i]) }), now)[6].let { it.value to it.label }
-    assertEquals("sec" to "jusqu’à 17${nb}h", rain(4 to 77.0))
-    assertEquals("sec" to "jusqu’à 22${nb}h", rain(4 to 49.0))
-    assertEquals("pluie" to "possible", rain(0 to 77.0))
-    // 18 km/h has no step, its gust of 38 the second.
-    assertEquals(listOf("text", "wind2"), minis.subList(3, 5).map { it.tone })
-    assertEquals("wind5", NearbyBoard.beachTiles(p.copy(windKmh = 64.0), now, null, null).first { it.key == "Vent" }.tone)
-    val tiles = NearbyBoard.beachTiles(p, now, BeachTide(true, now + 3600, now + 7 * 3600, 85), "excellent")
-    val keys = tiles.map { it.key }
-    assertEquals(listOf("Mer", "Houle", "Eau", "Vent", "Air", "UV", "Averses", "Courant"), keys.take(8))
-    assertTrue("Pleine mer" in keys && "Baignade" in keys)
-    assertEquals("fort · 7 au plus", tiles.first { it.key == "UV" }.detail)
-    assertEquals("vers l’ouest", tiles.first { it.key == "Courant" }.detail)
-    assertEquals("monte · coef. 85", tiles.first { it.key == "Pleine mer" }.detail)
-    // Without the sea: no wave, swell, water nor current; the sky stays.
-    val dry = NearbyBoard.beachTiles(point(29.0, -4 * 3600, hours = hours), now, null, null).map { it.key }
-    assertTrue(dry.none { it in listOf("Mer", "Houle", "Eau", "Courant") } && "Vent" in dry)
-  }
-
-  @Test
-  fun `beside a marine lake the waves of the ocean are not told, and the page says why`() {
+  fun `beside a marine lake the waves of the ocean are not told, on any page`() {
     // A marine lake and the ocean, two kilometres apart.
     val lake = NearBeach("lake", "Plage Blanche", 10.01, -60.01, true, 0.4, openSea = false)
     val ocean = NearBeach("ocean", "Plage Centrale", 10.01, -60.03, true, 0.3, openSea = true)
     val pond = NearBeach("pond", "Plage de l’Étang", 10.01, -60.0, false, 0.1)
     val all = listOf(pond, ocean, lake)
-    // The nearest to the place itself, not to its point rounded for the API ([NearBeach.distanceKm]); a lake inland is not looked at.
-    assertEquals(lake, NearbyBoard.calmBeach(all, 10.01, -60.0))
-    assertNull(NearbyBoard.calmBeach(all, 10.01, -60.029))
-    assertNull("not judged", NearbyBoard.calmBeach(listOf(lake.copy(openSea = null)), 10.01, -60.0))
-    assertNull("no beach read yet", NearbyBoard.calmBeach(emptyList(), 10.01, -60.0))
-    val note = NearbyBoard.calmNote(all)
-    assertTrue(note, note.startsWith("Pas de vagues ici") && note.endsWith("« mer ouverte » donnent les leurs."))
-    assertFalse("de la liste" in NearbyBoard.calmNote(listOf(lake, pond)))
-    // The page draws the ocean all the same: both beaches are named.
-    val drawn = NearbyBoard.calmNote(all, lake, ocean)
-    assertFalse(drawn, "Pas de vagues ici" in drawn)
-    assertTrue(drawn, drawn.startsWith("Le dessin montre la mer ouverte, à 0,3${nb}km (Plage Centrale). Vigie ne donne pas de vagues pour la plage d’à côté (Plage Blanche)"))
-    assertEquals(note, NearbyBoard.calmNote(all, lake, null))
     assertEquals(listOf("lac ou rivière", "mer ouverte", "mer"), all.map { NearbyBoard.waterKind(it.sea, it.openSea == true) })
 
     val p = point(12.0, 3600, marine = Marine(1.82, 300.0, 12.0, 1.6, 300.0, 12.0, 0.5, 180.0, 13.0, "Copernicus"), uv = 1.0)
     assertEquals(p, NearbyBoard.withSea(p, ocean.tellsSea))
-    val calm = NearbyBoard.withSea(p, lake.tellsSea)
-    assertEquals("18", NearbyBoard.seaAround(calm, evening).first().value)
-    assertTrue(NearbyBoard.beachTiles(calm, evening, null, null).none { it.key in listOf("Mer", "Houle", "Eau", "Courant") })
-    assertEquals("Le temps ici", NearbyBoard.seaHereTitle(false))
-    assertEquals(" · temps lu à la plage à 18${nb}h${nb}10", NearbyBoard.beachReadNote(evening, 3600, false))
+    assertNull(NearbyBoard.withSea(p, lake.tellsSea).marine)
   }
 
   @Test
@@ -340,20 +298,6 @@ class NearbyBoardTest {
     assertTrue(NearbyBoard.beachPartNote(p, tide).startsWith("lu à "))
     assertEquals("", NearbyBoard.beachPartNote(old, tide))
     assertEquals("a lake has its UV alone", "", NearbyBoard.beachPartNote(p.copy(uvIndex = null), null))
-  }
-
-  @Test
-  fun `the page of a beach drawn leaves out a sea of three hours ago, the others show it as read`() {
-    val sea = Marine(1.74, 79.0, 7.0, 1.48, 78.0, 6.3, 1.7, 257.0, 29.2, "Open-Meteo, Copernicus")
-    val p = point(29.0, -4 * 3600, marine = sea, uv = 7.2)
-    val later = p.serverUtc + 3 * 3600
-    val old = NearbyBoard.beachShown(p, drawn = true, later)
-    assertNull(old.point.marine)
-    assertTrue(old.seaLeftOut)
-    assertEquals(NearbyBoard.BeachShown(p, seaLeftOut = false), NearbyBoard.beachShown(p, drawn = true, p.serverUtc + 600))
-    assertEquals(NearbyBoard.BeachShown(p, seaLeftOut = false), NearbyBoard.beachShown(p, drawn = false, later))
-    // A beach read without a sea has none to leave out.
-    assertFalse(NearbyBoard.beachShown(p.copy(marine = null), drawn = true, later).seaLeftOut)
   }
 
   @Test

@@ -128,10 +128,6 @@ internal object BeachKinds {
     return if (NearbyParser.hasBathingSites(lat, lon)) of(spot.name, lat, lon) else null
   }
 
-  /** That of the beach of the [list] nearest to a place, no farther than a drawn one may be ([DrawnScenes.HERE_KM]); null when that is the shore of a lake. */
-  fun around(list: List<NearBeach>, lat: Double, lon: Double): BeachOfKind? =
-    list.map { it to Geo.km(lat, lon, it.lat, it.lon) }.filter { it.second <= DrawnScenes.HERE_KM }.minByOrNull { it.second }?.let { of(it.first) }
-
   /** What is known of the waves to come of a beach nobody drew that [tellsSea]: they are not asked for, only the sea read now is drawn. */
   fun waves(tellsSea: Boolean): SpotWaves = if (tellsSea) SpotWaves.Unread else SpotWaves.None
 }

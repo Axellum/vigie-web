@@ -70,7 +70,7 @@ class FavouritesTest {
     assertEquals(listOf(null, "b", null, null), told.map { it.beachId })
     assertEquals(listOf(null, null, santocha, grandePlage), told.map { it.spot })
     assertEquals(listOf(null, "Biarritz", null, null), told.map { it.near })
-    // Nothing read: nothing told. With its spots followed, a place has no Plages tab.
+    // Nothing read: nothing told. With its spots followed, a place has no beach of the list in Mer.
     assertEquals(emptyList<FollowedBeach>(), Favourites.beaches(c, emptyList(), listOf("b")) { emptyList() })
     val spots = choices(FollowedPlace(biarritz, listOf(santocha.id)))
     assertEquals(listOf("Biarritz"), Favourites.beaches(spots, emptyList(), listOf("b"), around).map { it.at.name })

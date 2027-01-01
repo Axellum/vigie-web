@@ -7,7 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The answers of the Plages and Pistes tab, read and kept: made-up places in the shape of the API's answers. */
+/** The answers of the beaches around and of Pistes, read and kept: made-up places in the shape of the API's answers. */
 class NearbyTest {
   private class Memory : Shelf {
     val texts = linkedMapOf<String, String>()
@@ -201,7 +201,7 @@ class NearbyTest {
     assertEquals(1000L, got.readUtc)
     assertEquals(got, reader.saved(name))
     // Two reads of `/v1/point` with a share of one a minute: the second waits a minute.
-    val sea = NearbyReader.placeSea("https://api", 47.12, -3.98)
+    val sea = "sea" to "https://api/v1/point?lat=47.12&lon=-3.98"
     reader.read(sea.first, sea.second)
     reader.read(sea.first, sea.second)
     assertEquals(1_060_000L, now)

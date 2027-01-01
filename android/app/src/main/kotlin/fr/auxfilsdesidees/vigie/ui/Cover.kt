@@ -331,7 +331,9 @@ internal fun CoverChips(tabs: List<String>, selected: Int, star: BeachStar?, onS
   }
   // At its end the row keeps what is left of the gesture, as the strips do: one more swipe on it does not change the place.
   val edge = remember(slide) { StripEdge { slide.maxValue > 0 } }
+  val back = LocalOutingsBack.current
   Row(Modifier.nestedScroll(edge).horizontalScroll(slide), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (back != null) OutingsBackChip(CoverInk.Button, CoverInk.Edge, Color.White, back)
     tabs.forEachIndexed { i, label ->
       val on = i == selected
       Row(

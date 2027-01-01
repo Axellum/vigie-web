@@ -270,7 +270,7 @@ data class PointNow(
   val probabilities: Probabilities? = null,
   /** `weather_attribution`: the credit of the weather of the place, named at the foot of the Details page. */
   val weatherAttribution: String? = null,
-  /** `marine`: the sea at the point, asked with `marine=true` (the Plages tab); null when not asked or not served. */
+  /** `marine`: the sea at the point, asked with `marine=true` (the beaches of Mer); null when not asked or not served. */
   val marine: Marine? = null,
   /** `coordinates.elevation_m`: the height the weather is read at, asked with `elevation=` (the Pistes tab) or the model's. */
   val elevationM: Double? = null,

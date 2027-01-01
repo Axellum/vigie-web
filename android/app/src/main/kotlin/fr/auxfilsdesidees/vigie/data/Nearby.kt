@@ -22,7 +22,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /*
- * What is around a place, for the fourth tab: the beaches (`/v1/beaches`, « Plages ») and the ski areas (`/v1/ski/areas`,
+ * What is around a place, for « Sorties »: the beaches (`/v1/beaches`, « Mer ») and the ski areas (`/v1/ski/areas`,
  * « Pistes »), the avalanche bulletin of an area (`/v1/avalanches`), and the tide and the bathing water of a beach kept
  * (`/v1/tides`, `/v1/sea/places`). The catalogues are OpenStreetMap's and the IGN's, merged by Vigie: a beach listed is not a
  * statement that it is monitored or safe, an area listed not one that it is open.
@@ -138,9 +138,12 @@ data class BeachTide(
   val hardly: Boolean = false,
   /** Those of the answer, from the tide that falls: [coefficient] is the one of the next water. */
   val coefficients: List<TideCoefficient> = emptyList(),
+  /** The height of the water hour by hour, and every high and low water of the answer: what the ribbon of the Mer page draws. */
+  val heights: Map<Long, Double> = emptyMap(),
+  val extremes: List<TideExtreme> = emptyList(),
 )
 
-/** Reads the answers of the fourth tab, as tolerant as [VigieParser]: a missing field becomes null, never a guess. */
+/** Reads the answers of « Sorties », as tolerant as [VigieParser]: a missing field becomes null, never a guess. */
 object NearbyParser {
   /** The ids of the ski areas begin so (« ski-avoriaz-b83a »); the beaches kept with them have none of it. */
   private const val AREA = "ski-"
@@ -288,6 +291,17 @@ object NearbyParser {
       model = root["model"].str()?.trim()?.takeIf { it.isNotEmpty() },
       attribution = root["attribution"].str()?.trim()?.takeIf { it.isNotEmpty() },
       coefficients = coefficients,
+      heights =
+        root["heights"].arr().mapNotNull { it.objOrNull() }
+          .mapNotNull { h -> (h["time_utc"].long() ?: return@mapNotNull null) to (h["height_m"].dbl() ?: return@mapNotNull null) }
+          .toMap(),
+      extremes =
+        root["extremes"].arr().mapNotNull { it.objOrNull() }
+          .mapNotNull { e ->
+            val high = when (e["kind"].str()) { "high" -> true; "low" -> false; else -> return@mapNotNull null }
+            TideExtreme(e["time_utc"].long() ?: return@mapNotNull null, high, e["height_m"].dbl() ?: return@mapNotNull null)
+          }
+          .sortedBy { it.timeUtc },
     )
   }
 
@@ -355,7 +369,7 @@ object NearbyParser {
 data class Stamped(val text: String, val readUtc: Long)
 
 /**
- * Reads what the fourth tab shows and keeps each answer on the phone ([shelf]), to show it at once and without network.
+ * Reads what « Sorties » shows and keeps each answer on the phone ([shelf]), to show it at once and without network.
  * Every read of `/v1/point` (the place with its sea, a beach, the top and the foot of an area) waits for its turn at [gate],
  * its own share of the ten a minute the public server allows: four, so that the Accueil, the Mer tab and the map keep theirs.
  * The top and the foot of an area are one read of `/v1/points` at their heights, one turn ([readHeights]); from a server
@@ -494,10 +508,6 @@ class NearbyReader(
 
     fun areas(baseUrl: String, lat: Double, lon: Double) = "areas_${p2(lat, lon)}" to "$baseUrl/v1/ski/areas?${q2(lat, lon)}&radius_km=15&limit=30"
 
-    /** The place with its sea (« Autour »): its point at two decimals too, the sea is the same over a kilometre. */
-    fun placeSea(baseUrl: String, lat: Double, lon: Double) =
-      "sea_${p2(lat, lon)}" to "$baseUrl/v1/point?${Geo.nodeQuery(lat, lon)}&compact=false&marine=true"
-
     /** The surf spots and where they are: the list the choice of the spots of a place reads. */
     fun spots(baseUrl: String) = "spots" to "$baseUrl/v1/activities/overview"
 
@@ -512,12 +522,13 @@ class NearbyReader(
     fun followedWarnings(baseUrl: String, at: Place) = "gowarn_${p2(at.lat, at.lon)}" to VigieRepository.vigilancesUrl(baseUrl, at)
 
     /**
-     * The tide of a beach over the day to come, asked from 18 hours before [nowS]: the answer has the coefficients of its window
+     * The tide of a beach over the 72 hours its page shows, asked from 18 hours before [nowS]: the answer has the coefficients of its window
      * alone, and the water that falls may come from a high water of Brest fifteen hours and a half ago (Dunkerque).
      */
     fun tide(baseUrl: String, b: NearBeach, nowS: Long): Pair<String, String> {
       val start = Instant.ofEpochSecond((nowS - Math.floorMod(nowS, 3600L)) - 18 * 3600)
-      return "tide_${id(b.id)}" to "$baseUrl/v1/tides?${listed(b.lat, b.lon)}&start=$start&days=1.75&interval_minutes=60"
+      // A name of its own: a tide kept by an earlier version has one day.
+      return "tide3d_${id(b.id)}" to "$baseUrl/v1/tides?${listed(b.lat, b.lon)}&start=$start&days=4&interval_minutes=60"
     }
 
     fun bathing(baseUrl: String, b: NearBeach) =

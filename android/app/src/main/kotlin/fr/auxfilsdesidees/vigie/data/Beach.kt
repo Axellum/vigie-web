@@ -163,7 +163,15 @@ data class Beach(
   val weather: BeachWeather? = null,
   /** The sea floor under the spot (null: not surveyed, not read yet, or an instance without the route). */
   val seabed: Seabed? = null,
+  /** For a beach of the catalogue that is no surf spot: what its page says of where its values come from; null for a spot. */
+  val listed: BeachListing? = null,
 )
+
+/**
+ * A beach of the catalogue (`/v1/beaches`) shown by the Mer page: the whole [credit] of its page, and whose waves it has when they are
+ * those of a surf spot beside it ([waves], null without them).
+ */
+data class BeachListing(val credit: String, val waves: String? = null)
 
 /**
  * What Vigie worked out of the profiles of a sea floor (`derived` of `/v1/surf/spots/{spot}/seabed`, medians over the

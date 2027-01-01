@@ -27,6 +27,7 @@ import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.KeptNearby
 import fr.auxfilsdesidees.vigie.data.MapActivity
 import fr.auxfilsdesidees.vigie.data.PointGate
+import fr.auxfilsdesidees.vigie.data.Outing
 import fr.auxfilsdesidees.vigie.data.RouteGpxParser
 import fr.auxfilsdesidees.vigie.data.RouteRepository
 import fr.auxfilsdesidees.vigie.data.RouteStore
@@ -133,7 +134,7 @@ fun MainNavigation(
     if (placeAsked.value == null) viewModel.refreshIfStale()
     onStopOrDispose {}
   }
-  // The Plages and Pistes tab, where the fourth tab is not « Mer »: its reads on a share of `/v1/point` of their own, four a minute.
+  // The beaches around (Mer without a followed spot) and Pistes: their reads on a share of `/v1/point` of their own, four a minute.
   val nearby: NearbyViewModel = viewModel { NearbyViewModel(AppData.nearby(context, baseUrl), KeptNearby(AppData.settings(context))) }
   val lifecycleOwner = LocalLifecycleOwner.current
   LaunchedEffect(lifecycleOwner, viewModel, nearby) {
@@ -211,7 +212,7 @@ fun MainNavigation(
     if (place.beaches) {
       val followed = place.key?.let { k -> viewModel.app.value.choices.places.firstOrNull { it.key == k } }
       if (followed != null && followed.spots.isNotEmpty()) {
-        viewModel.askSea()
+        viewModel.askOuting(Outing.Sea, place.key)
       } else {
         seaMap.setRouteMode(false)
         seaMap.choose(MapActivity.Surf)
@@ -242,11 +243,11 @@ fun MainNavigation(
     }
     place.spot?.let {
       sea.askSpot(it)
-      viewModel.askSea()
+      viewModel.askOuting(Outing.Sea, place.key)
     }
     place.area?.let {
       nearby.askArea(it)
-      viewModel.askSea()
+      viewModel.askOuting(Outing.Mountain, place.key)
     }
     if (place.alerts) backStack.add(AlertsPage)
     placeAsked.value = null
@@ -332,6 +333,11 @@ fun MainNavigation(
               onOpenRoute = { saved, dir, leavesUtc ->
                 backStack.add(MapPage)
                 seaMap.openSavedRoute(saved, dir, leavesUtc = leavesUtc)
+              },
+              onNewRoute = {
+                seaMap.clearRoute()
+                seaMap.setRouteMode(true)
+                if (backStack.lastOrNull() == Main) backStack.add(MapPage)
               },
               onSpot = {
                 seaMap.setRouteMode(false)

@@ -65,11 +65,7 @@ import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.ui.AlertButton
 import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
-import fr.auxfilsdesidees.vigie.ui.PageSentence
-import fr.auxfilsdesidees.vigie.ui.PageWords
 import fr.auxfilsdesidees.vigie.ui.Units
-import fr.auxfilsdesidees.vigie.ui.scene.BeachKinds
-import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnPlace
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.MountainKinds
@@ -77,9 +73,8 @@ import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 import fr.auxfilsdesidees.vigie.ui.scene.rememberDrawn
 
 /*
- * The Plages and Pistes tab, in the card of the head (the sketches chosen by the author on 28/11/2026): chips (« Autour »
- * and the beaches kept, or the ski areas), then « Autour » (the sea here, the beaches within 14 km, the wind and showers of
- * 24 hours), a beach (its tiles, its 24 hours, its 7 days with the UV) or an area (its sentence, top and foot, the avalanche
+ * The list of the beaches around a place (« + n autour » of Mer, [BeachesListView]) and the Pistes tab, in the card of the head (the
+ * sketches chosen by the author on 28/11/2026): chips (the ski areas), then an area (its sentence, top and foot, the avalanche
  * level at its heights and the bulletin, 24 hours at the top and at the foot with the 0 °C, 7 days at the top with the
  * snow). The hours and the days are the Accueil's columns ([drawHours], [drawDays]) with a line of their own under them. The
  * words are [NearbyBoard]'s; the sizes are the card's px in dp, the texts keep their size whatever the phone's font scale.
@@ -223,147 +218,24 @@ internal fun seaCredit(p: PointNow?, spot: SpotWaves = SpotWaves.None): String? 
   return listOfNotNull("Open-Meteo".takeIf { "Open-Meteo" in a }, "DWD".takeIf { "DWD" in a }, "Copernicus".takeIf { "Copernicus" in a }).takeIf { it.isNotEmpty() }?.joinToString(", ")
 }
 
-// ------------------------------------------------------------------------------------------------------------ Autour
+// ------------------------------------------------------------------------------------------------------- the beaches
 
-/**
- * « Autour »: the sea and the sky of the place ([around], read with its sea; [aroundStatus] while it is not there), the
- * beaches of [beaches] within 14 km with where they are from the place ([lat], [lon]) and their star, the wind and the
- * showers of 24 hours. A place on a beach the app draws has its drawing first, with the [waves] of its nearest surf spot, one at another
- * beach of France that of another place ([BeachKinds]); the sea read too long ago for that drawing is then left out of the words around
- * it too. [showAll] opens the rest of the list. [calm]: the nearest beach, where there is no sea to tell because it has none ([NearbyBoard.calmBeach]).
- */
+/** The list of the beaches around, opened by « + n autour »: one row each, how far and where it is from the place ([lat], [lon]), its star. */
 @Composable
-internal fun AroundBoardView(
-  nearName: String,
-  around: PointNow?,
-  aroundStatus: String?,
-  calm: NearBeach?,
-  beaches: List<NearBeach>,
-  lat: Double,
-  lon: Double,
-  kept: List<String>,
-  showAll: Boolean,
-  onShowAll: () -> Unit,
-  onOpen: (NearBeach) -> Unit,
-  onStar: (NearBeach) -> Unit,
-  now: Long,
-  waves: SpotWaves = SpotWaves.None,
-  notes: List<String> = emptyList(),
-) {
+internal fun BeachesListView(beaches: List<NearBeach>, lat: Double, lon: Double, kept: List<String>, onOpen: (NearBeach) -> Unit, onStar: (NearBeach) -> Unit) {
   val pal = BoardPalette.current
-  ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-      val w = maxWidth.value
-      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val (drawn, undraw) = rememberDrawn(DrawnScenes.beachAt(lat, lon) ?: BeachKinds.around(beaches, lat, lon))
-        val told = around?.let { NearbyBoard.beachShown(it, drawn != null, now) }
-        val here = told?.point
-        val sea = calm == null && told?.seaLeftOut != true
-        Title(NearbyBoard.seaHereTitle(sea), around?.let { NearbyBoard.readNote(nearName, it.serverUtc, it.utcOffsetS, sea) } ?: "", pal)
-        if (here == null) Status(aroundStatus, pal)
-        else {
-          ReadNotesLines(notes, pal)
-          PageSentence(PageWords.sea(here.marine?.waveM, here.windKmh) ?: PageWords.nextHours(here, now))
-          calm?.let { Text(NearbyBoard.calmNote(beaches, it, (drawn as? DrawnBeach)?.let { d -> DrawnScenes.listed(d, beaches) }?.takeIf(NearBeach::tellsSea)), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em) }
-          drawn?.let { BeachDrawing(it, here, waves, now, w, pal, undraw) }
-          val minis = NearbyBoard.seaAround(here, now)
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            minis.chunked(4).forEach { row ->
-              Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { m ->
-                  Column(
-                    Modifier.weight(1f).fillMaxHeight().border(1.5.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 4.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
-                  ) {
-                    Text(m.value, color = pal.nearbyTone(m.tone, m.tempC), fontSize = fs(18f), fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(m.label, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                  }
-                }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-              }
-            }
-          }
+  Frame(Modifier.fillMaxWidth()) {
+    Title(NearbyBoard.beachesWithinTitle(beaches.size), "", pal)
+    beaches.forEachIndexed { i, b ->
+      Row(
+        Modifier.fillMaxWidth().then(if (i > 0) Modifier.drawBehind { drawLine(pal.rule, Offset(0f, 0f), Offset(size.width, 0f), density) } else Modifier).clickable { onOpen(b) }.padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column(Modifier.weight(1f)) {
+          Text(NearbyBoard.shortName(b.name), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text(NearbyBoard.beachWhere(b.distanceKm, NearbyBoard.at(lat, lon, b.lat, b.lon), b.sea, b.openSea == true), color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1)
         }
-        if (beaches.isNotEmpty()) {
-          Frame(Modifier.fillMaxWidth()) {
-            Title(NearbyBoard.beachesWithinTitle(beaches.size), "", pal)
-            val shown = if (showAll) beaches else beaches.take(10)
-            shown.forEachIndexed { i, b ->
-              Row(
-                Modifier.fillMaxWidth().then(if (i > 0) Modifier.drawBehind { drawLine(pal.rule, Offset(0f, 0f), Offset(size.width, 0f), density) } else Modifier).clickable { onOpen(b) }.padding(vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Column(Modifier.weight(1f)) {
-                  Text(NearbyBoard.shortName(b.name), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                  Text(NearbyBoard.beachWhere(b.distanceKm, NearbyBoard.at(lat, lon, b.lat, b.lon), b.sea, b.openSea == true), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
-                }
-                Star(b.id in kept, 20, { onStar(b) }, pal)
-              }
-            }
-            if (!showAll && beaches.size > 10) {
-              Text(NearbyBoard.seeOthers(beaches.size - 10), color = pal.accent, fontSize = fs(15f), fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onShowAll).padding(vertical = 6.dp))
-            }
-          }
-        }
-        around?.let { HoursColumns(NearbyBoard.windShowersTitle(), "", it, now, w, pal) }
-        Credit(NearbyBoard.aroundCredit(seaCredit(around, waves), around?.provider), pal)
-        DetailsBoard.cloudCredit(around?.weatherAttribution)?.let { Credit(it, pal) }
-      }
-    }
-  }
-}
-
-// --------------------------------------------------------------------------------------------------------- a beach
-
-/**
- * A beach (kept, or opened from the list): its name, how far and where it is, its star; its tiles, its 24 hours and its
- * 7 days with the UV. [point] is its weather and sea read at the beach; [status] while it is not there. A beach the app draws has
- * its drawing before its tiles, with the [waves] of its nearest surf spot; its sea read too long ago for that drawing is then left out
- * of the page, as in « Autour ».
- */
-@Composable
-internal fun BeachBoardView(
-  beach: NearBeach,
-  where: String,
-  kept: Boolean,
-  onStar: () -> Unit,
-  point: PointNow?,
-  status: String?,
-  tide: BeachTide?,
-  quality: String?,
-  now: Long,
-  waves: SpotWaves = SpotWaves.None,
-  notes: List<String> = emptyList(),
-) {
-  val pal = BoardPalette.current
-  val (drawn, undraw) = rememberDrawn(DrawnScenes.beachListed(beach.lat, beach.lon) ?: BeachKinds.of(beach))
-  val told = point?.let { NearbyBoard.beachShown(it, drawn != null, now) }
-  val here = told?.point
-  ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-      val w = maxWidth.value
-      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(beach.name, color = pal.text, fontSize = fs(18f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val read = told?.let { NearbyBoard.beachReadNote(it.point.serverUtc, it.point.utcOffsetS, beach.tellsSea && !it.seaLeftOut) } ?: ""
-            Text("$where$read", color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
-          }
-          Star(kept, 26, onStar, pal)
-        }
-        if (here == null) Status(status, pal)
-        else {
-          ReadNotesLines(notes, pal)
-          PageSentence(PageWords.sea(here.marine?.waveM, here.windKmh))
-          drawn?.let { BeachDrawing(it, here, waves, now, w, pal, undraw) }
-          Tiles(NearbyBoard.beachTiles(here, now, tide, quality), pal)
-          HoursColumns(NearbyBoard.beachHoursTitle(), "", here, now, w, pal)
-          val uvOf = here.days.associate { it.date to it.uvMax }
-          DaysColumns(NearbyBoard.days7Title(), NearbyBoard.days7Note(), here, now, w, pal, { d -> uvOf[d]?.let { "UV ${HomeBoard.fmt(it)}" } ?: "" }, pal.orange)
-          Credit(NearbyBoard.beachCredit(seaCredit(here, waves), here.provider, tide, quality != null), pal)
-          DetailsBoard.cloudCredit(here.weatherAttribution)?.let { Credit(it, pal) }
-        }
+        Star(b.id in kept, 20, { onStar(b) }, pal)
       }
     }
   }

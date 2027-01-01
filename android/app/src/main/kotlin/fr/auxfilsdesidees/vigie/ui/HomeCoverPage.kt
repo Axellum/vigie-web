@@ -97,7 +97,7 @@ private object KnownTowns {
 
 /**
  * The landscape over the Accueil of [place] ([HomeCover.drawing]). What it asks for has its copy on the phone: its first surf spot followed; where none is,
- * the beaches and the ski areas around it, once a day, as the fourth tab does. [readUtc]: when the place was read; what failed is asked again with it.
+ * the beaches and the ski areas around it, once a day, as « Sorties » does. [readUtc]: when the place was read; what failed is asked again with it.
  */
 @Composable
 internal fun rememberHomeDrawing(place: FollowedPlace, readUtc: Long, sea: SeaReads, nearby: NearbyReads): HomeCover.Drawing {
