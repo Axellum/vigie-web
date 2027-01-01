@@ -35,6 +35,16 @@ internal object RunsMountains {
       MountainOfRuns("val-thorens", "ski-val-thorens-c7bc", 2300),
       MountainOfRuns("megeve", "ski-megeve-saint-gervais-6333", 1105),
       MountainOfRuns("alpe-d-huez", "ski-alpe-d-huez-grand-domaine-fd9f", 1860),
+      MountainOfRuns("la-plagne", "ski-la-plagne-6f35", 1970),
+      MountainOfRuns("les-arcs", "ski-les-arcs-peisey-vallandry-5161", 1800),
+      MountainOfRuns("les-deux-alpes", "ski-les-deux-alpes-ec45", 1850),
+      MountainOfRuns("tignes-val-d-isere", "ski-tignes-val-d-isere-7747", 2100, style = "tignes"),
+      MountainOfRuns("les-3-vallees", "ski-les-3-vallees-e0f4", 1750, style = "courchevel"),
+      MountainOfRuns("brevent-flegere", "ski-brevent-flegere-chamonix-b29b", 1035, style = "chamonix"),
+      MountainOfRuns("grands-montets", "ski-les-grands-montets-2b69", 1250, style = "chamonix"),
+      MountainOfRuns("chamrousse", "ski-domaine-skiable-chamrousse-36fa", 1670, style = "la-clusaz"),
+      MountainOfRuns("flaine", "ski-flaine-60bd", 1560, style = "la-clusaz"),
+      MountainOfRuns("val-cenis", "ski-val-cenis-e1b8", 1400, style = "la-clusaz"),
     )
 
   fun of(areaId: String): MountainOfRuns? = ALL.find { it.area == areaId }
