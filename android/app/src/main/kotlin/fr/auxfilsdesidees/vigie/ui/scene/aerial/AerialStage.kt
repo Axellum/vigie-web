@@ -57,9 +57,10 @@ internal fun snowLine(asked: Double?, falls: Boolean, lowest: Double): Double? {
 
 /**
  * A real place seen from the air, on the screen: the ground, then what stands on it, painted once an hour; between the two, its sea or what its water
- * gives back, and its boats; before them, those who walk there and the birds, painted again in each frame.
+ * gives back, and its boats; before them, those who walk there and the birds, painted again in each frame. [lat], [lon]: the place whose sky is over it, when it
+ * was chosen for another one.
  */
-internal class AerialStage(private val style: AerialStyle, file: ByteArray) : Stage {
+internal class AerialStage(private val style: AerialStyle, file: ByteArray, private val lat: Double? = null, private val lon: Double? = null) : Stage {
   private val m = readPanorama(file)
   private val surf = if (m.sea) Surf(m) else null
   private val trees by lazy { forestOf(m, LEAVES) }
@@ -83,8 +84,8 @@ internal class AerialStage(private val style: AerialStyle, file: ByteArray) : St
   private fun viewIn(w: Double, covered: Boolean): View {
     val down = if (covered) style.down else 0.0
     return View(
-      m.lat,
-      m.lon,
+      lat ?: m.lat,
+      lon ?: m.lon,
       m.azimuth + asideIn(w) / m.pxPerDeg,
       m.pxPerDeg,
       horizon = down + if (m.sea) m.eyeY + 4 else m.eyeY - 20,

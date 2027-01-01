@@ -27,13 +27,14 @@ internal class PictureView(val file: String, val kind: PictureKind, private val 
   fun at(lat: Double, lon: Double): DrawnPlace? =
     DrawnScenes.BEACHES.find { it.file == file }?.let { PlaceElsewhere(it, lat, lon) }
       ?: DrawnScenes.MOUNTAINS.find { it.file == file }?.let { PlaceElsewhere(it, lat, lon) }
+      ?: AerialPlaces.ALL.find { it.file == file }?.let { PlaceElsewhere(it, lat, lon) }
       ?: BeachKind.entries.find { it.wire == file }?.let { BeachOfKind(it, lat, lon) }
       ?: MountainKind.entries.find { it.wire == file }?.let { MountainOfKind(it, lat, lon) }
       ?: TownScene.entries.find { it.wire == file }?.let { DrawnTown(it, lat, lon) }
 
   /** What the page says under it: that the picture was chosen, and what it is. */
   val credit: String
-    get() = Lang.pick("Illustration : ", "Illustration: ") + label + if (kind == PictureKind.Towns) "" else " · " + Lang.pick("Relief : IGN", "Relief: IGN")
+    get() = Lang.pick("Illustration : ", "Illustration: ") + label + if (AerialPlaces.ALL.any { it.file == file }) " · " + AerialPlaces.credit else if (kind == PictureKind.Towns) "" else " · " + Lang.pick("Relief : IGN", "Relief: IGN")
 }
 
 internal object PictureCatalog {
@@ -114,6 +115,9 @@ internal object PictureCatalog {
       PictureView("jura", PictureKind.Mountains, "Jura", "Jura"),
       PictureView("vosges", PictureKind.Mountains, "Vosges", "Vosges"),
       PictureView("needles", PictureKind.Mountains, "Aiguilles corses", "Corsican needles"),
+      PictureView("honfleur", PictureKind.Towns, "Honfleur", "Honfleur"),
+      PictureView("bonifacio", PictureKind.Towns, "Bonifacio", "Bonifacio"),
+      PictureView("versailles", PictureKind.Towns, "Versailles", "Versailles"),
       PictureView("city", PictureKind.Towns, "Ville", "City"),
       PictureView("village", PictureKind.Towns, "Village", "Village"),
       PictureView("country", PictureKind.Towns, "Campagne", "Countryside"),
@@ -122,7 +126,7 @@ internal object PictureCatalog {
   /** What « Tout » opens on: one of each sort. */
   private val FIRST = listOf("etretat", "la-clusaz", "village", "cassis", "chamonix")
 
-  /** The small picture of a view, whether it may be chosen or only found for a place, as those from the air are. */
+  /** The small picture of a view, one that may be chosen or that the app finds for a place. */
   fun thumbOf(file: String): String = "scene/thumb/$file.webp"
 
   fun of(file: String): PictureView? = ALL.find { it.file == file }

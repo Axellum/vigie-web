@@ -7,6 +7,7 @@ import fr.auxfilsdesidees.vigie.data.PlacePicture
 import fr.auxfilsdesidees.vigie.ui.PictureChoice
 import fr.auxfilsdesidees.vigie.ui.board.HomeCover
 import java.io.File
+import java.util.zip.GZIPInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -20,13 +21,11 @@ class PlacePictureTest {
 
   @Test
   fun `every drawing of the app is offered once, with its small picture`() {
-    val drawn = DrawnScenes.BEACHES.map { it.file } + DrawnScenes.MOUNTAINS.map { it.file } + BeachKind.entries.map { it.wire } + MountainKind.entries.map { it.wire } + TownScene.entries.map { it.wire }
+    val drawn = DrawnScenes.BEACHES.map { it.file } + DrawnScenes.MOUNTAINS.map { it.file } + AerialPlaces.ALL.map { it.file } + BeachKind.entries.map { it.wire } + MountainKind.entries.map { it.wire } + TownScene.entries.map { it.wire }
     assertEquals(drawn.sorted(), PictureCatalog.ALL.map { it.file }.sorted())
     val assets = File("src/main/assets")
     for (view in PictureCatalog.ALL) assertTrue(view.thumb, assets.resolve(view.thumb).length() > 500)
-    // « Automatique » shows the view the app finds for a place, one from the air too.
-    for (place in AerialPlaces.ALL) assertTrue(place.file, assets.resolve(PictureCatalog.thumbOf(place.file)).length() > 500)
-    assertEquals(PictureCatalog.ALL.size + AerialPlaces.ALL.size, assets.resolve("scene/thumb").listFiles()!!.size)
+    assertEquals(PictureCatalog.ALL.size, assets.resolve("scene/thumb").listFiles()!!.size)
   }
 
   @Test
@@ -46,6 +45,17 @@ class PlacePictureTest {
     val cliffs = PictureCatalog.of("etretat")!!.at(lyon.lat, lyon.lon) as PlaceElsewhere
     assertEquals(lyon.lat, cliffs.lat, 0.0)
     assertEquals(lyon.lon, cliffs.lon, 0.0)
+    // A town from the air keeps its own file, its people and its credit, and has the sky of the place.
+    for (town in AerialPlaces.ALL) {
+      val at = PictureCatalog.of(town.file)!!.at(lyon.lat, lyon.lon) as PlaceElsewhere
+      assertEquals(town.asset, at.asset)
+      assertTrue(at.lively)
+      assertTrue(DrawnScenes.reliefCredit(at).endsWith(AerialPlaces.credit))
+      val stage = at.stage(GZIPInputStream(File("src/main/assets/${at.asset}").inputStream()).use { it.readBytes() })
+      assertEquals(lyon.lat, stage.view.lat, 0.0)
+      assertEquals(lyon.lon, stage.view.lon, 0.0)
+      stage.close()
+    }
   }
 
   @Test
@@ -108,6 +118,8 @@ class PlacePictureTest {
     assertEquals(hohneck.villageM + 300.0, from("la-bresse", 1800.0)!!, 0.0)
     assertEquals(0.0, from("village", 1400.0)!!, 0.0)
     assertNull(from("village", 2400.0))
+    assertEquals(0.0, from("honfleur", 1400.0)!!, 0.0)
+    assertNull(from("honfleur", 2400.0))
     assertNull(from("etretat", 1400.0))
     assertNull(from("landes", 1400.0))
   }
