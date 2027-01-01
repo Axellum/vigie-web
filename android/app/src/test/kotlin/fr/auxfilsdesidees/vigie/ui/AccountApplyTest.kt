@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.PlacePicture
 import fr.auxfilsdesidees.vigie.data.PlacesStore
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.AccountPlace
@@ -71,6 +72,15 @@ class AccountApplyTest {
     assertEquals(long, saved[0].place.name)
     assertEquals("Moved", saved[1].place.name)
     assertEquals(45.0, saved[1].place.lat, 0.0)
+  }
+
+  @Test
+  fun `the picture of a place stays when the account gives it a name or a point`() = runTest {
+    val (vm, kv) = model(a, b)
+    vm.choosePicture(a.key, PlacePicture.Drawing("etretat"))
+    vm.choosePicture(b.key, PlacePicture.Photo("b.jpg"))
+    vm.applyAccountPlaces(PlaceChanges(rename = mapOf(a.place.pointKey to "Renamed"), move = mapOf(b.place.pointKey to remote("Moved", 45.0, 3.0)))) { true }
+    assertEquals(listOf(PlacePicture.Drawing("etretat"), PlacePicture.Photo("b.jpg")), PlacesStore(kv).load().places.map { it.picture })
   }
 
   @Test

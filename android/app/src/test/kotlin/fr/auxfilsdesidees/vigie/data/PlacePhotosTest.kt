@@ -34,7 +34,10 @@ class PlacePhotosTest {
     val photos = PlacePhotos(folder.root)
     val kept = photos.keep { it.write(1) }
     val left = photos.keep { it.write(2) }
+    // Within the hour, another window may be choosing it.
     photos.sweep(setOf(kept.file))
+    assertTrue(photos.file(left).exists())
+    photos.sweep(setOf(kept.file), System.currentTimeMillis() + 2 * 3_600_000L)
     assertTrue(photos.file(kept).exists())
     assertFalse(photos.file(left).exists())
   }

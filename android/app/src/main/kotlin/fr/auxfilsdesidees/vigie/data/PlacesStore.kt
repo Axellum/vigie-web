@@ -335,6 +335,9 @@ data class Choices(
 class PlacesStore(private val kv: KeyValue) {
   fun load(): Choices = kv.read(KEY)?.let(::decode) ?: Choices.EMPTY
 
+  /** The photos of the places as last saved; null when what is saved cannot be read: nothing is known of them then. */
+  fun photos(): Set<String>? = kv.read(KEY).let { if (it == null) emptySet() else decode(it)?.photos }
+
   fun save(choices: Choices) = kv.write(KEY, encode(choices))
 
   /**

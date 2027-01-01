@@ -1,7 +1,10 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
+import androidx.compose.runtime.saveable.SaverScope
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlacePicture
+import fr.auxfilsdesidees.vigie.ui.PictureChoice
 import fr.auxfilsdesidees.vigie.ui.board.HomeCover
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -13,7 +16,7 @@ import org.junit.Test
 
 /** The pictures one may choose for a place, and the photo under its words. */
 class PlacePictureTest {
-  private val lyon = Place("Lyon", 45.7485, 4.8467)
+  private val lyon = Place("Lyon", 45.76, 4.84)
 
   @Test
   fun `every drawing of the app is offered once, with its small picture`() {
@@ -45,11 +48,14 @@ class PlacePictureTest {
 
   @Test
   fun `only the picture changes, and a place abroad gets one`() {
-    val village = HomeCover.Drawing.Of(DrawnTown(TownScene.VILLAGE, lyon.lat, lyon.lon))
-    val chosen = HomeCover.chosen(village, PlacePicture.Drawing("etretat"), lyon) as HomeCover.Drawing.Of
+    val beach = HomeCover.Drawing.Of(DrawnScenes.BEACHES.first { it.file != "etretat" }, shore = HomeCover.Shore(43.0, -1.5, openSea = true))
+    val chosen = HomeCover.chosen(beach, PlacePicture.Drawing("etretat"), lyon) as HomeCover.Drawing.Of
     assertEquals("etretat", chosen.place.file)
     assertEquals("etretat", chosen.chosen!!.file)
-    assertNull(chosen.shore)
+    assertEquals(beach.shore, chosen.shore)
+    // The snow of its area is counted from the village of its own view, not from the foot of the area, which may be far below.
+    val peclet = DrawnScenes.MOUNTAINS.first { it.file == "val-thorens" }
+    assertEquals(peclet.villageM, (HomeCover.chosen(HomeCover.Drawing.Of(peclet), PlacePicture.Drawing("la-bresse"), lyon) as HomeCover.Drawing.Of).baseM)
     assertTrue(HomeCover.chosen(HomeCover.Drawing.None, PlacePicture.Drawing("etretat"), lyon) is HomeCover.Drawing.Of)
   }
 
@@ -88,5 +94,36 @@ class PlacePictureTest {
         assertEquals(600f / 900f, kw.toFloat() / kh, 0.02f)
       }
     }
+  }
+
+  @Test
+  fun `the snow of a ski area is at its place on whatever is chosen for it`() {
+    fun from(file: String, fromM: Double) =
+      MountainKinds.onto(PictureCatalog.of(file)!!.at(lyon.lat, lyon.lon)!!, 1500, 2500, SceneAsk(0L, 0, SceneWeather(known = true, cloud = 0.0, rain = 0.0, snow = 0.0, storm = false, fog = false, windKmh = 0.0), snowFromM = fromM)).snowFromM
+    val hohneck = DrawnScenes.MOUNTAINS.first { it.file == "la-bresse" }
+    // Snow at the foot of the area is snow everywhere, on a low mountain too.
+    assertEquals(0.0, from("la-bresse", 1500.0)!!, 0.0)
+    assertEquals(hohneck.villageM + 300.0, from("la-bresse", 1800.0)!!, 0.0)
+    assertEquals(0.0, from("village", 1400.0)!!, 0.0)
+    assertNull(from("village", 2400.0))
+    assertNull(from("etretat", 1400.0))
+    assertNull(from("landes", 1400.0))
+  }
+
+  @Test
+  fun `what is being chosen is for its place alone, and is given up with the drawer`() {
+    val a = FollowedPlace(lyon, emptyList(), picture = PlacePicture.Photo("a.jpg"))
+    val b = FollowedPlace(Place("Paris", 48.85, 2.35), emptyList(), picture = PlacePicture.Drawing("cassis"))
+    val choice = PictureChoice()
+    choice.open(a)
+    choice.choose(PlacePicture.Drawing("etretat"))
+    assertEquals(PlacePicture.Drawing("etretat"), choice.of(a))
+    assertEquals(b.picture, choice.of(b))
+    assertEquals(a.picture, choice.photo)
+    val saved = with(PictureChoice.Saver) { SaverScope { true }.save(choice) }!!
+    val back = PictureChoice.Saver.restore(saved)!!
+    assertEquals(listOf(choice.key, choice.picture, choice.photo, null), listOf(back.key, back.picture, back.photo, back.cutting))
+    choice.close()
+    assertEquals(a.picture, choice.of(a))
   }
 }

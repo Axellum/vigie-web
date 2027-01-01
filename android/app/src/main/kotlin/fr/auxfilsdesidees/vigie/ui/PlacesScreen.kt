@@ -237,6 +237,7 @@ internal fun AddPlaceScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, r
       val spots =
         if (skiAreaId != null) emptyList()
         else (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.suggested(it, place.lat, place.lon) }.orEmpty()
+      val before = viewModel.app.value.choices.places.map { it.key }
       val added = viewModel.addPlace(place, spots)
       if (added) account.syncPlacesQuietly()
       if (skiAreaId != null) {
@@ -246,7 +247,7 @@ internal fun AddPlaceScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, r
       exists = !added && skiAreaId == null
       if (!exists) {
         viewModel.clearSearch()
-        onAdded(if (added) viewModel.app.value.choices.currentPlace?.key else null)
+        onAdded(viewModel.app.value.choices.currentPlace?.key?.takeIf { added && it !in before })
       }
     }
     AccountFull(account)

@@ -111,7 +111,6 @@ import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.Idle
 import fr.auxfilsdesidees.vigie.data.PlaceAsks
-import fr.auxfilsdesidees.vigie.data.PlacePhotos
 import fr.auxfilsdesidees.vigie.data.PlacePicture
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RouteDirection
@@ -147,10 +146,8 @@ import fr.auxfilsdesidees.vigie.ui.scene.rememberDrawn
 import fr.auxfilsdesidees.vigie.ui.scene.rememberPlacePhoto
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlin.math.abs
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.withContext
 
 /** The tabs, in the bar of the head of the card. « Détails » is there only when the place has details (as in the card). */
 private enum class Tab(@StringRes val label: Int, val page: AppPage) {
@@ -254,10 +251,6 @@ internal fun VigieApp(
   // The drawer of the pictures is over the Accueil of its place, wherever it was opened from.
   val drawer = pictures.key?.let { key -> app.choices.places.firstOrNull { it.key == key } }
   LaunchedEffect(pictures.key, drawer == null) { if (pictures.key != null) if (drawer == null) pictures.close() else shown = Tab.Home.ordinal }
-  // The photos no place has any more go, once nothing is being chosen: that of a place taken away, or of a choice given up.
-  LaunchedEffect(app.choices.photos, pictures.key) {
-    if (pictures.key == null && app.choices.places.isNotEmpty()) withContext(Dispatchers.IO) { PlacePhotos(context.applicationContext).sweep(app.choices.photos) }
-  }
   val canNotify = remember { VigieNotifications.available(context) }
   var rainSheet by remember { mutableStateOf<RainAsk?>(null) }
   val bell = if (canNotify) HeadBellLink(app.choices.alertsOn, onAlerts) else null
@@ -308,7 +301,7 @@ internal fun VigieApp(
         pictures.close()
       }
     else if (current != null && seen == Tab.Home) {
-      if (pictures.added == current.key) AddedBar(current, { pictures.open(current) }) { pictures.added = null }
+      if (pictures.added == current.key) AddedBar(current, { pictures.open(current) }) { if (pictures.added == current.key) pictures.added = null }
       else if (rememberPlacePhoto(current.picture as? PlacePicture.Photo) == PhotoState.Missing) LostPhotoBar({ pictures.open(current) }) { viewModel.choosePicture(current.key, null) }
     }
   }

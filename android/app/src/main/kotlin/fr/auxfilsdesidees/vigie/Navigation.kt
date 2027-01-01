@@ -26,6 +26,7 @@ import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.KeptNearby
 import fr.auxfilsdesidees.vigie.data.MapActivity
+import fr.auxfilsdesidees.vigie.data.PlacePhotos
 import fr.auxfilsdesidees.vigie.data.PointGate
 import fr.auxfilsdesidees.vigie.data.RouteGpxParser
 import fr.auxfilsdesidees.vigie.data.RouteRepository
@@ -36,7 +37,6 @@ import fr.auxfilsdesidees.vigie.notify.PhoneAccount
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.ui.AccountScreen
 import fr.auxfilsdesidees.vigie.ui.AddPlaceScreen
-import fr.auxfilsdesidees.vigie.ui.rememberPictureChoice
 import fr.auxfilsdesidees.vigie.ui.AlertsScreen
 import fr.auxfilsdesidees.vigie.ui.AppColorsScreen
 import fr.auxfilsdesidees.vigie.ui.BellLink
@@ -68,6 +68,7 @@ import fr.auxfilsdesidees.vigie.ui.VigieApp
 import fr.auxfilsdesidees.vigie.ui.WarningsScreen
 import fr.auxfilsdesidees.vigie.ui.map.SeaMapScreen
 import fr.auxfilsdesidees.vigie.ui.map.SeaMapViewModel
+import fr.auxfilsdesidees.vigie.ui.rememberPictureChoice
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -81,6 +82,9 @@ import kotlinx.coroutines.withContext
 
 /** How long a change of the places waits before it goes to the account. */
 private const val PLACES_SYNC_DELAY_MS = 8_000L
+
+/** How long the photo of a place taken away stays: longer than the line that gives the place back. */
+private const val PHOTOS_LEFT_MS = 10_000L
 
 /**
  * The destinations: the tabs ([Main]), a day hour by hour ([DayPage]), the settings ([Settings]) and their pages, one
@@ -200,9 +204,20 @@ fun MainNavigation(
   val goTrip: GoTripViewModel = viewModel { GoTripViewModel(routeStore.routes, { PhoneAccount.signedIn(context) }) { trip, at -> routeRepository.weather(trip.samples, at, trip.profile) } }
   val backStack = rememberNavBackStack(Main)
   val instant = { EnterTransition.None togetherWith ExitTransition.None }
+  val pictures = rememberPictureChoice()
+  val choices = viewModel.app.collectAsStateWithLifecycle().value.choices
+  // The photos no place has any more go, once nothing is being chosen: that of a place taken away, or of a choice given up. What is saved says it: another
+  // window of the app may have changed it.
+  LaunchedEffect(choices.photos, pictures.key) {
+    if (pictures.key != null) return@LaunchedEffect
+    delay(PHOTOS_LEFT_MS)
+    withContext(Dispatchers.IO) { viewModel.savedPhotos()?.let { PlacePhotos(context).sweep(it) } }
+  }
   val asked by placeAsked.collectAsStateWithLifecycle()
   LaunchedEffect(asked) {
     val place = asked ?: return@LaunchedEffect
+    // A warning touched is not left under the drawer of another place.
+    pictures.close()
     val key = place.key
     if (key != null) viewModel.show(key, refresh = place.fromNotification) else viewModel.refreshIfStale()
     while (backStack.size > 1) backStack.removeLastOrNull()
@@ -257,6 +272,7 @@ fun MainNavigation(
   val routeAlert by routeAlertAsked.collectAsStateWithLifecycle()
   LaunchedEffect(routeAlert) {
     val alert = routeAlert ?: return@LaunchedEffect
+    pictures.close()
     while (backStack.size > 1) backStack.removeLastOrNull()
     backStack.add(MapPage)
     var saved = routeStore.findById(alert.routeId)
@@ -279,6 +295,7 @@ fun MainNavigation(
   val routeImport by routeImportAsked.collectAsStateWithLifecycle()
   LaunchedEffect(routeImport) {
     val req = routeImport ?: return@LaunchedEffect
+    pictures.close()
     while (backStack.size > 1) backStack.removeLastOrNull()
     backStack.add(MapPage)
     when (req.kind) {
@@ -306,7 +323,6 @@ fun MainNavigation(
     Unit
   }
   // « Changer » on the picture of a place: the drawer is over its Accueil.
-  val pictures = rememberPictureChoice()
   val choosePicture = { key: String ->
     viewModel.app.value.choices.places.firstOrNull { it.key == key }?.let { f ->
       while (backStack.size > 1) backStack.removeLastOrNull()

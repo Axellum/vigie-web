@@ -54,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -460,6 +461,8 @@ internal fun AddedBar(f: FollowedPlace, onPicture: () -> Unit, onGone: () -> Uni
     delay(ADDED_MS)
     onGone()
   }
+  // Gone with its page too: it is not said again when one comes back.
+  DisposableEffect(f.key) { onDispose(onGone) }
   FootBar(R.drawable.ic_check, chosenWords, stringResource(R.string.picture_added, f.place.label), stringResource(R.string.picture_change_it), onPicture, null)
 }
 

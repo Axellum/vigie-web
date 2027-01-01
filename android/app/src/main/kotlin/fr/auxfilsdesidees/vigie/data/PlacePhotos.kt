@@ -31,12 +31,16 @@ class PlacePhotos(private val folder: File) {
     return photo
   }
 
-  /** Lets go of every photo but those [used]: the one of a place taken away, or of a choice given up. */
-  fun sweep(used: Set<String>) {
-    folder.listFiles()?.forEach { if (it.name !in used) it.delete() }
+  /**
+   * Lets go of every photo but those [used]: the one of a place taken away, or of a choice given up. One kept within the hour stays: another window of the
+   * app may be choosing it.
+   */
+  fun sweep(used: Set<String>, nowMs: Long = System.currentTimeMillis()) {
+    folder.listFiles()?.forEach { if (it.name !in used && nowMs - it.lastModified() > RECENT_MS) it.delete() }
   }
 
   private companion object {
     const val QUALITY = 88
+    const val RECENT_MS = 3_600_000L
   }
 }

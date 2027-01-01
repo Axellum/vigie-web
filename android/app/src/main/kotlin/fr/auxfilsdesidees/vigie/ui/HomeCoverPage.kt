@@ -217,8 +217,8 @@ internal fun homePicture(drawing: HomeCover.Drawing, place: FollowedPlace, p: Po
   val told = top != null && h != null && footM != null && topM != null && MountainSection.draws(hours, footM, topM)
   val ask =
     if (a.waiting) null
-    else if (told) SceneAsk(sky.t, off, DrawnScenes.mountainWeather(a.foot ?: top, h, a.foot != null, footM, topM, (of.place as? DrawnMountain)?.villageM, now), snowFromM = a.fromM).let { MountainKinds.onto(of.place, footM, topM, it) }
-    else MountainKinds.onto(of.place, footM, topM, sky.copy(snowFromM = a.fromM))
+    else if (told) SceneAsk(sky.t, off, DrawnScenes.mountainWeather(a.foot ?: top, h, a.foot != null, footM, topM, (of.place as? DrawnMountain)?.villageM, now), snowFromM = a.fromM).let { MountainKinds.onto(of.place, of.baseM, topM, it) }
+    else MountainKinds.onto(of.place, of.baseM, topM, sky.copy(snowFromM = a.fromM))
   val station = HomeCover.isStation(place.place, area)
   val high = if (told) SkiCover.weather(h, top, a.foot, future = then != null) else null
   val weather =

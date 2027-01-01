@@ -527,6 +527,9 @@ class HomeViewModel(
   /** The places as last saved: what a sync compares, even when another window of the app changed them. */
   fun savedPlaces(): List<FollowedPlace> = store.load().places
 
+  /** The photos they have ([PlacesStore.photos]). */
+  fun savedPhotos(): Set<String>? = store.photos()
+
   /**
    * What a sync with the Vigie account changed: new names, moved and new places, then removals, without touching « Ici » or
    * the local alerts of the places that stay. A new or moved place gets the spots near it, as one added by hand. Nothing

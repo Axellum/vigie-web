@@ -261,7 +261,7 @@ class PlacesStoreTest {
   }
 
   @Test
-  fun `the picture chosen for a place is kept with it, « Ici » too, and follows neither its name nor the account`() {
+  fun `the picture chosen for a place is kept with it, « Ici » too`() {
     val kv = Memory()
     val photo = PlacePicture.Photo("0f8fad5b-d9cb-469f-a165-70867728950e.jpg")
     val here = FollowedPlace(Place("", 47.7, -3.3, here = true), emptyList())
@@ -279,6 +279,13 @@ class PlacesStoreTest {
   fun `a list written before the pictures reads as it was, and no name leads out of the folder of the photos`() {
     val read = PlacesStore.decode("""{"current":0,"places":[{"name":"Paris","lat":48.85,"lon":2.35,"spots":[]}]}""")!!
     assertNull(read.places[0].picture)
+    // What cannot be read says nothing of the photos: none is let go of.
+    val kv = Memory()
+    assertEquals(emptySet<String>(), PlacesStore(kv).photos())
+    PlacesStore(kv).save(Choices(listOf(paris), 0).picture(paris.key, PlacePicture.Photo("a.jpg")))
+    assertEquals(setOf("a.jpg"), PlacesStore(kv).photos())
+    kv.map.keys.toList().forEach { kv.map[it] = "{" }
+    assertNull(PlacesStore(kv).photos())
     for (bad in listOf("", "photo:", "photo:../settings.jpg", "photo:a/b.jpg", "photo:a.png", "drawing:../x", "drawing:", "other:x")) assertNull(bad, PlacePicture.of(bad))
     for (p in listOf(PlacePicture.Drawing("etretat"), PlacePicture.Photo("a-1.jpg"))) assertEquals(p, PlacePicture.of(p.wire))
   }
