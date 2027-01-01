@@ -23,6 +23,18 @@ import kotlin.math.max
 private const val CALM_M = 0.4
 private const val CALM_S = 8.0
 
+/** The sea of a place that comes in and breaks, in a frame; [left]: where its drawing starts in the picture. */
+internal fun drawWaves(shown: Shown, m: Panorama, surf: Surf, tones: Tones, left: Double) {
+  val f = shown.frame
+  val waveM = lerp(shown.from.waveM ?: CALM_M, shown.to.waveM ?: CALM_M, shown.share)
+  val periodS = lerp(shown.from.periodS ?: CALM_S, shown.to.periodS ?: CALM_S, shown.share)
+  val shine = Shine(m, f.moment)
+  f.g.save()
+  f.g.translate(left, 0.0)
+  surf.draw(f.g, SurfHour(waveM, shown.waves.at(f.seconds, periodS), f.seconds, tones[Tone.Foam], mix(tones[Tone.SeaShallow], tones[Tone.Foam], 0.45), tones[Tone.Glint], shine.x, shine.much))
+  f.g.restore()
+}
+
 /**
  * A real place on the screen (the site's `place/stage.ts`): the ground and what stands on it, painted once an hour; between the two, the
  * sea that comes in and breaks, painted again in each frame. [lat], [lon]: the place whose sky is over a landscape of its region.
@@ -63,14 +75,7 @@ internal class PlaceStage(style: PlaceStyle, file: ByteArray, lat: Double? = nul
     }
     shown.lay(0)
     if (!m.sea) return
-    val waveM = lerp(shown.from.waveM ?: CALM_M, shown.to.waveM ?: CALM_M, shown.share)
-    val periodS = lerp(shown.from.periodS ?: CALM_S, shown.to.periodS ?: CALM_S, shown.share)
-    val tones = place.tones(colours, f.moment, f.sky)
-    val shine = Shine(m, f.moment)
-    g.save()
-    g.translate(f.w / 2 - m.width / 2, 0.0)
-    surf.draw(g, SurfHour(waveM, shown.waves.at(f.seconds, periodS), f.seconds, tones[Tone.Foam], mix(tones[Tone.SeaShallow], tones[Tone.Foam], 0.45), tones[Tone.Glint], shine.x, shine.much))
-    g.restore()
+    drawWaves(shown, m, surf, place.tones(colours, f.moment, f.sky), left = f.w / 2 - m.width / 2)
     shown.lay(1, fades = true)
   }
 

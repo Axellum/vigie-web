@@ -80,6 +80,12 @@ internal class Shown(val frame: Frame, val colours: IntArray, private val a: Pai
       g.lay(b.layers[layer], share)
     }
   }
+
+  /** That layer of each of the two hours, the old one first, and how much of it shows. */
+  inline fun each(layer: Int, draw: (Layer, Double) -> Unit) {
+    if (a !== b) draw(a.layers[layer], 1 - share)
+    draw(b.layers[layer], if (a === b) 1.0 else share)
+  }
 }
 
 /**

@@ -25,16 +25,18 @@ import kotlinx.serialization.json.jsonPrimitive
  * Each file of this package is the port of the file of the same name there, function by function, checked by `PlaceReferenceTest`.
  */
 
-/** What a side of a building is. */
+/** What a side of a building is; [ABOVE]: the roof of the [SLOPE] before it, higher up. */
+internal const val ABOVE = 0
 internal const val WALL = 1
 internal const val SLOPE = 2
 internal const val FLAT = 3
 
 /**
  * A side of a building ([WALL], a [SLOPE] or a [FLAT] roof); its light from the left and from the right, 0 to 15. [at]: its corners
- * (points), a wall from its foot, from the left to the right. [floors] and [windows]: of a wall near enough to show them.
+ * (points), a wall from its foot, from the left to the right. [floors] and [windows]: of a wall near enough to show them. [cast]: how much
+ * of it others put in their shadow, place by place along it, with the light from the left (the high half of each byte) then from the right.
  */
-internal class Face(val kind: Int, val left: Int, val right: Int, val at: DoubleArray, val floors: Int, val windows: Int)
+internal class Face(val kind: Int, val left: Int, val right: Int, val at: DoubleArray, val floors: Int, val windows: Int, val cast: ByteArray? = null)
 
 /** [fort]: a castle or a rampart, bare stone. [shades]: its shadow on the ground, with the light from the left then from the right; empty from afar. */
 internal class House(val church: Boolean, val fort: Boolean, val metres: Int, val faces: List<Face>, val shades: List<DoubleArray>)
@@ -49,6 +51,21 @@ internal class Tree(val x: Double, val y: Double, val tall: Double, val kind: In
 
 /** What the maps have no volume for: a lighthouse, a needle of chalk, an arch, a round bell tower. */
 internal class Mark(val kind: String, val x: Double, val foot: Double, val top: Double, val half: Double, val metres: Double)
+
+/**
+ * A piece of a [Monument]: a face with its light from each side and how much it looks up (0 to 15), its storeys and windows, or a stroke
+ * [width] wide (0 for a face).
+ */
+internal class Piece(val colour: Int, val width: Double, val left: Int, val right: Int, val up: Int, val floors: Int, val windows: Int, val at: FloatArray)
+
+/** What was modelled by hand over what is measured, [metres] away, its farthest piece first. [dull]: 1 or 2, what its stone is like. */
+internal class Monument(val metres: Int, val dull: Int, val pieces: List<Piece>)
+
+/** Someone, a lamp, a table: [what] stands at a point of the drawing where a metre is [size] points. */
+internal class Thing(val metres: Int, val what: Int, val x: Double, val y: Double, val size: Double)
+
+/** What goes along a [way] (x, y, the points of a metre there, whether it is in sight) in [seconds], [count] of them at once. */
+internal class Mover(val what: String, val seconds: Double, val count: Int, val steps: Double, val way: List<DoubleArray>)
 
 /** What a cell of a plane holds, in the order of the file. */
 internal enum class Field(val key: String) {
@@ -118,6 +135,10 @@ internal class Panorama(
   val lowM: Double,
   val highM: Double,
   val sea: Boolean,
+  /** Of a place seen from the air. */
+  val monuments: List<Monument> = emptyList(),
+  val things: List<Thing> = emptyList(),
+  val movers: List<Mover> = emptyList(),
 ) {
   /** The altitudes of a mountain, every 50 m from its lowest, and where each is seen in the drawing. */
   private val seen: FloatArray by lazy {
@@ -187,7 +208,7 @@ private class Reader(private val bytes: ByteArray, private var p: Int) {
   }
 }
 
-private fun readHouses(count: Int, forts: Set<Int>, readers: List<Reader>): List<House> {
+private fun readHouses(count: Int, forts: Set<Int>, readers: List<Reader>, cast: Reader?): List<House> {
   val (head, faceOf, light, panes, points) = readers
   val shadow = readers[5]
   var metres = 0
@@ -213,7 +234,8 @@ private fun readHouses(count: Int, forts: Set<Int>, readers: List<Reader>): List
           at[k] = x / 10.0
           at[k + 1] = y / 10.0
         }
-        Face(kind, both shr 4, both and 15, at, floors, if (floors > 0) panes.byte() else 0)
+        val windows = if (floors > 0) panes.byte() else 0
+        Face(kind, both shr 4, both and 15, at, floors, windows, cast?.let { c -> c.byte().takeIf { it > 0 }?.let { n -> ByteArray(n) { c.byte().toByte() } } })
       }
     val shades =
       List(2) {
@@ -261,6 +283,34 @@ private fun readShores(count: Int, r: Reader): List<FloatArray> =
     out
   }
 
+private fun readMonuments(count: Int, colours: List<Int>, r: Reader): List<Monument> =
+  List(count) {
+    val metres = r.number()
+    val dull = r.byte()
+    var x = 0
+    var y = 0
+    Monument(
+      metres,
+      dull,
+      List(r.number()) {
+        val of = r.number()
+        val stroke = of and 1 == 1
+        val width = if (stroke) r.number() / 100.0 else 0.0
+        val both = if (stroke) 0 else r.byte()
+        val stands = if (stroke) 0 else r.byte()
+        val windows = if (stroke) 0 else r.byte()
+        val at = FloatArray(r.number() * 2)
+        for (k in at.indices step 2) {
+          x += r.number()
+          y += r.number()
+          at[k] = x / 10f
+          at[k + 1] = y / 10f
+        }
+        Piece(colours[of shr 1], width, both shr 4, both and 15, stands shr 4, stands and 15, windows, at)
+      },
+    )
+  }
+
 private fun numbers(e: JsonElement): DoubleArray = e.jsonArray.let { all -> DoubleArray(all.size) { all[it].jsonPrimitive.double } }
 
 /** The file of a place, unzipped. Throws when it is not one. */
@@ -305,6 +355,7 @@ internal fun readPanorama(file: ByteArray): Panorama {
   val readers = list("streams").map { length -> Reader(file, p).also { p += length.jsonPrimitive.int } }
   require(p == file.size) { "panorama: $p read of ${file.size}" }
   heights.sort()
+  val above = readers.size > 9
   val (houses, trees, shores) = list("counts").map { it.jsonPrimitive.int }
   return Panorama(
     lat = number("lat"),
@@ -325,12 +376,19 @@ internal fun readPanorama(file: ByteArray): Panorama {
     marks = list("marks").map { e -> e.jsonArray.let { of -> of.drop(1).map { it.jsonPrimitive.double }.let { (x, foot, top, half, metres) -> Mark(of[0].jsonPrimitive.content, x, foot, top, half, metres) } } },
     piers = lines("piers"),
     planes = planes,
-    houses = readHouses(houses, list("forts").map { it.jsonPrimitive.int }.toSet(), readers.subList(0, 6)),
+    houses = readHouses(houses, list("forts").map { it.jsonPrimitive.int }.toSet(), readers.subList(0, 6), readers.getOrNull(9)),
     trees = readTrees(trees, readers[6], readers[7]),
     shores = readShores(shores, readers[8]),
-    lowM = heights[(heights.size * 0.05).toInt()],
-    highM = heights[(heights.size * 0.995).toInt()],
+    lowM = if (above) number("lowM") else heights[(heights.size * 0.05).toInt()],
+    highM = if (above) number("highM") else heights[(heights.size * 0.995).toInt()],
     sea = Field.Shore in held,
+    monuments = if (above) readMonuments(number("monuments").toInt(), list("colours").map { it.jsonPrimitive.content.removePrefix("#").toInt(16) or (0xff shl 24) }, readers[10]) else emptyList(),
+    things = list("things").map(::numbers).map { (metres, what, x, y, size) -> Thing(metres.toInt(), what.toInt(), x / 10, y / 10, size / 100) },
+    movers =
+      list("movers").map { e ->
+        val of = e.jsonArray
+        Mover(of[0].jsonPrimitive.content, of[1].jsonPrimitive.double, of[2].jsonPrimitive.int, of[3].jsonPrimitive.double, of[4].jsonArray.map { at -> numbers(at).let { doubleArrayOf(it[0] / 10, it[1] / 10, it[2] / 100, it[3]) } })
+      },
   )
 }
 

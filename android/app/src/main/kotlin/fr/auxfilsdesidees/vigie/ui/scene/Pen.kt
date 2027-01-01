@@ -234,6 +234,26 @@ internal class Pen(val canvas: Canvas) {
     canvas.drawBitmap(layer.picture, null, box, filling)
   }
 
+  /** Lays [share] of a layer as the water does what it gives back: each row of it aside, by the points [aside] says of its height. */
+  fun ripple(layer: Layer, share: Double, aside: (Double) -> Double) {
+    if (share <= 0) return
+    val rows = ceil(layer.h).toInt()
+    val ends = FloatArray((rows + 1) * 4)
+    for (k in 0..rows) {
+      val y = layer.y + layer.h * k / rows
+      val x = layer.x + aside(y)
+      ends[4 * k] = x.toFloat()
+      ends[4 * k + 1] = y.toFloat()
+      ends[4 * k + 2] = (x + layer.w).toFloat()
+      ends[4 * k + 3] = y.toFloat()
+    }
+    filling.shader = null
+    filling.color = ink(0)
+    filling.alpha = (clamp(share) * 255).roundToInt()
+    filling.xfermode = null
+    canvas.drawBitmapMesh(layer.picture, 1, rows, ends, 0, null, 0, filling)
+  }
+
   /** What [draw] draws is laid at once: two layers mixed there as light is do not take the sky behind them into it. */
   fun apart(top: Double, w: Double, bottom: Double, draw: () -> Unit) {
     val count = canvas.saveLayer(0f, top.toFloat(), w.toFloat(), bottom.toFloat(), null)

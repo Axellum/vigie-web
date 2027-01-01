@@ -68,6 +68,16 @@ class HomeCoverTest {
   }
 
   @Test
+  fun `a town seen from the air has its own picture, whatever is read around it`() {
+    val honfleur = drawing(Place("Honfleur", 49.419, 0.233), followed = reading(), beaches = reading(), areas = reading()).of()
+    assertEquals("honfleur", honfleur.place.file)
+    assertNull(honfleur.shore)
+    val bonifacio = drawing(Place("Bonifacio", 41.387, 9.16), followed = reading()).of()
+    assertEquals("bonifacio", bonifacio.place.file)
+    assertEquals(false, bonifacio.shore?.openSea)
+  }
+
+  @Test
   fun `a landscape a read may still change is waited for`() {
     assertEquals(HomeCover.Drawing.Reading, drawing(nantes, beaches = reading()))
     assertEquals(HomeCover.Drawing.Reading, drawing(nantes, areas = reading()))
