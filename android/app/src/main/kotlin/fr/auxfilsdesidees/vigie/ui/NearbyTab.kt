@@ -27,6 +27,7 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceAsks
 import fr.auxfilsdesidees.vigie.data.PlaceParser
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RunsParser
 import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
@@ -41,7 +42,11 @@ import fr.auxfilsdesidees.vigie.ui.board.ReadNotes
 import fr.auxfilsdesidees.vigie.ui.board.SkiBoardView
 import fr.auxfilsdesidees.vigie.ui.board.SkiCoverPage
 import fr.auxfilsdesidees.vigie.ui.board.SkiReads
+import fr.auxfilsdesidees.vigie.ui.runs.RunsPage
+import fr.auxfilsdesidees.vigie.ui.runs.RunsPages
+import fr.auxfilsdesidees.vigie.ui.runs.rememberRuns
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnMountain
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.MountainKinds
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
@@ -242,7 +247,35 @@ private fun SkiPage(
           val hours = remember(top, foot, now) { MountainSection.hours(top, foot, now) }
           val footM = a.footM
           val topM = a.topM
-          if (drawn != null && top != null && footM != null && topM != null && MountainSection.draws(hours, footM, topM)) {
+          // An area whose runs the app has shows them on its mountain, while there is snow to ski on.
+          val runs = rememberRuns(a.id)
+          var runsFailed by remember(a.id) { mutableStateOf(false) }
+          val withRuns = !runsFailed && drawn is DrawnMountain && RunsPages.fits(size) && RunsPages.snowy(snow, now, top?.utcOffsetS ?: 0)
+          val map = runs.map
+          if (withRuns && map != null && foot != null && top != null && footM != null && topM != null && MountainSection.draws(hours, footM, topM)) {
+            RunsPage(
+              size,
+              drawn,
+              map,
+              name = RunsParser.AREAS.getValue(a.id),
+              onFailed = { runsFailed = true },
+              area = a,
+              footM = footM,
+              topM = topM,
+              reads = SkiReads(top, foot, hours, bulletin, snow, below, snowWaiting, footFailed, notes),
+              foot = foot,
+              chips = chips.map { it.label },
+              selected = chipAreas.indexOf(a),
+              onSelect = pick,
+              star = BeachStar(on = a.id in kept, label = NearbyBoard.starLabel(a.id in kept)) { nearby.toggle(a.id) },
+              go = areaGo(cover.place, a, a.id in kept, snow, below, now, nearby),
+              now = now,
+              snowAlert = snowAlert,
+              onBulletin = onBulletin,
+              head = cover.head,
+            )
+          } else if (withRuns && runs.waiting) framed { chipsView() }
+          else if (drawn != null && top != null && footM != null && topM != null && MountainSection.draws(hours, footM, topM)) {
             SkiCoverPage(
               size,
               drawn,

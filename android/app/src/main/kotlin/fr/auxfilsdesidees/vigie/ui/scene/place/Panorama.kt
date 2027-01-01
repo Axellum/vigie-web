@@ -118,6 +118,8 @@ internal class Panorama(
   val lowM: Double,
   val highM: Double,
   val sea: Boolean,
+  /** How high its village stands, where its file says so: it is a part of a larger view, and may show none of it. */
+  private val villageOf: Double? = null,
 ) {
   /** The altitudes of a mountain, every 50 m from its lowest, and where each is seen in the drawing. */
   private val seen: FloatArray by lazy {
@@ -156,6 +158,7 @@ internal class Panorama(
 
   /** The altitude its houses stand at (m), as the middle one does; that of its lowest ground where there is none. */
   val villageM: Double by lazy {
+    if (villageOf != null) return@lazy villageOf
     val found =
       houses.mapNotNull { house ->
         val wall = house.faces.firstOrNull { it.kind == WALL } ?: return@mapNotNull null
@@ -328,9 +331,11 @@ internal fun readPanorama(file: ByteArray): Panorama {
     houses = readHouses(houses, list("forts").map { it.jsonPrimitive.int }.toSet(), readers.subList(0, 6)),
     trees = readTrees(trees, readers[6], readers[7]),
     shores = readShores(shores, readers[8]),
-    lowM = heights[(heights.size * 0.05).toInt()],
-    highM = heights[(heights.size * 0.995).toInt()],
+    // A part of a larger view has the light and the mist of the whole.
+    lowM = head["lowM"]?.jsonPrimitive?.double ?: heights[(heights.size * 0.05).toInt()],
+    highM = head["highM"]?.jsonPrimitive?.double ?: heights[(heights.size * 0.995).toInt()],
     sea = Field.Shore in held,
+    villageOf = head["villageM"]?.jsonPrimitive?.double,
   )
 }
 

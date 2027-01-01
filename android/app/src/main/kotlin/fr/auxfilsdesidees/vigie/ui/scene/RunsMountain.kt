@@ -1,0 +1,59 @@
+package fr.auxfilsdesidees.vigie.ui.scene
+
+import android.content.Context
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Shader
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import fr.auxfilsdesidees.vigie.ui.scene.place.OpenPlace
+import fr.auxfilsdesidees.vigie.ui.scene.place.PLACES
+import fr.auxfilsdesidees.vigie.ui.scene.place.PlaceStage
+import fr.auxfilsdesidees.vigie.ui.scene.place.readPanorama
+import java.util.zip.GZIPInputStream
+import kotlin.math.roundToInt
+
+/** A whole mountain with the runs of its area, seen from higher up than from its village ([of]: the same mountain from there). */
+internal class MountainOfRuns(val name: String, of: DrawnMountain) : DrawnMountain("runs-$name", "Les pistes", "The runs", of.areas, of.villageM, of.depths) {
+  override val asset: String
+    get() = "scene/runs/$name.bin"
+
+  override fun stage(file: ByteArray): Stage = PlaceStage(PLACES.getValue(name), file)
+}
+
+/** How wide a side of the mountain is painted, in the points of its own drawing, [HEIGHT] high: what a phone shows of it and some more on each side. */
+internal const val SIDE_WIDTH = 560.0
+
+/** Its edges go into the drawing of the whole over this many points. */
+private const val SIDE_FADE = 26f
+
+/** A side of a mountain with runs, open to be painted hour after hour: only its colours change, its land (some 20 MB) is kept. */
+internal class MountainSide(context: Context, name: String, side: String) {
+  private val place = OpenPlace(PLACES.getValue(name), readPanorama(GZIPInputStream(context.assets.open("scene/runs/$name-$side.bin")).use { it.readBytes() }))
+
+  /** Without a sky: that of the whole mountain is behind it. [ratio]: pixels in a point. Long: never on the thread of the screen. */
+  fun paint(ask: SceneAsk, ratio: Double): ImageBitmap {
+    val m = place.m
+    val moment = momentOf(m.lat, m.lon, ask.t, ask.offsetS, ask.weather)
+    val hour = Hour(ask, moment, SkyColours(coloursAt(SKY, moment)), coloursAt(MOUNTAIN, moment), (SIDE_WIDTH * ratio).roundToInt(), (HEIGHT * ratio).roundToInt())
+    val picture = place.paint(hour).single().picture
+    val canvas = android.graphics.Canvas(picture)
+    val w = picture.width.toFloat()
+    val h = picture.height.toFloat()
+    val fade = SIDE_FADE * ratio.toFloat()
+    val paint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+    fun along(x: Float, y: Float, over: Float) {
+      val s = fade / over
+      paint.shader = LinearGradient(0f, 0f, x, y, intArrayOf(0, -1, -1, 0), floatArrayOf(0f, s, 1 - s, 1f), Shader.TileMode.CLAMP)
+      canvas.drawRect(0f, 0f, w, h, paint)
+    }
+    along(w, 0f, w)
+    along(0f, h, h)
+    picture.prepareToDraw()
+    return picture.asImageBitmap()
+  }
+
+  fun close() = place.close()
+}
