@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -222,7 +223,7 @@ private fun PlaceLine(f: FollowedPlace, shown: Boolean, onShow: () -> Unit, onEd
 }
 
 /**
- * « Ajouter un lieu », from « Lieux » and from the menu of the places on the Accueil: by name or position. The place added is the one shown, with
+ * « Ajouter un lieu », from « Lieux » and from the menu of the places on the Accueil: by where the phone is, or by name. The place added is the one shown, with
  * the spots nearest to it; a ski area is followed with the place it is at. [onAdded]: it is done, with the key of the place when it is a new one.
  */
 @Composable
@@ -231,9 +232,22 @@ internal fun AddPlaceScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, r
   val account = phoneAccount(viewModel, routeStore)
   LaunchedEffect(Unit) { viewModel.loadCatalogue() }
   var exists by remember { mutableStateOf(false) }
+  var naming by rememberSaveable { mutableStateOf(false) }
   SettingsPage(R.string.place_add, onBack) {
+    KeepWhereIAm(viewModel, naming, { naming = it }) { place, icon ->
+      val spots = (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.suggested(it, place.lat, place.lon) }.orEmpty()
+      val kept = viewModel.keepWhereIAm(place, icon, spots)
+      if (kept) {
+        account.syncPlacesQuietly()
+        viewModel.clearSearch()
+        onAdded(viewModel.app.value.choices.currentPlace?.key)
+      }
+      kept
+    }
+    // One thing at a time: the search comes back once the place is named or given up.
+    if (naming) return@SettingsPage
     // The field stops under the arrow back, which stays in sight.
-    PlaceSearch(viewModel, picked = null, under = 48.dp) { place, skiAreaId ->
+    PlaceSearch(viewModel, picked = null, under = 48.dp, locateLabel = R.string.locate_follow) { place, skiAreaId ->
       val spots =
         if (skiAreaId != null) emptyList()
         else (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.suggested(it, place.lat, place.lon) }.orEmpty()
@@ -414,10 +428,10 @@ private const val ADD_STEP = 6
 
 /**
  * The place search, shared by the settings and the first launch: a field (the site's search, two letters at least),
- * its answers, and « Utiliser ma position » (the coarse permission, asked only when touched). [picked] is highlighted.
+ * its answers, and « Utiliser ma position » (the coarse permission, asked only when touched), under [locateLabel]. [picked] is highlighted.
  */
 @Composable
-internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, under: Dp = 0.dp, onPick: (Place, String?) -> Unit) {
+internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, under: Dp = 0.dp, @StringRes locateLabel: Int = R.string.locate, onPick: (Place, String?) -> Unit) {
   val search by viewModel.search.collectAsStateWithLifecycle()
   var text by rememberSaveable { mutableStateOf(search.query) }
   val context = LocalContext.current
@@ -514,7 +528,7 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, under: Dp = 0
   }
   if (picked != null && picked.here) HitLine(PlaceHit(myPosition, null, null, picked.lat, picked.lon, null), true) {}
 
-  AccentAction(R.drawable.ic_location, stringResource(if (locating) R.string.locating else R.string.locate)) {
+  AccentAction(R.drawable.ic_location, stringResource(if (locating) R.string.locating else locateLabel)) {
     if (!locating) {
       if (Locator.granted(context)) locate() else ask.launch(Locator.PERMISSION)
     }

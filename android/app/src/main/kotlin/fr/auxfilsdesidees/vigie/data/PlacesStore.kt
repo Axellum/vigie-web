@@ -54,10 +54,11 @@ data class Choices(
 
   /**
    * A point of the map kept under a name with its [icon] (« Garder ce lieu »), at [atUtc]: followed alone, without spots,
-   * and shown. Null when a place at the same point is followed already. The house makes it « ma maison » ([mark]).
+   * and shown. Null when a place at the same point is followed already. The house makes it « ma maison » ([mark]). Kept where the
+   * phone is, it was on no map ([atUtc] null) and has the [spots] near it, as a place found by its name.
    */
-  fun keep(place: Place, icon: PlaceIcon, atUtc: Long): Choices? {
-    val kept = FollowedPlace(place.copy(name = place.name.trim().take(NAME_MAX), here = false), emptyList(), icon = icon, keptUtc = atUtc)
+  fun keep(place: Place, icon: PlaceIcon, atUtc: Long?, spots: List<String> = emptyList()): Choices? {
+    val kept = FollowedPlace(place.copy(name = place.name.trim().take(NAME_MAX), here = false), spots, icon = icon, keptUtc = atUtc)
     return add(kept)?.let { if (kept.home) it.homed(kept.key, kept.key) else it }
   }
 

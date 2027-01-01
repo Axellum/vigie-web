@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -16,6 +17,20 @@ class KeptPlacesTest {
   private val paris = FollowedPlace(Place("Paris", 48.8534, 2.3488), emptyList())
   private val point = Place("  Coin de pêche  ", 47.6913, -3.3561, "Morbihan")
   private val at = 1_797_000_000L
+
+  @Test
+  fun `a place kept where the phone is stays there beside « Ici », with the spots near it`() {
+    val kept = Choices(listOf(here, paris), 0).keep(Place("Maison", here.place.lat, here.place.lon), PlaceIcon.Home, null, listOf("a", "b"))!!
+    val home = kept.currentPlace!!
+    assertEquals("Maison", home.place.name)
+    assertFalse(home.place.here)
+    assertTrue(home.home)
+    assertNull(home.keptUtc)
+    assertEquals(listOf("a", "b"), home.spots)
+    assertEquals(home.key, kept.places.first().key)
+    assertEquals(here, kept.herePlace)
+    assertNull(kept.keep(Place("Encore", here.place.lat, here.place.lon), PlaceIcon.Pin, null))
+  }
 
   @Test
   fun `a point kept is followed alone under its name, with its picture and its day, and shown`() {

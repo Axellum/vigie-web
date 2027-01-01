@@ -9,6 +9,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocatorTest {
+  @Test
+  fun `a place is kept where the phone is, not where it was hours ago`() {
+    val now = 1_800_000_000L
+    fun fix(ageS: Long) = PhoneFix(45.76, 4.84, now - ageS)
+    assertEquals(fix(60), whereIAm(fix(60), now))
+    assertNull(whereIAm(fix(3 * 3600), now))
+    assertNull(whereIAm(null, now))
+  }
+
   private data class Fix(val provider: String, val atMs: Long)
 
   @Test

@@ -69,7 +69,9 @@ The user chooses the places and their spots; two home screen widgets show one of
   following it, « Ajouter un lieu », also in the menu of the places on the Accueil), then « Plages et spots » (the spots of a place, the
   curve puts one first: the frise draws it, and the nearest other ones) and « Domaines skiables ». Accueil and Détails swipe between the places; Heures and Mer show the place shown last. The
   search puts the places of France first (the site ranks equal matches by population).
-- « Ici » follows the phone: « Utiliser ma position » makes the place « Ici » (one at most), whose point is read again
+- « Enregistrer l'endroit où je suis », first in « Ajouter un lieu » ([`KeepWhereIAm.kt`](app/src/main/kotlin/fr/auxfilsdesidees/vigie/ui/KeepWhereIAm.kt)),
+  makes a place of the position read then (ten minutes old at most, rounded to about 1 km), named by the user, with the spots near it. It stays there.
+- « Ici » follows the phone: « Utiliser ma position », « Suivre ma position » in « Ajouter un lieu », makes the place « Ici » (one at most), whose point is read again
   each time the app comes to the front, then every 5 minutes while it stays there and when a page is pulled down, once a
   minute at most once the phone gave one (approximate permission only, never in the background; Android itself blurs it by a kilometre or two;
   « Ici » moves from 3.5 km on), rounded to about 1 km, and named by the site's nearest town (« Ici · Sainte-Anne »; « Ici »
