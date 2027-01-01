@@ -136,7 +136,7 @@ private fun BoardPalette.windTone(kmh: Double): Color? = RunsTone.of(kmh)?.let {
 @Composable
 private fun Fitted(text: String, color: Color, size: Float, weight: FontWeight, modifier: Modifier = Modifier, lines: Int = 1, align: TextAlign = TextAlign.Start) {
   val most = fs(size)
-  BasicText(text, modifier, LocalTextStyle.current.merge(TextStyle(color = color, fontWeight = weight, textAlign = align)), maxLines = lines, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = most * 0.7f, maxFontSize = most, stepSize = 0.25.sp))
+  BasicText(text, modifier, LocalTextStyle.current.merge(TextStyle(color = color, fontSize = most, fontWeight = weight, textAlign = align)), maxLines = lines, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = most * 0.7f, maxFontSize = most, stepSize = 0.25.sp))
 }
 
 private object CellInk {
