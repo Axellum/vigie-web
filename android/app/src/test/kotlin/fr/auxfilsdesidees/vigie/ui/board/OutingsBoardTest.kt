@@ -39,6 +39,22 @@ class OutingsBoardTest {
   }
 
   @Test
+  fun `a page knows whether a card opened it`() {
+    assertEquals(Outing.Mountain, OutingsBoard.pageOf(OutingsBoard.fromCard(Outing.Mountain)))
+    assertEquals(Outing.Sea, OutingsBoard.pageOf("sea"))
+    assertNull(OutingsBoard.pageOf(OutingsBoard.CARDS))
+    assertNull(OutingsBoard.pageOf(null))
+  }
+
+  @Test
+  fun `the other places are not awaited when nothing asks for them`() {
+    assertEquals(true, OutingsBoard.awaitsOthers(here = true, own = false))
+    // The catalogue of this place failed, or it has its own.
+    assertEquals(false, OutingsBoard.awaitsOthers(here = false, own = false))
+    assertEquals(false, OutingsBoard.awaitsOthers(here = true, own = true))
+  }
+
+  @Test
   fun `the rain along a trip is cut where it changes, each passage for half the way to its neighbours`() {
     val weather = RouteWeatherResponse(emptyList(), emptyList(), "", "", rainSoonByCell = mapOf("dry" to rain(0.0), "wet" to rain(3.0)))
     val parts = OutingsBoard.rain(trip(listOf("dry", "dry", "wet", "wet")), weather, leave)

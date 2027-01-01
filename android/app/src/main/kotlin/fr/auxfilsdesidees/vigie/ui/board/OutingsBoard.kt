@@ -20,6 +20,18 @@ object OutingsBoard {
    */
   fun direct(own: List<Outing>, others: Int): Outing? = own.singleOrNull()?.takeIf { others == 0 }
 
+  /** The view of the cards, and the start of that of a page a card opened: back leads from it to the cards, from any other to where one was. */
+  const val CARDS = "all"
+
+  /** The view of the page [outing] opened from its card. */
+  fun fromCard(outing: Outing): String = "$CARDS/${outing.key}"
+
+  /** The page of a [view]; null for the cards. */
+  fun pageOf(view: String?): Outing? = Outing.of(view?.substringAfter('/'))
+
+  /** Whether the catalogues of the other places are awaited: they are asked for once that of this one was read ([here]) and has nothing of its own ([own]). */
+  fun awaitsOthers(here: Boolean, own: Boolean): Boolean = here && !own
+
   /** A part of a route: how long it is (m) and the rain at its passage (mm/h); null, not read. */
   data class Part(val lengthM: Double, val rainMmH: Double?)
 

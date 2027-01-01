@@ -129,10 +129,9 @@
     <string name="ski_areas_far">No ski area %1$s.</string>
     <string name="ski_areas_reading">Reading the ski areas…</string>
     <string name="ski_areas_failed">The ski areas could not be read.</string>
-    <string name="ski_areas_hint">Followed ski areas appear first in the Slopes tab, and in “Alerts” for fresh snow.</string>
+    <string name="ski_areas_hint">Followed ski areas appear first in the Outings tab, and in “Alerts” for fresh snow.</string>
     <string name="ski_areas_none">No ski area followed: the nearest one is shown in Slopes.</string>
     <string name="ski_areas_add_header">Add a ski area %1$s</string>
-    <string name="ski_areas_sea_hint">Sea spots are followed for this place: remove them to show the Slopes tab.</string>
     <string name="spots_show_far">Show sea spots (%1$s)</string>
     <plurals name="ski_lifts">
         <item quantity="one">%1$d lift</item>
@@ -313,11 +312,11 @@
     <string name="map_group_starred">Followed beach</string>
     <string name="map_star">Follow %1$s</string>
     <string name="map_unstar">Unfollow %1$s</string>
-    <string name="map_starred_joined">Followed: %1$s, in %2$s\'s Sea tab.</string>
+    <string name="map_starred_joined">Followed: %1$s, in %2$s\'s Outings tab.</string>
     <string name="map_starred_with_place">Followed: %1$s, with its place %2$s, on Home and widgets.</string>
     <string name="map_starred_town">Followed: %1$s, on Home and widgets.</string>
-    <string name="map_starred_ski_joined">Followed: %1$s, in %2$s\'s Slopes tab.</string>
-    <string name="map_starred_ski_place">Followed: %1$s, on Home and the Slopes tab.</string>
+    <string name="map_starred_ski_joined">Followed: %1$s, in %2$s\'s Outings tab.</string>
+    <string name="map_starred_ski_place">Followed: %1$s, on Home and the Outings tab.</string>
     <string name="map_credits_ski">Ski areas: © OpenStreetMap contributors (ODbL) and IGN (BD TOPO, RGE ALTI)</string>
     <string name="map_ski_legend">Dot: ski area (star: followed). Tap a ski area for its weather and to add it to Slopes.</string>
     <string name="map_unstarred">Unfollowed: %1$s.</string>

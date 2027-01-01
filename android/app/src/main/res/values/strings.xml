@@ -135,10 +135,9 @@
     <string name="ski_areas_far">Aucun domaine skiable %1$s.</string>
     <string name="ski_areas_reading">Lecture des domaines…</string>
     <string name="ski_areas_failed">Les domaines skiables n\'ont pas pu être lus.</string>
-    <string name="ski_areas_hint">Les domaines suivis apparaissent en tête dans l\'onglet Pistes, et dans « Alertes » pour la neige fraîche.</string>
+    <string name="ski_areas_hint">Les domaines suivis apparaissent en tête dans l\'onglet Sorties, et dans « Alertes » pour la neige fraîche.</string>
     <string name="ski_areas_none">Aucun domaine skiable suivi : le plus proche s\'affiche dans Pistes.</string>
     <string name="ski_areas_add_header">Ajouter un domaine skiable %1$s</string>
-    <string name="ski_areas_sea_hint">Des spots mer sont suivis sur ce lieu : retirez-les pour afficher l\'onglet Pistes.</string>
     <string name="spots_show_far">Afficher les spots mer (%1$s)</string>
     <plurals name="ski_lifts">
         <item quantity="one">%1$d remontée</item>
@@ -329,11 +328,11 @@
     <string name="map_group_starred">Plage suivie</string>
     <string name="map_star">Suivre %1$s</string>
     <string name="map_unstar">Ne plus suivre %1$s</string>
-    <string name="map_starred_joined">Suivi : %1$s, dans l\'onglet Mer %2$s.</string>
+    <string name="map_starred_joined">Suivi : %1$s, dans l\'onglet Sorties %2$s.</string>
     <string name="map_starred_with_place">Suivi : %1$s, avec son lieu %2$s, dans l\'Accueil et les widgets.</string>
     <string name="map_starred_town">Suivi : %1$s, dans l\'Accueil et les widgets.</string>
-    <string name="map_starred_ski_joined">Suivi : %1$s, dans l\'onglet Pistes %2$s.</string>
-    <string name="map_starred_ski_place">Suivi : %1$s, dans l\'Accueil et l\'onglet Pistes.</string>
+    <string name="map_starred_ski_joined">Suivi : %1$s, dans l\'onglet Sorties %2$s.</string>
+    <string name="map_starred_ski_place">Suivi : %1$s, dans l\'Accueil et l\'onglet Sorties.</string>
     <string name="map_credits_ski">Domaines skiables : © contributeurs OpenStreetMap (ODbL) et IGN (BD TOPO, RGE ALTI)</string>
     <string name="map_ski_legend">Point : domaine skiable (étoile : suivi). Touchez un domaine pour sa météo et l\'ajouter à Pistes.</string>
     <string name="map_unstarred">Plus suivi : %1$s.</string>

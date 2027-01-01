@@ -615,6 +615,8 @@ class BellsTest {
     assertNull(Bells.slotPlaceOf(c, "unknown"))
     // Cauterets is 9 km from Luz: its Pistes tab shows it; farther than 15 km, none does.
     assertSame(luz, Bells.snowPlaceOf(c, cauterets.id, 15.0))
+    // A place that follows a spot has its Pistes page too.
+    assertEquals("Luz-Saint-Sauveur", Bells.snowPlaceOf(Choices(listOf(luz.copy(spots = listOf(hossegor.id))), 0).snow(snow.key, snow), cauterets.id, 15.0)?.place?.name)
     assertNull(Bells.snowPlaceOf(c, cauterets.id, 5.0))
     assertNull(Bells.snowPlaceOf(c.snow(snow.key, null), cauterets.id, 15.0))
   }

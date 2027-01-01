@@ -110,6 +110,9 @@ private const val MIN = 60L
 /** The weather is read for this many trips, the first ones: each asks the server for its whole way every 5 minutes. The map tells that of the others. */
 private const val TRIPS_READ = 5
 
+/** What a touch elsewhere asks « Sorties » to open, in the place whose key is [place]; null, in the one shown. */
+data class AskedOuting(val outing: Outing, val place: String?)
+
 /** Goes from a page of « Sorties » back to its cards; null everywhere else. */
 internal val LocalOutingsBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
@@ -166,13 +169,12 @@ private fun outingLabel(o: Outing): Int =
 private class Elsewhere(val beach: FollowedBeach?, val area: FollowedArea?, val known: Boolean)
 
 /**
- * The beach and the ski area followed elsewhere, by the rule of the Accueil ([GoOrNot.onHome]: within 60 km, farther when it is asked for). Nothing is
- * awaited by who follows none.
+ * The beach and the ski area followed elsewhere, by the rule of the Accueil ([GoOrNot.onHome]: within 60 km, farther when it is asked for). A followed
+ * place that is at a beach or at an area itself counts, without a star: the catalogues of all are awaited.
  */
 @Composable
 private fun elsewhere(place: FollowedPlace, choices: Choices, around: Around, now: Long, nearby: NearbyReads): Elsewhere {
   val reads by nearby.reads.collectAsStateWithLifecycle()
-  val kept by nearby.kept.collectAsStateWithLifecycle()
   val afar = lookAt(place).farBeaches
   val beaches = followedBeaches(place, choices, nearby)
   val areas = followedAreas(place, choices, now, nearby)
@@ -183,11 +185,10 @@ private fun elsewhere(place: FollowedPlace, choices: Choices, around: Around, no
   val spots = Favourites.spots(choices).isNotEmpty()
   val known =
     if (!around.known) false
-    else if (kept.isEmpty() && !spots) true
     else {
       val others = choices.places.map { it.place }
-      val sea = around.sea != null || !beaches.inland || others.filter { NearbyParser.hasBathingSites(it.lat, it.lon) }.none { reads[NearbyReader.beaches(base, it.lat, it.lon).first].waiting } && !(spots && reads[NearbyReader.spots(base).first].waiting)
-      val ski = around.ski || kept.isEmpty() || !GoMountain.inSnowSeason(now) || others.filter { NearbyParser.inMainland(it.lat, it.lon) }.none { reads[NearbyReader.areas(base, it.lat, it.lon).first].waiting }
+      val sea = around.sea != null || !OutingsBoard.awaitsOthers(beaches.inland, own = false) || others.filter { NearbyParser.hasBathingSites(it.lat, it.lon) }.none { reads[NearbyReader.beaches(base, it.lat, it.lon).first].waiting } && !(spots && reads[NearbyReader.spots(base).first].waiting)
+      val ski = around.ski || !OutingsBoard.awaitsOthers(areas.known, areas.own != null) || others.filter { NearbyParser.inMainland(it.lat, it.lon) }.none { reads[NearbyReader.areas(base, it.lat, it.lon).first].waiting }
       sea && ski
     }
   return Elsewhere(beach, area, known)
@@ -195,7 +196,7 @@ private fun elsewhere(place: FollowedPlace, choices: Choices, around: Around, no
 
 /**
  * The tab « Sorties » of [place]: its cards, or the page one of them opens ([page]), which is the one kept in [view]: null, as [OutingsBoard.direct] has it;
- * « all », the cards. [asked]: what a touch elsewhere or a notification opens. [card]: the top of a page without a picture.
+ * [OutingsBoard.CARDS], the cards. [asked]: what a touch elsewhere or a notification opens. [card]: the top of a page without a picture.
  */
 @Composable
 internal fun OutingsPage(
@@ -246,16 +247,17 @@ internal fun OutingsPage(
   val direct = OutingsBoard.direct(own, others)
   // A beach of the list farther than those that make the page of the sea may be asked for by its name.
   val open =
-    when (if (view == null) direct else Outing.of(view)) {
+    when (if (view == null) direct else OutingsBoard.pageOf(view)) {
       Outing.Sea -> around.sea ?: NearbyBoard.Fourth.Beaches.takeIf { beaches.isNotEmpty() }
       Outing.Mountain -> NearbyBoard.Fourth.Ski.takeIf { around.ski }
       else -> null
     }
   // Nothing is shown before what may stand beside is known: the page would change under the finger.
-  if (view == null && !(around.known && far.known)) return card { Text(stringResource(R.string.loading), color = BoardPalette.current.t2, fontSize = fs(15f)) }
+  val waits = if (view == null) !(around.known && far.known) else open == null && view != OutingsBoard.CARDS && !around.known
+  if (waits) return card { Text(stringResource(R.string.loading), color = BoardPalette.current.t2, fontSize = fs(15f)) }
   if (open != null) {
-    val back = { onView(ALL) }
-    BackHandler(enabled = shown && view != null && direct == null, onBack = back)
+    val back = { onView(OutingsBoard.CARDS) }
+    BackHandler(enabled = shown && view.orEmpty().startsWith(OutingsBoard.CARDS), onBack = back)
     CompositionLocalProvider(LocalOutingsBack provides back) { page(open) }
     return
   }
@@ -267,7 +269,7 @@ internal fun OutingsPage(
         val own0 = around.sea
         if (own0 != null) {
           any = true
-          OwnSea(place, state, own0, beaches, sea, nearby, now) { onView(Outing.Sea.key) }
+          OwnSea(place, state, own0, beaches, sea, nearby, now) { onView(OutingsBoard.fromCard(Outing.Sea)) }
         } else
           far.beach?.let { b ->
             any = true
@@ -279,7 +281,7 @@ internal fun OutingsPage(
         val mine = if (around.ski) areas.firstOrNull { it.id in kept } ?: areas.firstOrNull() else null
         if (mine != null) {
           any = true
-          Mountain(place, mine, mine.id in kept, state.snapshot.point.serverUtc, nearby, now) { onView(Outing.Mountain.key) }
+          Mountain(place, mine, mine.id in kept, state.snapshot.point.serverUtc, nearby, now) { onView(OutingsBoard.fromCard(Outing.Mountain)) }
         } else
           far.area?.let { a ->
             any = true
@@ -302,9 +304,6 @@ internal fun OutingsPage(
     }
 }
 
-/** The [view] of the cards, asked for from a page. */
-private const val ALL = "all"
-
 /** The beach of the place its page opens on: the first spot followed, else the first of the list. */
 @Composable
 private fun OwnSea(place: FollowedPlace, state: HomeState.Ready, kind: NearbyBoard.Fourth, beaches: List<NearBeach>, sea: SeaReads, nearby: NearbyReads, now: Long, onOpen: () -> Unit) {
@@ -322,7 +321,10 @@ private fun FarSea(place: FollowedPlace, state: HomeState.Ready, b: FollowedBeac
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val listed =
     remember(b, choices.places, reads) {
-      choices.places.firstNotNullOfOrNull { p -> reads[NearbyReader.beaches(nearby.baseUrl, p.place.lat, p.place.lon).first].of<Catalogue<NearBeach>>()?.items?.firstOrNull { it.id == b.beachId } }
+      fun around(p: FollowedPlace) = reads[NearbyReader.beaches(nearby.baseUrl, p.place.lat, p.place.lon).first].of<Catalogue<NearBeach>>()?.items.orEmpty()
+      // A followed place that is at a beach itself names none: its card is that of the nearest open one.
+      if (b.beachId == null) choices.places.firstOrNull { it.key == b.holder }?.let { p -> around(p).filter { it.sea && it.openSea != null }.minByOrNull { Geo.km(p.place.lat, p.place.lon, it.lat, it.lon) } }
+      else choices.places.firstNotNullOfOrNull { p -> around(p).firstOrNull { it.id == b.beachId } }
     }
   if (listed != null) ListedCard(place, state, listed, name, nearby, now, onOpen)
 }

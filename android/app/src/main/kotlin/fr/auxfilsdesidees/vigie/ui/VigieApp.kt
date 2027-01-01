@@ -228,12 +228,14 @@ fun VigieApp(
     }
   }
   // A notification of a slot or of the snow: « Sorties », which opens the Mer page on the spot or the Pistes page on the area.
-  val seaAsked by viewModel.seaAsked.collectAsStateWithLifecycle()
-  LaunchedEffect(seaAsked) {
-    if (seaAsked) {
+  val outing = remember { mutableStateOf<AskedOuting?>(null) }
+  val outingAsked by viewModel.outingAsked.collectAsStateWithLifecycle()
+  LaunchedEffect(outingAsked) {
+    if (outingAsked != null) {
+      outing.value = outingAsked
       shown = Tab.Sea.ordinal
       asked++
-      viewModel.seaShown()
+      viewModel.outingShown()
     }
   }
   val hoursAsked by viewModel.hoursAsked.collectAsStateWithLifecycle()
@@ -254,7 +256,6 @@ fun VigieApp(
   var gustSheet by remember { mutableStateOf<GustAsk?>(null) }
   val openGust: ((GustAsk) -> Unit)? = if (canNotify) ({ gustSheet = it }) else null
   val savedRoutes = routeStore?.routes?.collectAsStateWithLifecycle()?.value.orEmpty()
-  val outing = remember { mutableStateOf<Outing?>(null) }
   val comingRoutes: (Long) -> List<Pair<SavedRoute, RouteSchedule?>> = remember(savedRoutes) { { now -> RouteStore.leavingSoon(savedRoutes, now) + savedRoutes.take(1).map { it to null } } }
   CompositionLocalProvider(
     LocalOpenMap provides onMap,
@@ -270,13 +271,13 @@ fun VigieApp(
         b.spot?.let { sea.askSpot(it.id) }
         b.beachId?.let(nearby::askBeach)
         viewModel.show(holder)
-        viewModel.askSea()
+        viewModel.askOuting(Outing.Sea, holder)
       }
     },
     LocalOpenArea provides { a ->
       nearby.askArea(a.area.id)
       viewModel.show(a.holder)
-      viewModel.askSea()
+      viewModel.askOuting(Outing.Mountain, a.holder)
     },
     LocalOpenHomeLook provides onHomeLook,
     LocalSettings provides settings,
@@ -390,7 +391,7 @@ private val LocalSettings = compositionLocalOf { AppSettings.DEFAULT }
 private val LocalOpenMap = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** What a touch on the Accueil asks « Sorties » to open, once: the page of the sea or that of the mountain. */
-private val LocalAskedOuting = staticCompositionLocalOf<MutableState<Outing?>> { mutableStateOf(null) }
+private val LocalAskedOuting = staticCompositionLocalOf<MutableState<AskedOuting?>> { mutableStateOf(null) }
 
 /** Opens the map to draw a new trip. */
 private val LocalNewRoute = staticCompositionLocalOf<() -> Unit> { {} }
@@ -512,7 +513,7 @@ private fun PlacePages(
         val asked = LocalAskedOuting.current
         val openSavedRoute = LocalOpenSavedRoute.current
         val links = OutingLinks(LocalOpenBeach.current, LocalOpenArea.current, { trip, leavesUtc -> openSavedRoute(trip, GoBlock.WAY, leavesUtc) }, LocalNewRoute.current, LocalPlacesMenu.current?.onManage ?: {})
-        OutingsPage(f, it, app.choices, sea, nearby, view, { v -> view = v }, asked.value, { asked.value = null }, links, { board -> CardHead(top) { board() } }) { page ->
+        OutingsPage(f, it, app.choices, sea, nearby, view, { v -> view = v }, asked.value?.takeIf { a -> a.place == null || a.place == f.key }?.outing, { asked.value = null }, links, { board -> CardHead(top) { board() } }) { page ->
           if (page == NearbyBoard.Fourth.Sea)
             SeaTab(top, f, app.choices.places.flatMap { p -> p.spots }.toSet(), sea, nearby) { text, spot -> viewModel.unstarSpot(spot)?.let { u -> unstarred = UnstarNote(text, u) } }
           else NearbyPage(page, it.snapshot.place, it.snapshot.point, nearby, CoverFrame(f, it, onHours = if (LocalSettings.current.shows(AppPage.Hours)) ({ go(Tab.Hours) }) else null) { hour -> PageHead(top, onPicture = true, hour) }) { board -> CardHead(top) { OutingsBackLine(); board() } }
@@ -1003,7 +1004,7 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
     HomeOpens(
       hours = { onTab(Tab.Hours) },
       outing = {
-        asked.value = it
+        asked.value = AskedOuting(it, null)
         onTab(Tab.Sea)
       },
       spots = openSpots,
