@@ -47,6 +47,15 @@ private const val FOG = 0.8
 private val TREES = Greens(dark = ink(0x24513f), mid = ink(0x457a4a), lit = ink(0x8fb25e))
 
 /**
+ * Where the snow lies from (m): where the page says so ([asked]), or everywhere as soon as it falls ([falls]). The ground goes white little by little over a
+ * hundred metres or so around that height: one below the [lowest] ground is taken well under it, or a harbour would be white by halves.
+ */
+internal fun snowLine(asked: Double?, falls: Boolean, lowest: Double): Double? {
+  val from = asked ?: if (falls) lowest else return null
+  return if (from <= lowest) lowest - 200 else from
+}
+
+/**
  * A real place seen from the air, on the screen: the ground, then what stands on it, painted once an hour; between the two, its sea or what its water
  * gives back, and its boats; before them, those who walk there and the birds, painted again in each frame.
  */
@@ -99,8 +108,7 @@ internal class AerialStage(private val style: AerialStyle, file: ByteArray) : St
     trees
   }
 
-  /** Where the snow lies from: where the page says so, or everywhere as soon as it falls there. */
-  private fun snowFromM(ask: SceneAsk): Double? = ask.snowFromM ?: if (ask.weather.snow > 0) 0.0 else null
+  private fun snowFromM(ask: SceneAsk): Double? = snowLine(ask.snowFromM, ask.weather.snow > 0, bare)
 
   private fun hourOf(moment: Moment, c: MountainColours, sky: SkyColours, tones: Tones, light: Lighting): AerialHour {
     val (day, night, _, grey) = moment.light

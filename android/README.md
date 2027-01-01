@@ -668,6 +668,7 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/board/NearbyBoardView.kt` | Plages and Pistes drawn: the chips, « Autour », a beach, an area, its bulletin with the band of heights and the slopes |
 | `ui/board/DrawnBlocks.kt` | the mountain of a ski area and a beach on their pages: the drawing at the hour of the page, its words, the beach's hours |
 | `ui/scene/place/` | the real places, painted from what is seen from one point: the file read, the ground, the buildings, the trees, the sea, and how each is composed (tested on the JVM against the site's figures) |
+| `ui/scene/AerialPlaces.kt`, `ui/scene/aerial/` | the places seen from the air: which place has one and its style, then its houses, its trees, its monuments, what the water gives back, the people and the boats (the ground and the water tested on the JVM against the engine's figures) |
 | `ui/scene/BeachKinds.kt`, `MountainKinds.kt` | which view a place nobody drew is given, that of its coast, of its range or of its sort (tested on the JVM against the site's cases) |
 | `ui/scene/DrawnScenes.kt` | the places the app draws, which place shows which, what a drawing is asked and the words under it (tested on the JVM) |
 | `ui/scene/ScenePlayer.kt`, `DrawnSceneView.kt` | one hour painted at a time and the change from an hour to the next (tested on the JVM); the picture on the page, its credit, when it moves |

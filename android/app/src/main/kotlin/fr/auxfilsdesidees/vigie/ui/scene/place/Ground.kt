@@ -548,7 +548,12 @@ private fun piecesOf(m: Panorama, strip: Strip, tops: List<FloatArray>, width: I
             if (air == null) continue
             val over = max(20.0, m.eyeM - z)
             val away = over / max(0.0008, tan(-up / m.pxPerDeg * 0.0174533))
-            val (chop, swell) = ripples((across - m.width / 2) / 57.3 / m.pxPerDeg * away, away, over * 13, away * 13 / 57.3 / m.pxPerDeg)
+            var chop = 0.0
+            var swell = 0.0
+            ripples((across - m.width / 2) / 57.3 / m.pxPerDeg * away, away, over * 13, away * 13 / 57.3 / m.pxPerDeg) { small, large ->
+              chop = small
+              swell = large
+            }
             val both = 0.8 * (0.5 * swell + 0.5 * chop) * (1 - 0.8 * soft(5.0, 22.0, away / over))
             of[o + SEA1] = byte(0.25 + 0.6 * soft(0.2, 6.0, km))
             of[o + DARK] = byte(both)
@@ -564,7 +569,12 @@ private fun piecesOf(m: Panorama, strip: Strip, tops: List<FloatArray>, width: I
           val away = ((tilt - sqrt(max(0.0, tilt * tilt - 2 * m.eyeM / EARTH))) * EARTH).let { min(40000.0, if (it == 0.0) 40000.0 else it) }
           val line = 55 * ln(away / 40)
           val east = (across - m.width / 2) / 57.3 / m.pxPerDeg * away
-          val (chop, swell) = ripples(east, away, m.eyeM * 16, away * 16 / 57.3 / m.pxPerDeg)
+          var chop = 0.0
+          var swell = 0.0
+          ripples(east, away, m.eyeM * 16, away * 16 / 57.3 / m.pxPerDeg) { small, large ->
+            chop = small
+            swell = large
+          }
           val depth = out * (1 + 0.3 * flow(across * 0.012 + 3, line * 0.16))
           val both = (0.5 * swell + 0.5 * chop) * if (air == null) 1.0 else 1 - 0.8 * soft(5.0, 22.0, away / m.eyeM)
           of[o + SEA1] = byte(soft(6.0, 90.0, depth))
@@ -581,8 +591,8 @@ private fun piecesOf(m: Panorama, strip: Strip, tops: List<FloatArray>, width: I
   }
 }
 
-/** The small waves then the large ones, -0.5 to 0.5, at a point [east] and [away] (m) of the eye, where a small one is [wide] metres; [reach]: what the eye sees them from, in waves. */
-private fun ripples(east: Double, away: Double, reach: Double, wide: Double): Pair<Double, Double> {
+/** [give]s the small waves then the large ones, -0.5 to 0.5, at a point [east] and [away] (m) of the eye, where a small one is [wide] metres; [reach]: what the eye sees them from, in waves. */
+private inline fun ripples(east: Double, away: Double, reach: Double, wide: Double, give: (Double, Double) -> Unit) {
   val size = log2(wide)
   val l0 = floor(size)
   val lf = size - l0
@@ -591,7 +601,7 @@ private fun ripples(east: Double, away: Double, reach: Double, wide: Double): Pa
   val deep = if (away < long) away else long * (1 + ln(away / long))
   val chop = lerp(wavelet(east, deep, l0, l0 * 7), wavelet(east, deep, l0 + 1, l0 * 7 + 7), lf) * 0.5
   val swell = lerp(wavelet(east, deep, l0 + 2, l0 * 5), wavelet(east, deep, l0 + 3, l0 * 5 + 5), lf) * 0.5
-  return chop to swell
+  give(chop, swell)
 }
 
 private fun wavelet(east: Double, out: Double, l: Double, n: Double): Double = 2.0.pow(l).let { flow(east / it + n, out / (it * 1.5) + n * 3) }

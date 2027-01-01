@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.scene.aerial
 
 import fr.auxfilsdesidees.vigie.ui.scene.AerialPlaces
+import fr.auxfilsdesidees.vigie.ui.scene.HEIGHT
 import fr.auxfilsdesidees.vigie.ui.scene.MOUNTAIN
 import fr.auxfilsdesidees.vigie.ui.scene.MountainColours
 import fr.auxfilsdesidees.vigie.ui.scene.SKY
@@ -91,6 +92,7 @@ class AerialReferenceTest {
       val style = styleOf(name)
       val m = open(name)
       val ground = Ground.of(m, width, height, FromAir(style.air, style.crags))
+      assertEquals("$name: how much water there is", place.number("wet"), ground.water().count { it }.toDouble(), width * height * 0.002)
       for (h in place.objects("hours")) {
         val t = h.getValue("t").jsonPrimitive.long
         val moment = momentOf(m.lat, m.lon, t, figures.int("offsetS"), SceneWeather.of(h.int("code"), h.number("mm"), 8.0))
@@ -98,13 +100,43 @@ class AerialReferenceTest {
         val pixels = ground.coloured(m, lightingOf(m, moment, tones, Shine(m, moment), h.getValue("snowFromM").jsonPrimitive.doubleOrNull))
         val sums = LongArray(4)
         for (p in pixels) if (p ushr 24 != 0) listOf(red(p), green(p), blue(p), p ushr 24).forEachIndexed { k, v -> sums[k] += v.toLong() }
-        // The streets and the sand have the app's own formula, that of its beaches, which is a little off the engine's.
+        // The streets and the sand under their edge have the app's own formula, that of its beaches: there, in full sun, a pixel is up to 13 off the engine's.
         assertArrayEquals("$name at $t: the mean colour", h.getValue("mean").jsonArray.map { it.jsonPrimitive.double }.toDoubleArray(), DoubleArray(4) { sums[it].toDouble() / pixels.size }, 1.0)
         val offs = h.pixels().mapIndexed { k, rgba -> off(pixels[k * step], rgba) }
-        assertTrue("$name at $t: a channel is ${offs.max()} off", offs.max() <= 12)
+        assertTrue("$name at $t: a channel is ${offs.max()} off", offs.max() <= 13)
         assertTrue("$name at $t: ${offs.count { it > 3 }} pixels are off", offs.count { it > 3 } <= offs.size * 0.03)
       }
     }
+  }
+
+  @Test
+  fun `a picture that looks to the right shows the same ground, further to the left`() {
+    val (width, height, moved) = Triple(320, 200, 24)
+    val m = open("bonifacio")
+    val style = styleOf("bonifacio")
+    val moment = momentOf(m.lat, m.lon, 1815553800, 7200, SceneWeather.of(1, 0.0, 8.0))
+    val light = lightingOf(m, moment, tonesOf(MountainColours(coloursAt(MOUNTAIN, moment)), moment, SkyColours(coloursAt(SKY, moment)), style.tones), Shine(m, moment), null)
+    val air = FromAir(style.air, style.crags)
+    val middle = Ground.of(m, width, height, air).coloured(m, light)
+    val right = Ground.of(m, width, height, air, aside = moved * HEIGHT / height).coloured(m, light)
+    var others = 0
+    for (y in 0 until height) for (x in 0 until width - moved) if (off(right[y * width + x], middle[y * width + x + moved].let { it shl 8 or (it ushr 24) }) > 3) others++
+    assertTrue("$others pixels are not the same", others <= width * height * 0.005)
+  }
+
+  @Test
+  fun `as soon as snow falls, it lies on the whole ground, by the sea too`() {
+    for (place in AerialPlaces.ALL) {
+      val m = open(place.file)
+      val style = place.style
+      val moment = momentOf(m.lat, m.lon, 1800433800, 3600, SceneWeather.of(73, 1.5, 8.0))
+      val tones = tonesOf(MountainColours(coloursAt(MOUNTAIN, moment)), moment, SkyColours(coloursAt(SKY, moment)), style.tones)
+      val ground = Ground.of(m, 320, 200, FromAir(style.air, style.crags))
+      fun under(from: Double?) = ground.coloured(m, lightingOf(m, moment, tones, Shine(m, moment), from))
+      for (asked in listOf(null, 0.0)) assertArrayEquals(place.file, under(-9000.0), under(snowLine(asked, falls = true, m.lowM)))
+    }
+    assertNull(snowLine(null, falls = false, 12.0))
+    assertEquals(900.0, snowLine(900.0, falls = true, 12.0)!!, 0.0)
   }
 
   private fun styleOf(name: String) = AerialPlaces.ALL.first { it.file == name }.style

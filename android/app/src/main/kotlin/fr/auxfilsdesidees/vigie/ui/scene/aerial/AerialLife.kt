@@ -51,7 +51,7 @@ internal fun drawMovers(g: Pen, m: Panorama, seconds: Double, h: AerialHour, wat
   m.movers.forEachIndexed { v, mover ->
     if (mover.what == FOUNTAIN) {
       // Neither in the rain nor in the frost.
-      if (!water && !h.wet && !h.white) mover.way[0].let { all += it[1] to { fountain(g, it[0], it[1], it[2], mover.seconds, seconds, h) } }
+      if (!water && !h.wet && !h.white) mover.way[0].takeIf { it[3] > 0 }?.let { all += it[1] to { fountain(g, it[0], it[1], it[2], mover.seconds, seconds, h) } }
       return@forEachIndexed
     }
     if (water == (mover.what == WALK)) return@forEachIndexed
