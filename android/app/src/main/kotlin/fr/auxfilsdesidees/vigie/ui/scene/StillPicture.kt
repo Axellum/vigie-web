@@ -26,6 +26,9 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** A drawn place at an hour, as a picture that does not move. */
@@ -37,11 +40,14 @@ private const val WIDEST = 7.0 / 4
 /** The last pictures painted: a page that comes back has its own at once. A few only, of about 3 MB each. */
 private val painted = LruCache<Still, ImageBitmap>(4)
 
+/** One picture at a time: each needs up to 30 MB while it is painted, and the cards of a page, asked all at once, could fill what Android gives the app. */
+private val one = Mutex()
+
 /** Paints [still] once, on [width] × [height] pixels, and lets go of all it needed. Long: never on the thread of the screen. */
-private fun paint(context: Context, still: Still, width: Int, height: Int): ImageBitmap {
+private fun paint(context: Context, still: Still, width: Int, height: Int, wanted: () -> Unit): ImageBitmap {
   val stage = open(context, still.place)
   try {
-    val hour = stage.paintHour(still.ask, width, height)
+    val hour = stage.paintHour(still.ask, width, height, wanted = wanted)
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.scale((width / hour.hour.w).toFloat(), (height / HEIGHT).toFloat())
@@ -68,8 +74,10 @@ internal fun StillPicture(still: Still, modifier: Modifier, otherwise: @Composab
     val high = max(size.height, (size.width / WIDEST).roundToInt())
     try {
       shown =
-        painted[still]?.takeIf { it.width == size.width && it.height == high }
-          ?: withContext(Dispatchers.Default) { paint(context, still, size.width, high) }.also { painted.put(still, it) }
+        one.withLock {
+          painted[still]?.takeIf { it.width == size.width && it.height == high }
+            ?: withContext(Dispatchers.Default) { paint(context, still, size.width, high, wanted = { ensureActive() }) }.also { painted.put(still, it) }
+        }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
