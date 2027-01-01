@@ -1,7 +1,10 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.Geo
+import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.Outing
+import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.RouteSample
 import fr.auxfilsdesidees.vigie.data.RouteWeatherResponse
 import fr.auxfilsdesidees.vigie.data.RouteWindow
@@ -31,6 +34,9 @@ object OutingsBoard {
 
   /** Whether the catalogues of the other places are awaited: they are asked for once that of this one was read ([here]) and has nothing of its own ([own]). */
   fun awaitsOthers(here: Boolean, own: Boolean): Boolean = here && !own
+
+  /** The beach a followed place is at, for its card and the page it opens: the nearest open one of the sea among those [around] it. */
+  fun beachAt(place: Place, around: List<NearBeach>): NearBeach? = around.filter { it.sea && it.openSea != null }.minByOrNull { Geo.km(place.lat, place.lon, it.lat, it.lon) }
 
   /** A part of a route: how long it is (m) and the rain at its passage (mm/h); null, not read. */
   data class Part(val lengthM: Double, val rainMmH: Double?)

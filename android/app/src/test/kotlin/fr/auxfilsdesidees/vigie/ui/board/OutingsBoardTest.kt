@@ -1,7 +1,9 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.Outing
+import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteRainSeries
 import fr.auxfilsdesidees.vigie.data.RouteSample
@@ -52,6 +54,14 @@ class OutingsBoardTest {
     // The catalogue of this place failed, or it has its own.
     assertEquals(false, OutingsBoard.awaitsOthers(here = false, own = false))
     assertEquals(false, OutingsBoard.awaitsOthers(here = true, own = true))
+  }
+
+  @Test
+  fun `a place at a beach has the nearest open one of the sea`() {
+    fun beach(id: String, lat: Double, sea: Boolean = true, open: Boolean? = true) = NearBeach(id, id, lat, -1.44, sea, 0.0, open)
+    val place = Place("Hossegor", 43.66, -1.44)
+    assertEquals("near", OutingsBoard.beachAt(place, listOf(beach("far", 43.68), beach("lake", 43.66, sea = false), beach("abroad", 43.661, open = null), beach("near", 43.663)))?.id)
+    assertNull(OutingsBoard.beachAt(place, emptyList()))
   }
 
   @Test

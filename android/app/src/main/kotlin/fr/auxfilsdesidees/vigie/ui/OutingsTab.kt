@@ -273,7 +273,7 @@ internal fun OutingsPage(
         } else
           far.beach?.let { b ->
             any = true
-            FarSea(place, state, b, choices, sea, nearby, now) { links.beach(b) }
+            FarSea(place, state, b, choices, sea, nearby, now, links.beach)
           }
       }
       if (skiCard) {
@@ -308,44 +308,52 @@ internal fun OutingsPage(
 @Composable
 private fun OwnSea(place: FollowedPlace, state: HomeState.Ready, kind: NearbyBoard.Fourth, beaches: List<NearBeach>, sea: SeaReads, nearby: NearbyReads, now: Long, onOpen: () -> Unit) {
   val kept by nearby.kept.collectAsStateWithLifecycle()
-  if (kind == NearbyBoard.Fourth.Sea) SpotCard(place, state, place.spots.first(), state.snapshot.spots.firstOrNull { it.id == place.spots.first() }?.name, sea, nearby, now, onOpen)
-  else ListedBeach.first(ListedBeach.chips(beaches, kept, null))?.let { ListedCard(place, state, it, null, nearby, now, onOpen) }
+  if (kind == NearbyBoard.Fourth.Sea) SpotCard(place, state, place.spots.first(), state.snapshot.spots.firstOrNull { it.id == place.spots.first() }?.name, sea, nearby, now, onOpen = onOpen)
+  else ListedBeach.first(ListedBeach.chips(beaches, kept, null))?.let { ListedCard(place, state, it, null, nearby, now, onOpen = onOpen) }
 }
 
-/** A beach followed elsewhere, from its spot or from the list of the place that shows it. */
+/**
+ * A beach followed elsewhere, from its spot or from the list of the place that shows it. A followed place that is at a beach itself names none: its card is
+ * that of its first spot, else of its nearest open beach, and its page opens on that one ([OutingsBoard.beachAt]).
+ */
 @Composable
-private fun FarSea(place: FollowedPlace, state: HomeState.Ready, b: FollowedBeach, choices: Choices, sea: SeaReads, nearby: NearbyReads, now: Long, onOpen: () -> Unit) {
+private fun FarSea(place: FollowedPlace, state: HomeState.Ready, b: FollowedBeach, choices: Choices, sea: SeaReads, nearby: NearbyReads, now: Long, onOpen: (FollowedBeach) -> Unit) {
   val name = GoBlock.nameOf(b)
   val spot = b.spot
-  if (spot != null) return SpotCard(place, state, spot.id, name, sea, nearby, now, onOpen)
+  if (spot != null) return SpotCard(place, state, spot.id, name, sea, nearby, now) { onOpen(b) }
+  val holder = choices.places.firstOrNull { it.key == b.holder }
+  val own = b.beachId == null
+  val first = holder?.spots?.firstOrNull()
+  if (own && first != null) return SpotCard(place, state, first, null, sea, nearby, now, near = b.at.name) { onOpen(b) }
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val listed =
     remember(b, choices.places, reads) {
       fun around(p: FollowedPlace) = reads[NearbyReader.beaches(nearby.baseUrl, p.place.lat, p.place.lon).first].of<Catalogue<NearBeach>>()?.items.orEmpty()
-      // A followed place that is at a beach itself names none: its card is that of the nearest open one.
-      if (b.beachId == null) choices.places.firstOrNull { it.key == b.holder }?.let { p -> around(p).filter { it.sea && it.openSea != null }.minByOrNull { Geo.km(p.place.lat, p.place.lon, it.lat, it.lon) } }
-      else choices.places.firstNotNullOfOrNull { p -> around(p).firstOrNull { it.id == b.beachId } }
+      if (own) holder?.let { OutingsBoard.beachAt(it.place, around(it)) } else choices.places.firstNotNullOfOrNull { p -> around(p).firstOrNull { it.id == b.beachId } }
     }
-  if (listed != null) ListedCard(place, state, listed, name, nearby, now, onOpen)
+  if (listed != null) ListedCard(place, state, listed, name.takeIf { !own }, nearby, now, near = b.at.name.takeIf { own }) { onOpen(b.copy(beachId = listed.id)) }
 }
 
 /** How far [lat], [lon] is from the place; nothing under a kilometre. */
 private fun away(place: FollowedPlace, lat: Double?, lon: Double?): String? =
   if (lat == null || lon == null) null else Geo.km(place.place.lat, place.place.lon, lat, lon).takeIf { it >= 1 }?.let { Lang.pick("à ${Words.km(it)}", "${Words.km(it)} away") }
 
+/** « Hossegor · à 32 km ». */
+private fun whereIs(near: String?, away: String?): String? = listOfNotNull(near, away).joinToString(" · ").ifEmpty { null }
+
 @Composable
-private fun SpotCard(place: FollowedPlace, state: HomeState.Ready, id: String, name: String?, sea: SeaReads, nearby: NearbyReads, now: Long, onOpen: () -> Unit) {
+private fun SpotCard(place: FollowedPlace, state: HomeState.Ready, id: String, name: String?, sea: SeaReads, nearby: NearbyReads, now: Long, near: String? = null, onOpen: () -> Unit) {
   LaunchedEffect(id, state.snapshot.point.serverUtc) { sea.ask(id, 10 * MIN) }
   val read by sea.beaches.collectAsStateWithLifecycle()
   val b = read[id]?.beach
   val said = name ?: b?.spot?.name ?: stringResource(R.string.tab_sea)
-  BeachCard(place, state, b, said, away(place, b?.spot?.lat, b?.spot?.lon), read[id]?.failed == true, state.snapshot.point.utcOffsetS, nearby, null, now, onOpen)
+  BeachCard(place, state, b, said, whereIs(near, away(place, b?.spot?.lat, b?.spot?.lon)), read[id]?.failed == true, state.snapshot.point.utcOffsetS, nearby, null, now, onOpen)
 }
 
 @Composable
-private fun ListedCard(place: FollowedPlace, state: HomeState.Ready, b: NearBeach, name: String?, nearby: NearbyReads, now: Long, onOpen: () -> Unit) {
+private fun ListedCard(place: FollowedPlace, state: HomeState.Ready, b: NearBeach, name: String?, nearby: NearbyReads, now: Long, near: String? = null, onOpen: () -> Unit) {
   val read = listedRead(b, nearby, state.snapshot.point.serverUtc, now)
-  BeachCard(place, state, read.beach, name ?: b.name, away(place, b.lat, b.lon), read.weather?.failed == true, read.offsetS, nearby, read.weather, now, onOpen, b)
+  BeachCard(place, state, read.beach, name ?: b.name, whereIs(near, away(place, b.lat, b.lon)), read.weather?.failed == true, read.offsetS, nearby, read.weather, now, onOpen, b)
 }
 
 /** The card of a beach: its drawing at the hour under way, its answer and the figures of its page. */
