@@ -135,6 +135,8 @@ internal class Panorama(
   val lowM: Double,
   val highM: Double,
   val sea: Boolean,
+  /** How high its village stands, where its file says so: it is a part of a larger view, and may show none of it. */
+  private val villageOf: Double? = null,
   /** Of a place seen from the air. */
   val monuments: List<Monument> = emptyList(),
   val things: List<Thing> = emptyList(),
@@ -169,6 +171,13 @@ internal class Panorama(
     return seen[i] + (seen[i + 1] - seen[i]) * (k - i)
   }
 
+  /** The height in the drawing of the lowest point of the skyline, where the sky goes down the furthest. */
+  fun skylineFoot(): Double {
+    val crest = FloatArray((width / ridgeStep).toInt() + 1) { Float.NEGATIVE_INFINITY }
+    for (p in planes) for (i in p.ridge.indices) if (p.i0 + i in crest.indices) crest[p.i0 + i] = max(crest[p.i0 + i], p.ridge[i])
+    return eyeY - (crest.filter { it.isFinite() }.minOrNull() ?: return eyeY)
+  }
+
   /** Nothing more will be painted of it: lets go of its land, some 12 MB, but for what the drawing of a frame reads. */
   fun close() {
     seen
@@ -177,6 +186,7 @@ internal class Panorama(
 
   /** The altitude its houses stand at (m), as the middle one does; that of its lowest ground where there is none. */
   val villageM: Double by lazy {
+    if (villageOf != null) return@lazy villageOf
     val found =
       houses.mapNotNull { house ->
         val wall = house.faces.firstOrNull { it.kind == WALL } ?: return@mapNotNull null
@@ -379,8 +389,9 @@ internal fun readPanorama(file: ByteArray): Panorama {
     houses = readHouses(houses, list("forts").map { it.jsonPrimitive.int }.toSet(), readers.subList(0, 6), readers.getOrNull(9)),
     trees = readTrees(trees, readers[6], readers[7]),
     shores = readShores(shores, readers[8]),
-    lowM = if (above) number("lowM") else heights[(heights.size * 0.05).toInt()],
-    highM = if (above) number("highM") else heights[(heights.size * 0.995).toInt()],
+      // A place seen from the air says how high it goes; so does a part of a larger view, which has the light and the mist of the whole.
+    lowM = head["lowM"]?.jsonPrimitive?.double ?: heights[(heights.size * 0.05).toInt()],
+    highM = head["highM"]?.jsonPrimitive?.double ?: heights[(heights.size * 0.995).toInt()],
     sea = Field.Shore in held,
     monuments = if (above) readMonuments(number("monuments").toInt(), list("colours").map { it.jsonPrimitive.content.removePrefix("#").toInt(16) or (0xff shl 24) }, readers[10]) else emptyList(),
     things = list("things").map(::numbers).map { (metres, what, x, y, size) -> Thing(metres.toInt(), what.toInt(), x / 10, y / 10, size / 100) },
@@ -389,6 +400,7 @@ internal fun readPanorama(file: ByteArray): Panorama {
         val of = e.jsonArray
         Mover(of[0].jsonPrimitive.content, of[1].jsonPrimitive.double, of[2].jsonPrimitive.int, of[3].jsonPrimitive.double, of[4].jsonArray.map { at -> numbers(at).let { doubleArrayOf(it[0] / 10, it[1] / 10, it[2] / 100, it[3]) } })
       },
+    villageOf = head["villageM"]?.jsonPrimitive?.double,
   )
 }
 

@@ -143,7 +143,7 @@ internal fun Stage.paintHour(ask: SceneAsk, width: Int, height: Int, room: Room 
   // Side by side, as the bands of the ground of a real place are.
   val clouds =
     IntStream.range(0, CLOUD_LAYERS).parallel().mapToObj { k ->
-      paintLayer(hour.scale * CLOUD_SCALE, -CLOUD_MARGIN, room.top - CLOUD_MARGIN, hour.w + 2 * CLOUD_MARGIN, room.sky + view.horizon + 100) { g ->
+      paintLayer(hour.scale * CLOUD_SCALE, -CLOUD_MARGIN, room.top - CLOUD_MARGIN, hour.w + 2 * CLOUD_MARGIN, room.sky + view.cloudFoot + CLOUD_MARGIN) { g ->
         drawClouds(Frame(g, hour.w, 0.0, moment, sky, view, seed, room), k)
       }
     }.toList()

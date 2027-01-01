@@ -49,7 +49,7 @@ internal sealed class DrawnPlace(val file: String, private val fr: String, priva
  * A mountain, drawn as one sees it from over the village of a ski area; [areas]: the ids of those whose page shows it. [villageM]: how
  * high that village stands. [depths]: Vigie has the depth of the snow of its massif.
  */
-internal class DrawnMountain(file: String, fr: String, en: String, val areas: List<String>, val villageM: Int, val depths: Boolean = true) : DrawnPlace(file, fr, en)
+internal open class DrawnMountain(file: String, fr: String, en: String, val areas: List<String>, val villageM: Int, val depths: Boolean = true) : DrawnPlace(file, fr, en)
 
 /** Where something stands, to a hundred metres. */
 internal class Where(val lat: Double, val lon: Double) {
