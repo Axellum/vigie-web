@@ -24,7 +24,9 @@ class PlacePictureTest {
     assertEquals(drawn.sorted(), PictureCatalog.ALL.map { it.file }.sorted())
     val assets = File("src/main/assets")
     for (view in PictureCatalog.ALL) assertTrue(view.thumb, assets.resolve(view.thumb).length() > 500)
-    assertEquals(PictureCatalog.ALL.size, assets.resolve("scene/thumb").listFiles()!!.size)
+    // « Automatique » shows the view the app finds for a place, one from the air too.
+    for (place in AerialPlaces.ALL) assertTrue(place.file, assets.resolve(PictureCatalog.thumbOf(place.file)).length() > 500)
+    assertEquals(PictureCatalog.ALL.size + AerialPlaces.ALL.size, assets.resolve("scene/thumb").listFiles()!!.size)
   }
 
   @Test

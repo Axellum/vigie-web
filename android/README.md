@@ -232,6 +232,12 @@ The user chooses the places and their spots; two home screen widgets show one of
   all is drawn on the phone's canvas (`TownMarks.kt`), for the season of the date, under the sun, the moon and the weather of the place, with snow on the ground when
   `SceneAsk.snowFromM` is given. They look south and hold the whole way of the sun. `DrawnTowns.at` chooses by the people who live around, without asking a server anything: the towns are
   in `assets/scene/towns.bin`, written from the site's `data/places.tsv.gz` by `tools/town_list_asset.py`. The site does not have them.
+- The places seen from the air (`AerialPlaces.kt`, `ui/scene/aerial/`): the old harbour of Honfleur, the old town of Bonifacio and the palace of Versailles,
+  over the Accueil of a place within 4 km, before any beach. Their files (`assets/scene/aerial/`, 0.4 MB) are of the sort of the real places, with what was modelled by hand over
+  what the IGN measured, and are read by the same code; the ground is painted by the same too, seen from higher (`FromAir`). The houses, the trees, what the water gives back, the people,
+  the boats, the fountains and the birds are theirs. Snow lies on all that looks up as soon as it falls there. People are always on their way there, so these are drawn
+  thirty times a second, as the rain is (`DrawnPlace.lively`). The ground and the water are checked against the figures of the engine the places were made with (`aerial_places.json`,
+  `AerialReferenceTest.kt`); the strokes are not. The site does not have them. Another one is its file, and its style and its line in `AerialPlaces.kt`.
 - The sea of a beach of the list: the waves and the tide are shown at a beach on the open sea only (`exposure` of `GET /v1/beaches`, France);
   sheltered, not known or by a lake, a beach has its weather alone. Where the
   answer does not judge a beach by the sea (an older API, another country), its sea is shown as before.
@@ -670,6 +676,7 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/board/NearbyBoardView.kt` | Plages and Pistes drawn: the chips, « Autour », a beach, an area, its bulletin with the band of heights and the slopes |
 | `ui/board/DrawnBlocks.kt` | the mountain of a ski area and a beach on their pages: the drawing at the hour of the page, its words, the beach's hours |
 | `ui/scene/place/` | the real places, painted from what is seen from one point: the file read, the ground, the buildings, the trees, the sea, and how each is composed (tested on the JVM against the site's figures) |
+| `ui/scene/AerialPlaces.kt`, `ui/scene/aerial/` | the places seen from the air: which place has one and its style, then its houses, its trees, its monuments, what the water gives back, the people and the boats (the ground and the water tested on the JVM against the engine's figures) |
 | `ui/scene/BeachKinds.kt`, `MountainKinds.kt` | which view a place nobody drew is given, that of its coast, of its range or of its sort (tested on the JVM against the site's cases) |
 | `ui/scene/DrawnScenes.kt` | the places the app draws, which place shows which, what a drawing is asked and the words under it (tested on the JVM) |
 | `ui/scene/ScenePlayer.kt`, `DrawnSceneView.kt` | one hour painted at a time and the change from an hour to the next (tested on the JVM); the picture on the page, its credit, when it moves |
@@ -691,6 +698,6 @@ one of the drawings of the app ([`PictureCatalog.kt`](app/src/main/kotlin/fr/aux
 weather of the place, or a photo. Only the picture changes: the numbers, the answer and the sea stay those of the place. The choice is in the settings of
 the phone, not in the account.
 
-- A new drawing needs its line in the catalogue and its small picture, 320 x 200, in `assets/scene/thumb/<file>.webp`; a test counts them.
+- A new drawing needs its line in the catalogue and its small picture, 320 x 200, in `assets/scene/thumb/<file>.webp`, as has a view from the air, which « Automatique » shows; a test counts them.
 - A photo comes from Android's own picker, so the app asks for no permission. A cut and smaller copy, without the data of the original, is in
   `noBackupFilesDir/place-photos`; it goes with its place. Where it is missing (a phone restored from a backup), the place has its own landscape again.

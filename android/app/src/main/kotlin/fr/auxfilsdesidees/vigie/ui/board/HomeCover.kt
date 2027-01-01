@@ -18,6 +18,7 @@ import fr.auxfilsdesidees.vigie.ui.GoSubject
 import fr.auxfilsdesidees.vigie.ui.GoWords
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Vigil
+import fr.auxfilsdesidees.vigie.ui.scene.AerialPlaces
 import fr.auxfilsdesidees.vigie.ui.scene.BeachKinds
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnMountain
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnPlace
@@ -65,7 +66,7 @@ internal object HomeCover {
   class Around<T>(val items: List<T>?, val reading: Boolean)
 
   /**
-   * The landscape of [place]: its own beach, with the surf spot [followed] there, else that of a spot followed a little further, its ski area, the beach beside
+   * The landscape of [place]: its own view from the air, its own beach, with the surf spot [followed] there, else that of a spot followed a little further, its ski area, the beach beside
    * it, else the city, the village or the countryside it is in ([town]). None outside France, whose shores and mountains nobody drew. One that a read still awaited could change waits for it: the picture
    * does not become another one under the eyes of the reader.
    */
@@ -73,6 +74,7 @@ internal object HomeCover {
     val lat = place.lat
     val lon = place.lon
     if (!NearbyParser.hasBathingSites(lat, lon)) return Drawing.None
+    AerialPlaces.at(lat, lon)?.let { a -> return Drawing.Of(a, if (a.sea) Shore(a.at.lat, a.at.lon, openSea = false) else null) }
     val spot = followed.items?.firstOrNull()?.takeIf { Geo.km(lat, lon, it.lat, it.lon) <= FOLLOWED_KM }
     val here = spot?.takeIf { GoOrNot.sameShore(place, it.lat, it.lon) }
     DrawnScenes.beachSeen(lat, lon)?.let { b -> return Drawing.Of(b, here?.let { Shore(it.lat, it.lon, openSea = true, it.id) } ?: Shore(b.sites.first().lat, b.sites.first().lon, b.openSea)) }

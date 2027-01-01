@@ -36,6 +36,10 @@ internal sealed class DrawnPlace(val file: String, private val fr: String, priva
   open val asset: String?
     get() = "scene/place/$file.bin"
 
+  /** It has people or boats on their way: it is drawn as often as under the rain. */
+  open val lively: Boolean
+    get() = false
+
   /** Its scene, from its file once unzipped. */
   open fun stage(file: ByteArray): Stage = PlaceStage(PLACES.getValue(this.file), file)
 }
@@ -655,6 +659,7 @@ internal object DrawnScenes {
       is DrawnMountain,
       is DrawnBeach -> relief
       is PlaceElsewhere -> PictureCatalog.of(place.file)?.credit ?: relief
+      is AerialPlace -> Lang.pick("Relief, bâtiments et arbres : IGN. Monuments modelés à la main.", "Relief, buildings and trees: IGN. Monuments modelled by hand.")
       is MountainOfKind ->
         if (place.itself) relief else Lang.pick("Illustration : une autre montagne, pas celle-ci", "Illustration: another mountain, not this one") + " · " + relief
       is BeachOfKind -> if (place.itself) relief else Lang.pick("Illustration : une autre plage, pas celle-ci", "Illustration: another beach, not this one") + " · " + relief

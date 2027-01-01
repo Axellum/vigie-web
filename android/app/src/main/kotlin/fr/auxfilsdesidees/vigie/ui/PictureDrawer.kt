@@ -195,13 +195,12 @@ private fun Thumb(file: String?, photo: ImageBitmap?, modifier: Modifier) {
   val context = LocalContext.current.applicationContext
   val read by
     produceState<ImageBitmap?>(null, file) {
-      val view = file?.let(PictureCatalog::of)
       value =
-        if (view == null) null
+        if (file == null) null
         else
           withContext(Dispatchers.IO) {
             try {
-              context.assets.open(view.thumb).use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
+              context.assets.open(PictureCatalog.thumbOf(file)).use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
             } catch (_: IOException) {
               null
             }

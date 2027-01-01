@@ -21,7 +21,7 @@ internal class PictureView(val file: String, val kind: PictureKind, private val 
 
   /** Its file among those of the app. */
   val thumb: String
-    get() = "scene/thumb/$file.webp"
+    get() = PictureCatalog.thumbOf(file)
 
   /** The drawing itself, under the sky of a place: the sun, the moon and the hour are those of [lat], [lon]. Null when it is no longer among the drawings. */
   fun at(lat: Double, lon: Double): DrawnPlace? =
@@ -121,6 +121,9 @@ internal object PictureCatalog {
 
   /** What « Tout » opens on: one of each sort. */
   private val FIRST = listOf("etretat", "la-clusaz", "village", "cassis", "chamonix")
+
+  /** The small picture of a view, whether it may be chosen or only found for a place, as those from the air are. */
+  fun thumbOf(file: String): String = "scene/thumb/$file.webp"
 
   fun of(file: String): PictureView? = ALL.find { it.file == file }
 
