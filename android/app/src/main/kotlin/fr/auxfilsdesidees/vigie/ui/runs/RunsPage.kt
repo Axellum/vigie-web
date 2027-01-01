@@ -150,8 +150,8 @@ internal fun RunsPage(
   val offered = remember(hours, now) { RunsPages.offered(hours, now) }
 
   var chosen by rememberSaveable(area.id) { mutableStateOf<Long?>(null) }
-  // Without a choice, now; at night and in the evening, the first hour the lifts run at.
-  val at = chosen?.takeIf { it >= MountainSection.hourFrom(now) } ?: offered.firstOrNull()?.ts
+  // Without a choice, now; from 17:00, when the day has nothing left to advise on, and at night, the first hour of the next one.
+  val at = chosen?.takeIf { it >= MountainSection.hourFrom(now) } ?: (offered.firstOrNull { it.local in RunRule.TABLE } ?: offered.firstOrNull())?.ts
   val index = SeaBoard.ribbonIndex(MountainSection.ribbonHours(reads.hours, now), at)
   val h = reads.hours[index]
   val ts = MountainSection.hourFrom(h.ts)
@@ -264,9 +264,9 @@ internal fun RunsPage(
             Legend(advice != null, pal)
             if (p != null && day != null && hour != null) {
               DayBrief(weather, p, day, hour, reads, danger, map, now, off, pal, onRun = { choose(it, emptyList()) })
-              if (levels.isEmpty()) NoSnow(reads.snowWaiting, pal)
               LiveLink(area.id, pal)
             } else if (hour != null) DangerRow(reads, danger, hour, off, pal)
+            if (levels.isEmpty()) NoSnow(reads.snowWaiting, pal)
             if (hour != null) {
               MountainCut(weather, hour, now, area.lat, area.lon, Modifier.bleed())
               HoursChart(weather, offered, hour, null, p, pal, Modifier.bleed(), pickHour)
