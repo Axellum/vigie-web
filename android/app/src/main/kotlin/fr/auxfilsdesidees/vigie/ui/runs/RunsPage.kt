@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -69,7 +70,6 @@ import fr.auxfilsdesidees.vigie.data.RunsPlan
 import fr.auxfilsdesidees.vigie.data.RunsWeather
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
-import fr.auxfilsdesidees.vigie.ui.board.BeachStar
 import fr.auxfilsdesidees.vigie.ui.Cover
 import fr.auxfilsdesidees.vigie.ui.CoverChips
 import fr.auxfilsdesidees.vigie.ui.CoverPage
@@ -77,6 +77,7 @@ import fr.auxfilsdesidees.vigie.ui.CoverSize
 import fr.auxfilsdesidees.vigie.ui.LocalPageScroll
 import fr.auxfilsdesidees.vigie.ui.LocalPageShown
 import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.board.BeachStar
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.MountainSection
@@ -255,9 +256,11 @@ internal fun RunsPage(
         val day = p?.days?.get(dayOf)?.takeIf { it.hours.isNotEmpty() }
         val pickHour = { t: Long -> chosen = t }
         Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+          // Over the whole width of a phone; on a tablet, no larger than its words need.
+          val cut = if (w.dp > CUT_MOST) Modifier.align(Alignment.CenterHorizontally).width(CUT_MOST).clip(RoundedCornerShape(16.dp)) else Modifier.bleed()
           if (run != null) {
             RunHead(run, map, state.others, pal) { choose(it, emptyList()) }
-            if (hour != null) RunCut(run, p?.covers?.get(run), weather, hour, advice?.all?.get(run), now, Modifier.bleed())
+            if (hour != null) RunCut(run, p?.covers?.get(run), weather, hour, advice?.all?.get(run), now, cut)
           }
           DaysRow(top, offered, weather, dayOf, off, ts, pal, pickHour)
           if (run == null) {
@@ -268,7 +271,7 @@ internal fun RunsPage(
             } else if (hour != null) DangerRow(reads, danger, hour, off, pal)
             if (levels.isEmpty()) NoSnow(reads.snowWaiting, pal)
             if (hour != null) {
-              MountainCut(weather, hour, now, area.lat, area.lon, Modifier.bleed())
+              MountainCut(weather, hour, now, area.lat, area.lon, cut)
               HoursChart(weather, offered, hour, null, p, pal, Modifier.bleed(), pickHour)
               SnowToFall(weather, hour, null, now, off, pal)
             }
@@ -299,6 +302,9 @@ internal fun RunsPage(
 
 /** How long the page waits for the snow before it says what it can without it. */
 private const val SNOW_WAIT_MS = 1500L
+
+/** The widest a picture of the mountain cut through is. */
+private val CUT_MOST = 480.dp
 
 /** The points past which the land of a drawing would end inside the picture. */
 private const val WIDEST = 700f

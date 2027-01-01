@@ -22,7 +22,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,6 +62,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.PointNow
@@ -83,7 +88,6 @@ import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.FamilyIcon
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
-import fr.auxfilsdesidees.vigie.ui.board.MountainSection
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.PlaceBoard
 import fr.auxfilsdesidees.vigie.ui.board.SkiReads
@@ -93,6 +97,7 @@ import fr.auxfilsdesidees.vigie.ui.board.nearbyTone
 import fr.auxfilsdesidees.vigie.ui.evenSide
 import fr.auxfilsdesidees.vigie.ui.gapSide
 import fr.auxfilsdesidees.vigie.ui.openHttpsUri
+import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -117,6 +122,22 @@ internal fun Modifier.bleed(): Modifier {
 
 private val Ground = Color(0xFF0A2142)
 private val Line = Color(0xFF173A69)
+
+/** The snow of the small pictures: white does not show on a light page. */
+private fun BoardPalette.snow(): Color = if (theme == TempScale.Theme.Light) Color(0xFF9DB8D9) else Color.White
+
+/** What is written on [Ground] and on [RunsTone.Pill], dark whatever the theme of the app. */
+private fun BoardPalette.onNight(): BoardPalette = if (theme == TempScale.Theme.Light) BoardPalette.Dark else this
+
+/** The tone of a wind on the page itself: those of the dark grounds do not read on a light one. */
+private fun BoardPalette.windTone(kmh: Double): Color? = RunsTone.of(kmh)?.let { if (theme != TempScale.Theme.Light) it else if (kmh >= 62) red else orange }
+
+/** On one line, smaller where the phone is narrow. */
+@Composable
+private fun Fitted(text: String, color: Color, size: Float, weight: FontWeight, modifier: Modifier = Modifier, lines: Int = 1, align: TextAlign = TextAlign.Start) {
+  val most = fs(size)
+  BasicText(text, modifier, LocalTextStyle.current.merge(TextStyle(color = color, fontSize = most, fontWeight = weight, textAlign = align)), maxLines = lines, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = most * 0.7f, maxFontSize = most, stepSize = 0.25.sp))
+}
 
 private object CellInk {
   val Sun = Color(0xFFFFD34D)
@@ -190,7 +211,7 @@ internal fun DaysRow(top: PointNow, offered: List<RunsHour>, w: RunsWeather, day
         FamilyIcon(HomeBoard.wmoKind(of.code), 30.dp, pal)
         Text(of.tmaxC?.let { Units.deg(it) } ?: "–", color = pal.text.copy(alpha = ink), fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-          val tone = wind?.let(RunsTone::of) ?: pal.t3
+          val tone = wind?.let(pal::windTone) ?: pal.t3
           Icon(painterResource(R.drawable.ic_wind), null, tint = tone, modifier = Modifier.size(13.dp))
           Text(wind?.let { Units.windFigure(it) } ?: "–", color = tone, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
@@ -226,12 +247,13 @@ internal fun DayBrief(
     for (f in listOf(RunsBrief.feels(hour), RunsBrief.freezing(w, hour, offsetS), RunsBrief.avalanches(reads.bulletin, danger, hour, reads.bulletinWaiting, offsetS))) {
       val ink = f.tone?.let { pal.nearbyTone(it) }
       Column(Modifier.weight(1f).fillMaxHeight().border(1.5.dp, ink ?: pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 7.dp).semantics(mergeDescendants = true) {}) {
-        Text(f.title, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(f.value, color = ink ?: pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Fitted(f.title, pal.t2, 12f, FontWeight.Medium)
+        Fitted(f.value, ink ?: pal.text, 16f, FontWeight.Bold)
         Text(f.detail, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2)
       }
     }
   }
+  val night = pal.onNight()
   for (t in RunsBrief.warnings(w, day.hours, reads.bulletin?.region, soon, offsetS)) {
     val ink = if (t.of == RunsBrief.Trap.Cloud) Color(0xFFDFE6EF) else if (t.strong) RunsTone.TooWindy else RunsTone.Windy
     Row(
@@ -246,8 +268,8 @@ internal fun DayBrief(
     ) {
       if (t.of == RunsBrief.Trap.Wind) Icon(painterResource(R.drawable.ic_wind), null, tint = ink, modifier = Modifier.size(21.dp)) else Canvas(Modifier.size(21.dp)) { cloud(ink, size.width) }
       Column {
-        Text(t.title, color = pal.text, fontSize = fs(15.5f), fontWeight = FontWeight.Bold)
-        Text(t.text, color = pal.t2, fontSize = fs(13.5f), fontWeight = FontWeight.Medium)
+        Text(t.title, color = night.text, fontSize = fs(15.5f), fontWeight = FontWeight.Bold)
+        Text(t.text, color = night.t2, fontSize = fs(13.5f), fontWeight = FontWeight.Medium)
       }
     }
   }
@@ -280,7 +302,7 @@ internal fun LiveLink(area: String, pal: BoardPalette) {
   val url = LIVE[area] ?: return
   val uri = LocalUriHandler.current
   Box(Modifier.heightIn(min = 40.dp).clickable(role = Role.Button) { openHttpsUri(uri, url) }, contentAlignment = Alignment.CenterStart) {
-    Text(Lang.pick("Ouvertures en direct, sur le site de la station ↗", "What is open now, on the resort’s site ↗"), color = RunsTone.Cold, fontSize = fs(14f), fontWeight = FontWeight.SemiBold)
+    Text(Lang.pick("Ouvertures en direct, sur le site de la station ↗", "What is open now, on the resort’s site ↗"), color = if (pal.theme == TempScale.Theme.Light) pal.accent else RunsTone.Cold, fontSize = fs(14f), fontWeight = FontWeight.SemiBold)
   }
 }
 
@@ -291,7 +313,8 @@ private const val HOURS_WIDE = 342f
 
 /** The hours of the day shown, the one chosen in green: the sky and the wind on top, or what each is on [run]. A finger slides along them. */
 @Composable
-internal fun HoursChart(w: RunsWeather, offered: List<RunsHour>, hour: RunsHour, run: Run?, plan: RunsPlan?, pal: BoardPalette, modifier: Modifier, onHour: (Long) -> Unit) {
+internal fun HoursChart(w: RunsWeather, offered: List<RunsHour>, hour: RunsHour, run: Run?, plan: RunsPlan?, page: BoardPalette, modifier: Modifier, onHour: (Long) -> Unit) {
+  val pal = page.onNight()
   val all = remember(w, hour.day) { w.hours.filter { it.day == hour.day }.associateBy { it.local } }
   val open = remember(offered) { offered.mapTo(HashSet()) { it.ts } }
   val slots = RunRule.SKIED.map { l -> all[l]?.takeIf { it.ts in open } }
@@ -304,7 +327,7 @@ internal fun HoursChart(w: RunsWeather, offered: List<RunsHour>, hour: RunsHour,
   @Composable
   fun line(label: String, high: Int, each: @Composable (Int, RunsHour) -> Unit) =
     Row(Modifier.fillMaxWidth().height(high.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(label, Modifier.weight(LABELS).padding(start = 10.dp), color = pal.t2, fontSize = fs(12.5f), fontWeight = FontWeight.SemiBold, maxLines = 2)
+      Fitted(label, pal.t2, 12.5f, FontWeight.SemiBold, Modifier.weight(LABELS).padding(start = 10.dp, end = 2.dp), lines = 2)
       for ((i, h) in slots.withIndex()) Box(Modifier.weight(HOURS_WIDE / slots.size).fillMaxHeight(), contentAlignment = Alignment.Center) { if (h != null) each(i, h) }
       Spacer(Modifier.weight(8f))
     }
@@ -410,7 +433,7 @@ private fun Swatches(cells: List<RunsBrief.Cell>, pal: BoardPalette) =
   FlowRow(horizontalArrangement = Arrangement.spacedBy(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     for (c in cells)
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.size(15.dp, 12.dp).background(groundOf(c), RoundedCornerShape(3.dp)).border(0.5.dp, pal.rule, RoundedCornerShape(3.dp)))
+        Box(Modifier.size(15.dp, 12.dp).background(groundOf(c), RoundedCornerShape(3.dp)).border(if (c == RunsBrief.Cell.Shade) 1.dp else 0.5.dp, if (c == RunsBrief.Cell.Shade) pal.t4 else pal.rule, RoundedCornerShape(3.dp)))
         Text(wordsOf(c), color = pal.t2, fontSize = fs(12.5f), fontWeight = FontWeight.Medium)
       }
   }
@@ -422,14 +445,16 @@ internal fun SunLegend(pal: BoardPalette) = Swatches(listOf(RunsBrief.Cell.Sun, 
 @Composable
 internal fun SnowToFall(w: RunsWeather, h: RunsHour, run: Run?, now: Long, offsetS: Int, pal: BoardPalette) {
   fun words(cm: Double): String = if (cm < 3) Lang.pick("presque rien", "hardly any") else "${RunsWords.five(cm).coerceAtLeast(5)}${NBSP}cm"
-  val high = RunsBrief.toFall(w, MountainSection.hourFrom(now), h.ts, run?.topM?.toDouble() ?: w.topM.toDouble())
-  val low = RunsBrief.toFall(w, MountainSection.hourFrom(now), h.ts, run?.footM?.toDouble() ?: w.footM.toDouble())
+  // From now on, as the dotted line of the mountain cut through.
+  val high = RunsBrief.toFall(w, now, h.ts, run?.topM?.toDouble() ?: w.topM.toDouble())
+  val low = RunsBrief.toFall(w, now, h.ts, run?.footM?.toDouble() ?: w.footM.toDouble())
   if (high < 3) return
   val day = if (HomeBoard.localDay(now, offsetS) == h.day) "" else RunsWords.longDay(h.day) + " "
   Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+    val snow = pal.snow()
     Canvas(Modifier.size(24.dp, 14.dp)) {
-      drawRoundRect(Color.White.copy(alpha = 0.5f), cornerRadius = CornerRadius(3.dp.toPx()))
-      drawRoundRect(Color.White, cornerRadius = CornerRadius(3.dp.toPx()), style = Stroke(1.3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
+      drawRoundRect(snow.copy(alpha = 0.5f), cornerRadius = CornerRadius(3.dp.toPx()))
+      drawRoundRect(snow, cornerRadius = CornerRadius(3.dp.toPx()), style = Stroke(1.3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
     }
     Text(
       buildAnnotatedString {
@@ -483,7 +508,7 @@ internal fun RunsTable(area: String, map: RunsMap, plan: RunsPlan, day: RunsDay,
     if (rows.isNotEmpty()) Column {
       Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(Lang.pick("Piste", "Run"), Modifier.weight(NAME), color = pal.t2, fontSize = fs(12.5f), fontWeight = FontWeight.SemiBold)
-        Text(Lang.pick("Neige, cm", "Snow, cm"), Modifier.weight(SNOW), color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        Fitted(Lang.pick("Neige, cm", "Snow, cm"), pal.t2, 11f, FontWeight.SemiBold, Modifier.weight(SNOW).padding(horizontal = 2.dp), align = TextAlign.Center)
         for (l in RunRule.TABLE) {
           val on = l == hour.local
           val to = hours[l]
@@ -494,7 +519,7 @@ internal fun RunsTable(area: String, map: RunsMap, plan: RunsPlan, day: RunsDay,
               .then(if (to != null) Modifier.clickable(role = Role.Button, onClickLabel = Lang.pick("Choisir cette heure", "Choose this hour")) { onHour(to.ts) } else Modifier),
             contentAlignment = Alignment.Center,
           ) {
-            Text("$l", color = if (on) Color(0xFF05281A) else if (to == null) pal.t4 else pal.t2, fontSize = fs(12.5f), fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold)
+            Text("$l", color = if (on) pal.onPill else if (to == null) pal.t4 else pal.t2, fontSize = fs(12.5f), fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold)
           }
         }
       }
@@ -537,6 +562,8 @@ private fun TableRow(run: Run, cells: List<RunsBrief.Cell?>, side: String, plan:
       .joinToString(", ")
   val accent = pal.accent
   val rule = pal.rule
+  val edge = pal.t4
+  val snow = pal.snow()
   val wind = painterResource(R.drawable.ic_wind)
   Row(
     Modifier.fillMaxWidth().heightIn(min = 53.dp).height(IntrinsicSize.Min).drawBehind { drawLine(rule, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) { contentDescription = said },
@@ -565,7 +592,7 @@ private fun TableRow(run: Run, cells: List<RunsBrief.Cell?>, side: String, plan:
               lineTo(4 * k, 27.5f * k)
               close()
             },
-            Color.White,
+            snow,
           )
           drawLine(RunsTone.Earth, Offset(0f, 29 * k), Offset(size.width, 29 * k), 3.5f * k)
         }
@@ -580,6 +607,7 @@ private fun TableRow(run: Run, cells: List<RunsBrief.Cell?>, side: String, plan:
         if (i + RunRule.TABLE.first == hour.local) drawRect(accent, Offset(i * one, 0f), Size(one, size.height))
         if (c == null) return@forEachIndexed
         drawRoundRect(groundOf(c), Offset(i * one + gap, inside), Size(one - 2 * gap, size.height - 2 * inside), CornerRadius(5.dp.toPx()))
+        if (c == RunsBrief.Cell.Shade) drawRoundRect(edge, Offset(i * one + gap, inside), Size(one - 2 * gap, size.height - 2 * inside), CornerRadius(5.dp.toPx()), style = Stroke(1.dp.toPx()), alpha = 0.6f)
         val s = 15.dp.toPx()
         translate(i * one + (one - s) / 2, (size.height - s) / 2) {
           when (c) {
@@ -626,7 +654,7 @@ private fun ColourFilter(colour: RunColour?, map: RunsMap, pal: BoardPalette, on
 @Composable
 internal fun Opener(words: String, open: Boolean, pal: BoardPalette, onClick: () -> Unit) =
   Row(
-    Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(Line).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+    Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(if (pal.theme == TempScale.Theme.Light) pal.text.copy(alpha = 0.06f) else Line).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(words, Modifier.weight(1f), color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold)

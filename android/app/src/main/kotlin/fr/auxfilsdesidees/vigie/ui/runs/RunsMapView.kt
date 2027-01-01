@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -258,7 +259,8 @@ internal fun RunsMapView(
         val text = measurer.measure(l.run.name, small, maxLines = 1)
         val at = Offset(l.x * density, l.y * density - text.size.height / 2f)
         drawText(text, RunsInk.Night.copy(alpha = 0.88f), at, drawStyle = Stroke(3.4f * density, join = StrokeJoin.Round))
-        drawText(text, Color.White, at)
+        // The fill is said: without it, the paint the two share keeps the stroke of the outline.
+        drawText(text, Color.White, at, drawStyle = Fill)
       }
       val run = state.run ?: return@Canvas
       name(run, framing, state.cam ?: framing.rest, measurer, large, state.standing)
