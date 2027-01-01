@@ -192,7 +192,7 @@ internal fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Fl
     while (showing.let { it != null && it.share < 1 }) withFrameNanos { showing = player.showing() }
   }
   val falls = ask?.weather?.let { it.rain + it.snow + (it.snowAbove?.mm ?: 0.0) } ?: 0.0
-  val clock = sceneClock(runs, SeaScene.wakeKey(ask?.t ?: 0) to touches, SeaScene.frameMs(falls), gate::refresh)
+  val clock = sceneClock(runs, SeaScene.wakeKey(ask?.t ?: 0) to touches, SeaScene.frameMs(falls, place.lively), gate::refresh)
 
   Spacer(
     Modifier.width(w.dp)

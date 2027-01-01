@@ -130,6 +130,12 @@ internal class Lighting(
   val shine: Double,
 )
 
+/**
+ * What changes for a place seen from the air, in clear weather ([reach]: the metres its air takes to hide two thirds of what is behind). Its lakes are
+ * ruffled by the wind and its woods as dark close by as far away. [crags]: how much its rock shows the beds it is made of, 0 to 1.
+ */
+internal class FromAir(val reach: Double, val crags: Double = 0.0)
+
 /** What is kept of each piece of a pixel, a byte each. On land, then at sea. */
 private const val LAND = 18
 private const val A = 0
@@ -201,15 +207,15 @@ private class Strip(val from: Int, val until: Int) {
 }
 
 /** The pieces of a place at a size, in strips that are worked out at once. */
-internal class Ground private constructor(val width: Int, val height: Int, private val strips: List<Strip>) {
+internal class Ground private constructor(val width: Int, val height: Int, private val strips: List<Strip>, private val air: FromAir?, val aside: Double) {
   companion object {
     /** Enough of them for the quick cores of a phone to do the most. */
     private const val STRIPS = 24
 
-    /** Long: a good part of a second on a phone. */
-    fun of(m: Panorama, width: Int, height: Int): Ground {
+    /** Long: a good part of a second on a phone. [aside]: how far to the right of the middle of the drawing the picture is (points). */
+    fun of(m: Panorama, width: Int, height: Int, air: FromAir? = null, aside: Double = 0.0): Ground {
       val s = height / HEIGHT
-      val left = width / s / 2 - m.width / 2
+      val left = width / s / 2 - m.width / 2 - aside
       // The top of each plane in each column (pixels).
       val tops =
         m.planes.map { p ->
@@ -223,8 +229,8 @@ internal class Ground private constructor(val width: Int, val height: Int, priva
           }
         }
       val strips = List(STRIPS) { Strip(width * it / STRIPS, width * (it + 1) / STRIPS) }
-      each(strips) { piecesOf(m, it, tops, width, height, s, left) }
-      return Ground(width, height, strips)
+      each(strips) { piecesOf(m, it, tops, width, height, s, left, air) }
+      return Ground(width, height, strips, air, aside)
     }
 
     private fun each(strips: List<Strip>, work: (Strip) -> Unit) = IntStream.range(0, strips.size).parallel().forEach { work(strips[it]) }
@@ -238,12 +244,27 @@ internal class Ground private constructor(val width: Int, val height: Int, priva
     return px
   }
 
+  /** The pixels of the water in a picture ([coloured]) this wide and high, whatever stands over it. */
+  fun water(): BooleanArray {
+    val out = BooleanArray(width * height)
+    for (strip in strips) for (n in 0 until strip.count) if (strip.at[n] < 0) out[strip.at[n].inv()] = true
+    return out
+  }
+
   private fun colour(m: Panorama, o: Lighting, ink: Inks, strip: Strip, px: IntArray) {
     val s = height / HEIGHT
-    val left = width / s / 2 - m.width / 2
+    val left = width / s / 2 - m.width / 2 - aside
     val of = strip.of
     val c = Mixed(ink.woodShade)
     fun part(e: Int) = of[e].toInt() and 0xff
+    val crags = air?.crags ?: 0.0
+    /** The light on the water, in strokes that lie flat. */
+    fun glint(e: Int, pixel: Int) {
+      if (o.shine <= 0) return
+      val down = pixel / width / s - m.eyeY
+      val d = ((pixel % width + 0.5) / s - left - o.shineX) / (26 + 60 * clamp(down / 200))
+      if (d > -2.4 && d < 2.4) c.to(ink.glint, clamp(o.shine * part(e + GLITTER) / 191 * exp(-d * d)))
+    }
     for (n in 0 until strip.count) {
       val e = n * LAND
       val cover = part(e + COVER)
@@ -253,7 +274,13 @@ internal class Ground private constructor(val width: Int, val height: Int, priva
       val pixel = if (water) strip.at[n].inv() else strip.at[n]
       val z = part(e + HIGH) * 16 + part(e + LOW) / 15.9
       if (water) {
-        if (part(e + POND) != 0) {
+        if (part(e + POND) != 0 && air != null) {
+          c.set(ink.waterShade)
+          c.to(ink.waterLit, part(e + SEA1) / 255.0)
+          c.to(ink.waterShade, part(e + DARK) / 255.0)
+          c.to(ink.waterLit, part(e + PALE) / 255.0)
+          glint(e, pixel)
+        } else if (part(e + POND) != 0) {
           c.set(ink.waterShade)
           c.to(ink.waterLit, 0.5)
           // A lake that the snow has gone well below is frozen, and white like the rest.
@@ -270,12 +297,7 @@ internal class Ground private constructor(val width: Int, val height: Int, priva
           c.to(ink.seaFar, part(e + SEA3) / 255.0)
           c.to(ink.seaDeep, part(e + DARK) / 255.0)
           c.to(ink.seaFar, part(e + PALE) / 255.0)
-          if (o.shine > 0) {
-            val down = pixel / width / s - m.eyeY
-            val d = ((pixel % width + 0.5) / s - left - o.shineX) / (26 + 60 * clamp(down / 200))
-            // The light on the water, in strokes that lie flat.
-            if (d > -2.4 && d < 2.4) c.to(ink.glint, clamp(o.shine * part(e + GLITTER) / 191 * exp(-d * d)))
-          }
+          glint(e, pixel)
           c.to(ink.foam, part(e + FOAM) / 255.0)
         }
       } else {
@@ -293,7 +315,14 @@ internal class Ground private constructor(val width: Int, val height: Int, priva
           val ice = part(e + ICE) / 255.0
           val wood = part(e + WOOD) / 255.0
           c.lay(ink.grassShade, 0.45 * hollow, ink.grassLit, lit * clamp(0.42 + 0.58 * full + part(e + PATCH) / 255.0 - 0.5), 1.0)
-          if (rock > 0) c.lay(ink.rockShade, 0.4 * hollow, ink.rockLit, lit * (0.3 + 0.7 * full), rock)
+          if (rock > 0) {
+            var on = lit * (0.3 + 0.7 * full)
+            if (crags > 0) {
+              val bed = crags * (part(e + NEEDLE) / 255.0 - 0.5)
+              on = clamp(on * (1 + 0.5 * bed) + 0.34 * bed)
+            }
+            c.lay(ink.rockShade, 0.4 * hollow, ink.rockLit, on, rock)
+          }
           if (sand > 0) c.lay(ink.sandShade, 0.0, ink.sandLit, lit * (0.55 + 0.45 * full) * clamp(1 + 0.35 * wide), sand)
           if (town > 0) c.lay(ink.townShade, 0.0, ink.townLit, lit * (0.82 + 0.18 * full), town)
           if (ice > 0) c.lay(ink.iceShade, 0.0, ink.iceLit, lit * (0.5 + 0.5 * full), ice)
@@ -397,7 +426,7 @@ private class Mixed(private val woodShade: DoubleArray) {
   }
 }
 
-private fun piecesOf(m: Panorama, strip: Strip, tops: List<FloatArray>, width: Int, height: Int, s: Double, left: Double) {
+private fun piecesOf(m: Panorama, strip: Strip, tops: List<FloatArray>, width: Int, height: Int, s: Double, left: Double, air: FromAir?) {
   var room = ceil((strip.until - strip.from) * height * 1.1).toInt() + 2
   strip.make(room)
   val cell = Cell()
@@ -445,7 +474,7 @@ private fun piecesOf(m: Panorama, strip: Strip, tops: List<FloatArray>, width: I
         val km = 0.04 * exp(cell.read(fd) / 25)
         val water = cell.read(fWater) / Full.WATER
         val z = cell.read(fz) * p.zStep
-        val haze = byte(1 - exp(-max(0.0, km - 0.8) / 14))
+        val haze = byte(if (air != null) 0.98 * (1 - exp(-max(0.0, km * 1000 - 250) / air.reach)) else 1 - exp(-max(0.0, km - 0.8) / 14))
         val far = byte(soft(1.5, 7.0, km))
         val high = min(255.0, z / 16).toInt().toByte()
         val low = (z % 16 * 15.9).toInt().toByte()
@@ -471,10 +500,13 @@ private fun piecesOf(m: Panorama, strip: Strip, tops: List<FloatArray>, width: I
           val town = soft(0.35, 0.65, streets) * 0.92 * (1 - rock)
           var needle = 0.0
           var wood = 0.0
-          if (forest > 0.1) {
+          val crags = air != null && air.crags > 0
+          // The beds of a cliff lie flat, a little wavy.
+          if (crags && rock > 0.05) needle = 0.5 * (0.62 * flow(across * 0.035 + 5, up * 0.3 + 0.7 * flow(across * 0.021, up * 0.03)) + 0.38 * flow(across * 0.24 + 2, up * 0.13))
+          if (forest > 0.1 && !(crags && rock > 0.5)) {
             needle = (grain(across * 0.9, up * 0.55) - 0.5) * soft(0.4, 1.0, km)
             // Close by, the trees stand one by one and their own shade is drawn: the ground under them is only a little darker.
-            wood = soft(0.35, 0.6, forest + needle * 0.3) * lerp(0.6, 1.0, soft(0.2, 0.8, km))
+            wood = soft(0.35, 0.6, forest + needle * 0.3) * if (air != null) 1.0 else lerp(0.6, 1.0, soft(0.2, 0.8, km))
           }
           at[strip.count++] = pixel
           of[o + A] = byte(cell.read(fa) / Full.LIGHT)
@@ -513,6 +545,15 @@ private fun piecesOf(m: Panorama, strip: Strip, tops: List<FloatArray>, width: I
           of[o + POND] = if (m.sea) 0 else 255.toByte()
           if (!m.sea) {
             of[o + COVER] = byte(cover * soft(0.35, 0.65, water))
+            if (air == null) continue
+            val over = max(20.0, m.eyeM - z)
+            val away = over / max(0.0008, tan(-up / m.pxPerDeg * 0.0174533))
+            val (chop, swell) = ripples((across - m.width / 2) / 57.3 / m.pxPerDeg * away, away, over * 13, away * 13 / 57.3 / m.pxPerDeg)
+            val both = 0.8 * (0.5 * swell + 0.5 * chop) * (1 - 0.8 * soft(5.0, 22.0, away / over))
+            of[o + SEA1] = byte(0.25 + 0.6 * soft(0.2, 6.0, km))
+            of[o + DARK] = byte(both)
+            of[o + PALE] = byte(-both)
+            of[o + GLITTER] = byte(0.75 * (soft(0.02, 0.3, chop + 0.5 * swell) * 1.1 + 0.18))
             continue
           }
           of[o + COVER] = byte(if (wet < 0.99) cover * wet else cover)
@@ -523,16 +564,9 @@ private fun piecesOf(m: Panorama, strip: Strip, tops: List<FloatArray>, width: I
           val away = ((tilt - sqrt(max(0.0, tilt * tilt - 2 * m.eyeM / EARTH))) * EARTH).let { min(40000.0, if (it == 0.0) 40000.0 else it) }
           val line = 55 * ln(away / 40)
           val east = (across - m.width / 2) / 57.3 / m.pxPerDeg * away
-          val size = log2(away * 16 / 57.3 / m.pxPerDeg)
-          val l0 = floor(size)
-          val lf = size - l0
-          // Beyond this distance a wave as long as it is wide would be thinner than two points: it is drawn longer and longer.
-          val long = m.eyeM * 16 / 1.5
-          val deep = if (away < long) away else long * (1 + ln(away / long))
-          val chop = lerp(wavelet(east, deep, l0, l0 * 7), wavelet(east, deep, l0 + 1, l0 * 7 + 7), lf) * 0.5
-          val swell = lerp(wavelet(east, deep, l0 + 2, l0 * 5), wavelet(east, deep, l0 + 3, l0 * 5 + 5), lf) * 0.5
+          val (chop, swell) = ripples(east, away, m.eyeM * 16, away * 16 / 57.3 / m.pxPerDeg)
           val depth = out * (1 + 0.3 * flow(across * 0.012 + 3, line * 0.16))
-          val both = 0.5 * swell + 0.5 * chop
+          val both = (0.5 * swell + 0.5 * chop) * if (air == null) 1.0 else 1 - 0.8 * soft(5.0, 22.0, away / m.eyeM)
           of[o + SEA1] = byte(soft(6.0, 90.0, depth))
           of[o + SEA2] = byte(soft(70.0, 420.0, depth))
           of[o + SEA3] = byte(0.75 * soft(1.0, 22.0, km))
@@ -545,6 +579,19 @@ private fun piecesOf(m: Panorama, strip: Strip, tops: List<FloatArray>, width: I
       }
     }
   }
+}
+
+/** The small waves then the large ones, -0.5 to 0.5, at a point [east] and [away] (m) of the eye, where a small one is [wide] metres; [reach]: what the eye sees them from, in waves. */
+private fun ripples(east: Double, away: Double, reach: Double, wide: Double): Pair<Double, Double> {
+  val size = log2(wide)
+  val l0 = floor(size)
+  val lf = size - l0
+  // Beyond this distance a wave as long as it is wide would be thinner than two points: it is drawn longer and longer.
+  val long = reach / 1.5
+  val deep = if (away < long) away else long * (1 + ln(away / long))
+  val chop = lerp(wavelet(east, deep, l0, l0 * 7), wavelet(east, deep, l0 + 1, l0 * 7 + 7), lf) * 0.5
+  val swell = lerp(wavelet(east, deep, l0 + 2, l0 * 5), wavelet(east, deep, l0 + 3, l0 * 5 + 5), lf) * 0.5
+  return chop to swell
 }
 
 private fun wavelet(east: Double, out: Double, l: Double, n: Double): Double = 2.0.pow(l).let { flow(east / it + n, out / (it * 1.5) + n * 3) }

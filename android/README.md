@@ -225,6 +225,12 @@ The user chooses the places and their spots; two home screen widgets show one of
   all is drawn on the phone's canvas (`TownMarks.kt`), for the season of the date, under the sun, the moon and the weather of the place, with snow on the ground when
   `SceneAsk.snowFromM` is given. They look south and hold the whole way of the sun. `DrawnTowns.at` chooses by the people who live around, without asking a server anything: the towns are
   in `assets/scene/towns.bin`, written from the site's `data/places.tsv.gz` by `tools/town_list_asset.py`. The site does not have them.
+- The places seen from the air (`AerialPlaces.kt`, `ui/scene/aerial/`): the old harbour of Honfleur, the old town of Bonifacio and the palace of Versailles,
+  over the Accueil of a place within 4 km, before any beach. Their files (`assets/scene/aerial/`, 0.4 MB) are of the sort of the real places, with what was modelled by hand over
+  what the IGN measured, and are read by the same code; the ground is painted by the same too, seen from higher (`FromAir`). The houses, the trees, what the water gives back, the people,
+  the boats, the fountains and the birds are theirs. Snow lies on all that looks up as soon as it falls there. People are always on their way there, so these are drawn
+  thirty times a second, as the rain is (`DrawnPlace.lively`). The ground and the water are checked against the figures of the engine the places were made with (`aerial_places.json`,
+  `AerialReferenceTest.kt`); the strokes are not. The site does not have them. Another one is its file, and its style and its line in `AerialPlaces.kt`.
 - The sea in Plages: the waves and the tide are shown at a beach on the open sea only (`exposure` of `GET /v1/beaches`, France);
   sheltered, not known or by a lake, a beach has its weather alone, and « Autour » follows the nearest beach by the sea. Where the
   answer does not judge a beach by the sea (an older API, another country), its sea is shown as before.
