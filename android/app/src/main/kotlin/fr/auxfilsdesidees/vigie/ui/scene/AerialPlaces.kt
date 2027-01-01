@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.ui.scene.aerial.AerialStage
 import fr.auxfilsdesidees.vigie.ui.scene.aerial.AerialStyle
 import fr.auxfilsdesidees.vigie.ui.scene.aerial.Buildings
@@ -26,6 +27,10 @@ internal object AerialPlaces {
       AerialPlace("bonifacio", "La vieille ville de Bonifacio", "The old town of Bonifacio", Where(41.387, 9.159), sea = true, BONIFACIO),
       AerialPlace("versailles", "Le château de Versailles", "The palace of Versailles", Where(48.805, 2.12), sea = false, VERSAILLES),
     )
+
+  /** Whose what is seen there is. */
+  val credit: String
+    get() = Lang.pick("Relief, bâtiments et arbres : IGN. Monuments modelés à la main.", "Relief, buildings and trees: IGN. Monuments modelled by hand.")
 
   /** A town is its own picture up to here (km). */
   private const val KM = 4.0

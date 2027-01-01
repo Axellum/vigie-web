@@ -19,6 +19,7 @@ import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.MountainSection
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaScene
+import fr.auxfilsdesidees.vigie.ui.scene.aerial.AerialStage
 import fr.auxfilsdesidees.vigie.ui.scene.place.PLACES
 import fr.auxfilsdesidees.vigie.ui.scene.place.PlaceStage
 import kotlin.math.abs
@@ -66,7 +67,13 @@ internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<
 
 /** The view of a real place chosen for another one, which gives it its sky. */
 internal data class PlaceElsewhere(val of: DrawnPlace, val lat: Double, val lon: Double) : DrawnPlace(of.file, of.subject, of.subject) {
-  override fun stage(file: ByteArray): Stage = PlaceStage(PLACES.getValue(this.file), file, lat, lon)
+  override val asset: String?
+    get() = of.asset
+
+  override val lively: Boolean
+    get() = of.lively
+
+  override fun stage(file: ByteArray): Stage = if (of is AerialPlace) AerialStage(of.style, file, lat, lon) else PlaceStage(PLACES.getValue(this.file), file, lat, lon)
 }
 
 /**
@@ -659,7 +666,7 @@ internal object DrawnScenes {
       is DrawnMountain,
       is DrawnBeach -> relief
       is PlaceElsewhere -> PictureCatalog.of(place.file)?.credit ?: relief
-      is AerialPlace -> Lang.pick("Relief, bâtiments et arbres : IGN. Monuments modelés à la main.", "Relief, buildings and trees: IGN. Monuments modelled by hand.")
+      is AerialPlace -> AerialPlaces.credit
       is MountainOfKind ->
         if (place.itself) relief else Lang.pick("Illustration : une autre montagne, pas celle-ci", "Illustration: another mountain, not this one") + " · " + relief
       is BeachOfKind -> if (place.itself) relief else Lang.pick("Illustration : une autre plage, pas celle-ci", "Illustration: another beach, not this one") + " · " + relief
