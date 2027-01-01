@@ -698,6 +698,6 @@ one of the drawings of the app ([`PictureCatalog.kt`](app/src/main/kotlin/fr/aux
 weather of the place, or a photo. Only the picture changes: the numbers, the answer and the sea stay those of the place. The choice is in the settings of
 the phone, not in the account.
 
-- A new drawing needs its line in the catalogue and its small picture, 320 x 200, in `assets/scene/thumb/<file>.webp`, as has a view from the air, which « Automatique » shows; a test counts them.
+- A new drawing needs its line in the catalogue and its small picture, 320 x 200, in `assets/scene/thumb/<file>.webp`; a test counts them.
 - A photo comes from Android's own picker, so the app asks for no permission. A cut and smaller copy, without the data of the original, is in
   `noBackupFilesDir/place-photos`; it goes with its place. Where it is missing (a phone restored from a backup), the place has its own landscape again.

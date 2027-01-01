@@ -91,15 +91,23 @@ internal object MountainKinds {
   fun altitudeOn(place: MountainOfKind, footM: Int?, topM: Int?, fromM: Double): Double? =
     if (!place.itself) altitudeOn(place.kind, footM, topM, fromM) else if (footM != null && fromM <= footM) 0.0 else fromM
 
+  /** The snow of a town chosen for a ski area: everywhere when the foot of the area has some, else nowhere. */
+  private fun white(footM: Int?, fromM: Double): Double? = 0.0.takeIf { footM != null && fromM <= footM }
+
   /** What a drawing is asked, its altitudes those of [place]: the snow on the ground, and that which falls on the summits alone. */
   fun onto(place: DrawnPlace, footM: Int?, topM: Int?, ask: SceneAsk): SceneAsk {
     fun on(fromM: Double): Double? =
       when (place) {
         is MountainOfKind -> altitudeOn(place, footM, topM, fromM)
         // The mountain of another area chosen for this one: as far over its village as it is over the foot of the area.
-        is PlaceElsewhere -> (place.of as? DrawnMountain)?.let { m -> footM?.let { if (fromM <= it) 0.0 else m.villageM + fromM - it } }
+        is PlaceElsewhere ->
+          when (val of = place.of) {
+            is DrawnMountain -> footM?.let { if (fromM <= it) 0.0 else of.villageM + fromM - it }
+            is AerialPlace -> white(footM, fromM)
+            else -> null
+          }
         // A town is white or is not: when the foot of the area is.
-        is DrawnTown -> 0.0.takeIf { footM != null && fromM <= footM }
+        is DrawnTown -> white(footM, fromM)
         // A beach chosen for a ski area stays a beach.
         is BeachOfKind -> null
         else -> fromM
