@@ -107,7 +107,6 @@ import fr.auxfilsdesidees.vigie.ui.board.TilesView
 import fr.auxfilsdesidees.vigie.ui.board.fs
 import fr.auxfilsdesidees.vigie.ui.board.nearbyTone
 import fr.auxfilsdesidees.vigie.ui.board.parts
-import fr.auxfilsdesidees.vigie.ui.scene.DrawnMountain
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.MountainOfRuns
 import fr.auxfilsdesidees.vigie.ui.scene.Room
@@ -145,9 +144,8 @@ internal object RunsPages {
 @Composable
 internal fun RunsPage(
   size: CoverSize,
-  drawn: DrawnMountain,
+  place: MountainOfRuns,
   map: RunsMap,
-  name: String,
   onFailed: () -> Unit,
   area: SkiArea,
   footM: Int,
@@ -167,7 +165,6 @@ internal fun RunsPage(
   val pal = BoardPalette.current
   val top = reads.top
   val off = top.utcOffsetS
-  val place = remember(name, drawn) { MountainOfRuns(name, drawn) }
   val hours = remember(top, foot, now) { RunsWords.hours(top, foot, now) }
   val offered = remember(hours, now) { RunsPages.offered(hours, now) }
 
@@ -192,7 +189,7 @@ internal fun RunsPage(
   val danger = reads.bulletin?.takeIf { MountainSection.bulletinUntil(it, h.ts, now, off) == null }?.let { NearbyBoard.areaLevel(area, it) }
 
   val fromM = DrawnScenes.snowFromM(snow, reads.snowBelow)
-  val ask = if (reads.snowWaiting) null else SceneAsk(DrawnScenes.instant(h.ts, now), off, DrawnScenes.mountainWeather(foot, h, true, footM, topM, drawn.villageM, now), snowFromM = fromM)
+  val ask = if (reads.snowWaiting) null else SceneAsk(DrawnScenes.instant(h.ts, now), off, DrawnScenes.mountainWeather(foot, h, true, footM, topM, place.villageM, now), snowFromM = fromM)
 
   val scope = rememberCoroutineScope()
   val state = remember(area.id) { RunsState(scope) }
@@ -240,7 +237,6 @@ internal fun RunsPage(
       Box(Modifier.onGloballyPositioned { pictureTop = it.positionInRoot().y }) {
         RunsMapView(
           place,
-          name,
           map,
           state,
           made,

@@ -128,9 +128,9 @@ object SeaScene {
   /**
    * The time between the starts of two frames of the scene, in ms: about 15 a second for the swell, the clouds and the grass,
    * which move slowly; about 30 a second under rain, whose drops fall 620 units a second, 41 a frame at 15 a second for drops
-   * 18 high, which would jump.
+   * 18 high, which would jump, and over a place where people and boats go by ([lively]).
    */
-  fun frameMs(rainMm: Double): Long = if (rainMm >= 0.1) 33L else 66L
+  fun frameMs(rainMm: Double, lively: Boolean = false): Long = if (rainMm >= 0.1 || lively) 33L else 66L
 
   /**
    * How far ahead of its time the wait for the next frame ends, in ms: half a frame of a 60 Hz screen. A frame starts at the

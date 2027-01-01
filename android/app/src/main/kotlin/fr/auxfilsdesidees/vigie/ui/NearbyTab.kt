@@ -27,7 +27,6 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceAsks
 import fr.auxfilsdesidees.vigie.data.PlaceParser
 import fr.auxfilsdesidees.vigie.data.PointNow
-import fr.auxfilsdesidees.vigie.data.RunsParser
 import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
@@ -46,9 +45,9 @@ import fr.auxfilsdesidees.vigie.ui.runs.RunsPage
 import fr.auxfilsdesidees.vigie.ui.runs.RunsPages
 import fr.auxfilsdesidees.vigie.ui.runs.rememberRuns
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
-import fr.auxfilsdesidees.vigie.ui.scene.DrawnMountain
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.MountainKinds
+import fr.auxfilsdesidees.vigie.ui.scene.RunsMountains
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 import fr.auxfilsdesidees.vigie.ui.scene.rememberDrawn
 
@@ -248,16 +247,16 @@ private fun SkiPage(
           val footM = a.footM
           val topM = a.topM
           // An area whose runs the app has shows them on its mountain, while there is snow to ski on.
-          val runs = rememberRuns(a.id)
+          val withItsRuns = RunsMountains.of(a.id)
+          val runs = rememberRuns(withItsRuns)
           var runsFailed by remember(a.id) { mutableStateOf(false) }
-          val withRuns = !runsFailed && drawn is DrawnMountain && RunsPages.fits(size) && RunsPages.snowy(snow, now, top?.utcOffsetS ?: 0)
+          val withRuns = !runsFailed && withItsRuns != null && RunsPages.fits(size) && RunsPages.snowy(snow, now, top?.utcOffsetS ?: 0)
           val map = runs.map
           if (withRuns && map != null && foot != null && top != null && footM != null && topM != null && MountainSection.draws(hours, footM, topM)) {
             RunsPage(
               size,
-              drawn,
+              withItsRuns,
               map,
-              name = RunsParser.AREAS.getValue(a.id),
               onFailed = { runsFailed = true },
               area = a,
               footM = footM,

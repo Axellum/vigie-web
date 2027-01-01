@@ -1,0 +1,1 @@
+- Android app: in « Sorties », the card of a followed place that is at the sea names its beach, and opens the page of that same beach.

@@ -19,6 +19,7 @@ import fr.auxfilsdesidees.vigie.data.Run
 import fr.auxfilsdesidees.vigie.data.RunView
 import fr.auxfilsdesidees.vigie.data.RunsMap
 import fr.auxfilsdesidees.vigie.data.RunsParser
+import fr.auxfilsdesidees.vigie.ui.scene.MountainOfRuns
 import fr.auxfilsdesidees.vigie.ui.scene.MountainSide
 import fr.auxfilsdesidees.vigie.ui.scene.Opened
 import fr.auxfilsdesidees.vigie.ui.scene.SceneAsk
@@ -36,11 +37,11 @@ internal class RunsRead(val map: RunsMap?, val waiting: Boolean)
 
 private var kept: RunsMap? = null
 
-/** The runs the app has for [area], read once. */
+/** The runs of [mountain], read once. */
 @Composable
-internal fun rememberRuns(area: String): RunsRead {
+internal fun rememberRuns(mountain: MountainOfRuns?): RunsRead {
   val context = LocalContext.current.applicationContext
-  val name = RunsParser.AREAS[area] ?: return NO_RUNS
+  val (name, area) = mountain?.let { it.name to it.area } ?: return NO_RUNS
   val read by
     produceState(kept?.takeIf { it.area == area }?.let { RunsRead(it, false) } ?: RunsRead(null, true), area) {
       if (value.map?.area == area) return@produceState
@@ -62,7 +63,7 @@ internal fun rememberRuns(area: String): RunsRead {
 private val NO_RUNS = RunsRead(null, false)
 
 /** The sides of a mountain, painted when they are wanted: the land of the one on show is kept open, its next hour comes sooner. */
-internal class SidePictures(private val context: Context, private val name: String) {
+internal class SidePictures(private val context: Context, private val of: MountainOfRuns) {
   private val one = Mutex()
   private var open: Pair<String, Opened<MountainSide>>? = null
   private val painted = LruCache<Pair<String, SceneAsk>, ImageBitmap>(6)
@@ -74,7 +75,7 @@ internal class SidePictures(private val context: Context, private val name: Stri
     one.withLock {
       painted[side to ask]
         ?: try {
-          val land = open?.takeIf { it.first == side }?.second ?: Opened({ MountainSide(context, name, side) }, MountainSide::close).also {
+          val land = open?.takeIf { it.first == side }?.second ?: Opened({ MountainSide(context, of, side) }, MountainSide::close).also {
             letGo()
             it.keep(true)
             open = side to it
@@ -83,10 +84,10 @@ internal class SidePictures(private val context: Context, private val name: Stri
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
-          Log.w("Runs", "$name-$side: not drawn", e)
+          Log.w("Runs", "${of.name}-$side: not drawn", e)
           null
         } catch (e: OutOfMemoryError) {
-          Log.w("Runs", "$name-$side: not drawn", e)
+          Log.w("Runs", "${of.name}-$side: not drawn", e)
           null
         }
     }

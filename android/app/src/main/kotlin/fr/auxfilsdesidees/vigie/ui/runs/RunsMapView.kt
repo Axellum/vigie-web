@@ -60,7 +60,7 @@ import fr.auxfilsdesidees.vigie.data.RunsAdvice
 import fr.auxfilsdesidees.vigie.data.RunsMap
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.fs
-import fr.auxfilsdesidees.vigie.ui.scene.DrawnMountain
+import fr.auxfilsdesidees.vigie.ui.scene.MountainOfRuns
 import fr.auxfilsdesidees.vigie.ui.scene.Room
 import fr.auxfilsdesidees.vigie.ui.scene.SIDE_WIDTH
 import fr.auxfilsdesidees.vigie.ui.scene.SceneAsk
@@ -113,8 +113,7 @@ private class RunsInks(paths: Map<Run, Path>, links: List<Pair<RunColour, Path>>
  */
 @Composable
 internal fun RunsMapView(
-  place: DrawnMountain,
-  name: String,
+  place: MountainOfRuns,
   map: RunsMap,
   state: RunsState,
   framing: RunsFraming,
@@ -129,13 +128,13 @@ internal fun RunsMapView(
 ) {
   val context = LocalContext.current.applicationContext
   val density = LocalDensity.current.density
-  val sides = remember(name) { SidePictures(context, name) }
+  val sides = remember(place) { SidePictures(context, place) }
   val side = state.side
   val wanted = side ?: state.pressed
 
   // The side on show is painted for a new hour before the whole mountain behind it, and both change together: the eye is on it.
-  var painted by remember(name) { mutableStateOf(ask) }
-  var come by remember(name) { mutableStateOf<Triple<RunView, SceneAsk, ImageBitmap>?>(null) }
+  var painted by remember(place) { mutableStateOf(ask) }
+  var come by remember(place) { mutableStateOf<Triple<RunView, SceneAsk, ImageBitmap>?>(null) }
   LaunchedEffect(wanted, ask, shown) {
     if (ask == null) return@LaunchedEffect
     if (wanted != null && shown) {
@@ -149,9 +148,9 @@ internal fun RunsMapView(
     onDispose { sides.letGo() }
   }
   // The side just left stays under the one that comes, until it is all there.
-  var under by remember(name) { mutableStateOf<Pair<RunView, ImageBitmap>?>(null) }
-  var over by remember(name) { mutableStateOf<Pair<RunView, ImageBitmap>?>(null) }
-  val fade = remember(name) { Animatable(1f) }
+  var under by remember(place) { mutableStateOf<Pair<RunView, ImageBitmap>?>(null) }
+  var over by remember(place) { mutableStateOf<Pair<RunView, ImageBitmap>?>(null) }
+  val fade = remember(place) { Animatable(1f) }
   LaunchedEffect(come, side) {
     val (of, _, picture) = come ?: return@LaunchedEffect
     if (side != null && of != side) return@LaunchedEffect

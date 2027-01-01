@@ -15,12 +15,29 @@ import fr.auxfilsdesidees.vigie.ui.scene.place.readPanorama
 import java.util.zip.GZIPInputStream
 import kotlin.math.roundToInt
 
-/** A whole mountain with the runs of its area, seen from higher up than from its village ([of]: the same mountain from there). */
-internal class MountainOfRuns(val name: String, of: DrawnMountain) : DrawnMountain("runs-$name", "Les pistes", "The runs", of.areas, of.villageM, of.depths) {
+/**
+ * The whole mountain of a ski area with its runs, seen from higher up than from its village. [name]: that of its files in `assets/scene/runs/`; [area]: the id of
+ * the area; [style]: the place whose houses, trees and grass it has, its own where the app draws it from its village too.
+ */
+internal class MountainOfRuns(val name: String, val area: String, villageM: Int, val style: String = name) : DrawnMountain("runs-$name", "Les pistes", "The runs", listOf(area), villageM) {
   override val asset: String
     get() = "scene/runs/$name.bin"
 
-  override fun stage(file: ByteArray): Stage = PlaceStage(PLACES.getValue(name), file)
+  override fun stage(file: ByteArray): Stage = PlaceStage(PLACES.getValue(style), file)
+}
+
+/** The ski areas whose runs the app draws. */
+internal object RunsMountains {
+  val ALL =
+    listOf(
+      MountainOfRuns("la-clusaz", "ski-la-clusaz-74f9", 1040),
+      MountainOfRuns("avoriaz", "ski-avoriaz-b83a", 1800),
+      MountainOfRuns("val-thorens", "ski-val-thorens-c7bc", 2300),
+      MountainOfRuns("megeve", "ski-megeve-saint-gervais-6333", 1105),
+      MountainOfRuns("alpe-d-huez", "ski-alpe-d-huez-grand-domaine-fd9f", 1860),
+    )
+
+  fun of(areaId: String): MountainOfRuns? = ALL.find { it.area == areaId }
 }
 
 /** How wide a side of the mountain is painted, in the points of its own drawing, [HEIGHT] high: what a phone shows of it and some more on each side. */
@@ -30,8 +47,8 @@ internal const val SIDE_WIDTH = 560.0
 private const val SIDE_FADE = 26f
 
 /** A side of a mountain with runs, open to be painted hour after hour: only its colours change, its land (some 20 MB) is kept. */
-internal class MountainSide(context: Context, name: String, side: String) {
-  private val place = OpenPlace(PLACES.getValue(name), readPanorama(GZIPInputStream(context.assets.open("scene/runs/$name-$side.bin")).use { it.readBytes() }))
+internal class MountainSide(context: Context, of: MountainOfRuns, side: String) {
+  private val place = OpenPlace(PLACES.getValue(of.style), readPanorama(GZIPInputStream(context.assets.open("scene/runs/${of.name}-$side.bin")).use { it.readBytes() }))
 
   /** Without a sky: that of the whole mountain is behind it. [ratio]: pixels in a point. Long: never on the thread of the screen. */
   fun paint(ask: SceneAsk, ratio: Double): ImageBitmap {

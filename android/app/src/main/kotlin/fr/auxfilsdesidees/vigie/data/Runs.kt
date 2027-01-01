@@ -92,9 +92,6 @@ internal class RunsMap(val area: String, val views: List<RunView>, val runs: Lis
 }
 
 internal object RunsParser {
-  /** The areas whose runs the app draws: the id of the area, then the name of its files in `assets/scene/runs/`. */
-  val AREAS = mapOf("ski-la-clusaz-74f9" to "la-clusaz")
-
   /** The points of the lines are written as what each adds to the one before it, in twentieths. */
   private const val STEP = 20f
 
