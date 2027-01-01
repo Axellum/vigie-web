@@ -1052,7 +1052,7 @@ class HomeViewModel(
 
   private val _sea = MutableStateFlow(false)
 
-  /** A notification of a slot or of the snow was touched: the tabs show the fourth tab (Mer, Pistes), once. */
+  /** A notification of a slot or of the snow was touched: the tabs show « Sorties » (Mer, Pistes), once. */
   val seaAsked: StateFlow<Boolean> = _sea.asStateFlow()
 
   fun askSea() {

@@ -22,7 +22,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /*
- * What is around a place, for the fourth tab: the beaches (`/v1/beaches`, « Mer ») and the ski areas (`/v1/ski/areas`,
+ * What is around a place, for « Sorties »: the beaches (`/v1/beaches`, « Mer ») and the ski areas (`/v1/ski/areas`,
  * « Pistes »), the avalanche bulletin of an area (`/v1/avalanches`), and the tide and the bathing water of a beach kept
  * (`/v1/tides`, `/v1/sea/places`). The catalogues are OpenStreetMap's and the IGN's, merged by Vigie: a beach listed is not a
  * statement that it is monitored or safe, an area listed not one that it is open.
@@ -143,7 +143,7 @@ data class BeachTide(
   val extremes: List<TideExtreme> = emptyList(),
 )
 
-/** Reads the answers of the fourth tab, as tolerant as [VigieParser]: a missing field becomes null, never a guess. */
+/** Reads the answers of « Sorties », as tolerant as [VigieParser]: a missing field becomes null, never a guess. */
 object NearbyParser {
   /** The ids of the ski areas begin so (« ski-avoriaz-b83a »); the beaches kept with them have none of it. */
   private const val AREA = "ski-"
@@ -369,7 +369,7 @@ object NearbyParser {
 data class Stamped(val text: String, val readUtc: Long)
 
 /**
- * Reads what the fourth tab shows and keeps each answer on the phone ([shelf]), to show it at once and without network.
+ * Reads what « Sorties » shows and keeps each answer on the phone ([shelf]), to show it at once and without network.
  * Every read of `/v1/point` (the place with its sea, a beach, the top and the foot of an area) waits for its turn at [gate],
  * its own share of the ten a minute the public server allows: four, so that the Accueil, the Mer tab and the map keep theirs.
  * The top and the foot of an area are one read of `/v1/points` at their heights, one turn ([readHeights]); from a server

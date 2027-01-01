@@ -72,7 +72,14 @@ class NearbyBoardTest {
     )
 
   @Test
-  fun `the fourth tab is Mer where spots are followed, else Plages by the sea, Pistes near an area, none elsewhere`() {
+  fun `a place has the sea and the mountain when both are near`() {
+    assertEquals(listOf(NearbyBoard.Fourth.Sea, NearbyBoard.Fourth.Ski), NearbyBoard.around(true, null, listOf(area(1.0))))
+    assertEquals(listOf(NearbyBoard.Fourth.Beaches, NearbyBoard.Fourth.Ski), NearbyBoard.around(false, listOf(beach(2.9)), listOf(area(14.0))))
+    assertEquals(emptyList<NearbyBoard.Fourth>(), NearbyBoard.around(false, listOf(beach(3.5)), listOf(area(15.5))))
+  }
+
+  @Test
+  fun `the first page of a place is Mer where spots are followed, else the beaches by the sea, Pistes near an area, none elsewhere`() {
     assertEquals(NearbyBoard.Fourth.Sea, NearbyBoard.fourth(true, listOf(beach(0.5)), listOf(area(1.0))))
     assertEquals(NearbyBoard.Fourth.Beaches, NearbyBoard.fourth(false, listOf(beach(2.9)), listOf(area(1.0))))
     // A beach by a lake, or a sea beach farther than 3 km, does not put the beaches in it.

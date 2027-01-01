@@ -33,6 +33,17 @@ enum class AppPage(val key: String) {
   }
 }
 
+/** What « Sorties » is made of: the beach, the ski area, the saved trips; each can be taken off the page. */
+enum class Outing(val key: String) {
+  Sea("sea"),
+  Mountain("mountain"),
+  Trips("trips");
+
+  companion object {
+    fun of(key: String?): Outing? = entries.firstOrNull { it.key == key }
+  }
+}
+
 /** The drawings of the weather icons: the card's `icon_style`. */
 enum class IconStyle(val key: String) {
   Meridien("meridien"),
@@ -121,6 +132,7 @@ enum class HeightUnit(val key: String, val label: String) {
  * [text], the [room] around the blocks, [still] when nothing moves by itself; the units of the [wind], of the temperatures ([temp]) and
  * of the sea ([height]); both off until they are asked for (the author, 30/12/2026): [detailsFull], whether the Détails keep all their blocks at a
  * calm place, and [seaTable], whether the Mer page has the table of its hours.
+ * [outingsOff]: what was taken off « Sorties » ([Outing]).
  * [iconCertainty], on trial and off: whether an icon of a day that is not sure ([Unsure]) says so.
  */
 data class AppSettings(
@@ -141,6 +153,7 @@ data class AppSettings(
   val detailsFull: Boolean = false,
   val seaTable: Boolean = false,
   val iconCertainty: Boolean = false,
+  val outingsOff: Set<Outing> = emptySet(),
 ) {
   fun shows(page: AppPage): Boolean = page !in hidden
 
@@ -148,6 +161,10 @@ data class AppSettings(
   fun show(page: AppPage, on: Boolean): AppSettings =
     if (page == AppPage.Home) this
     else copy(hidden = if (on) hidden - page else hidden + page, start = if (!on && start == page) AppPage.Home else start)
+
+  fun shows(outing: Outing): Boolean = outing !in outingsOff
+
+  fun show(outing: Outing, on: Boolean): AppSettings = copy(outingsOff = if (on) outingsOff - outing else outingsOff + outing)
 
   /** The pages of the bar where [has] says which the place has; the page [shown] is there even hidden (a notification opened it). */
   fun bar(shown: AppPage?, has: (AppPage) -> Boolean): List<AppPage> = order.filter { (it !in hidden || it == shown) && has(it) }
@@ -189,6 +206,7 @@ data class AppSettings(
           if (s.detailsFull) put("details_full", true)
           if (s.seaTable) put("sea_table", true)
           if (s.iconCertainty) put("icon_certainty", true)
+          if (s.outingsOff.isNotEmpty()) put("outings_off", buildJsonArray { Outing.entries.filter { it in s.outingsOff }.forEach { add(JsonPrimitive(it.key)) } })
         }
         .toString()
 
@@ -217,6 +235,7 @@ data class AppSettings(
         detailsFull = (o["details_full"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.detailsFull,
         seaTable = (o["sea_table"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.seaTable,
         iconCertainty = (o["icon_certainty"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.iconCertainty,
+        outingsOff = (o["outings_off"] as? JsonArray)?.mapNotNull { Outing.of((it as? JsonPrimitive)?.contentOrNull) }.orEmpty().toSet(),
       )
     }
   }

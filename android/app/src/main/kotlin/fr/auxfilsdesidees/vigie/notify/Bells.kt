@@ -305,7 +305,7 @@ object Bells {
 
   /**
    * The place whose Pistes tab shows the ski area [id] of a snow alert: the nearest followed place that follows no spot, within
-   * [withinKm] of the area (`NearbyBoard.SKI_KM`, what makes its fourth tab « Pistes »); null when none is, or the area has no
+   * [withinKm] of the area (`NearbyBoard.SKI_KM`, what gives it its « Pistes » page); null when none is, or the area has no
    * alert.
    */
   fun snowPlaceOf(choices: Choices, id: String, withinKm: Double): FollowedPlace? {

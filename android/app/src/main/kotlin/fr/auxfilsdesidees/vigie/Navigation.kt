@@ -333,6 +333,11 @@ fun MainNavigation(
                 backStack.add(MapPage)
                 seaMap.openSavedRoute(saved, dir, leavesUtc = leavesUtc)
               },
+              onNewRoute = {
+                seaMap.clearRoute()
+                seaMap.setRouteMode(true)
+                if (backStack.lastOrNull() == Main) backStack.add(MapPage)
+              },
               onSpot = {
                 seaMap.setRouteMode(false)
                 seaMap.choose(MapActivity.Surf)

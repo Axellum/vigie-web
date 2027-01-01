@@ -169,7 +169,14 @@ private fun FarBeaches(place: FollowedPlace, choices: Choices, nearby: NearbyVie
   val look by store.look.collectAsStateWithLifecycle()
   val layouts by store.layouts.collectAsStateWithLifecycle()
   if (!look.showsSomewhere(HomeBlock.Go, layouts)) return
-  val offered = lookAt(place).shows(HomeBlock.Go)
+  FarRows(place, choices, nearby, offered = lookAt(place).shows(HomeBlock.Go))
+}
+
+/** The switches of the beaches and ski areas followed far from [place]: the same choice for the Accueil and for « Sorties », which has it at its foot. */
+@Composable
+internal fun FarRows(place: FollowedPlace, choices: Choices, nearby: NearbyReads, offered: Boolean) {
+  val store = HomeLookStore.of(LocalContext.current)
+  val look by store.look.collectAsStateWithLifecycle()
   val followed = followedBeaches(place, choices, nearby, anywhere = true)
   // One that was kept when the page opened stays on the list once taken back, to be kept again.
   val opened = remember { look.farBeaches }

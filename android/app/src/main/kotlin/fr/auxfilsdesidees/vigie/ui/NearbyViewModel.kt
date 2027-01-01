@@ -21,7 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
 
 /**
- * One read of the fourth tab: its value once read ([value], parsed), when it was read, whether it is being read, whether the
+ * One read of « Sorties »: its value once read ([value], parsed), when it was read, whether it is being read, whether the
  * last read failed (the copy then stays). [value] stays null when the answer holds nothing to show (no bulletin here).
  */
 data class NearbyRead(val value: Any? = null, val readUtc: Long = 0, val reading: Boolean = false, val failed: Boolean = false, val known: Boolean = false)

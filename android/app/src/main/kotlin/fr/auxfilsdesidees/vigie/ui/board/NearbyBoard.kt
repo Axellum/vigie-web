@@ -25,32 +25,33 @@ import kotlin.math.roundToInt
 object NearbyBoard {
   private const val NBSP = ' '
 
-  // ------------------------------------------------------------------------------------------------------ the fourth tab
+  // ------------------------------------------------------------------------------------------------------ the pages around
 
-  /** What the fourth tab is at a place: the followed spots or else the beaches around (« Mer » both), or the ski areas (« Pistes »). */
+  /** A page « Sorties » opens at a place: the followed spots or else the beaches around (« Mer » both), or the ski areas (« Pistes »). */
   enum class Fourth {
     Sea,
     Beaches,
     Ski,
   }
 
-  /** A sea beach this close makes the tab « Mer » without a followed spot. */
+  /** A sea beach this close gives the place its « Mer » page without a followed spot. */
   const val BEACH_KM = 3.0
 
-  /** A ski area this close makes it « Pistes ». */
+  /** A ski area this close gives it its « Pistes » page. */
   const val SKI_KM = 15.0
 
   /**
-   * The spots wherever some are followed (the author's choice: they stay where they are); else the beaches by the sea, « Pistes »
-   * near a ski area; null elsewhere, where the tab would have nothing to show. A catalogue not read yet counts as empty.
+   * The pages of a place, the sea first: the spots wherever some are followed (the author's choice: they stay where they are), else the
+   * beaches by the sea; then « Pistes » near a ski area. None far from both. A catalogue not read yet counts as empty.
    */
-  fun fourth(followsSpots: Boolean, beaches: List<NearBeach>?, areas: List<SkiArea>?): Fourth? =
-    when {
-      followsSpots -> Fourth.Sea
-      beaches.orEmpty().any { it.sea && it.distanceKm <= BEACH_KM } -> Fourth.Beaches
-      areas.orEmpty().any { it.distanceKm <= SKI_KM } -> Fourth.Ski
-      else -> null
-    }
+  fun around(followsSpots: Boolean, beaches: List<NearBeach>?, areas: List<SkiArea>?): List<Fourth> =
+    listOfNotNull(
+      if (followsSpots) Fourth.Sea else Fourth.Beaches.takeIf { beaches.orEmpty().any { it.sea && it.distanceKm <= BEACH_KM } },
+      Fourth.Ski.takeIf { areas.orEmpty().any { it.distanceKm <= SKI_KM } },
+    )
+
+  /** The first of them ([around]), for the card of an arrival, which tells of one alone. */
+  fun fourth(followsSpots: Boolean, beaches: List<NearBeach>?, areas: List<SkiArea>?): Fourth? = around(followsSpots, beaches, areas).firstOrNull()
 
   // --------------------------------------------------------------------------------------------------------- words
 
