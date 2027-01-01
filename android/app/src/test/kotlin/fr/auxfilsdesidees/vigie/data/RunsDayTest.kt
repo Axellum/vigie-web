@@ -39,16 +39,22 @@ class RunsDayTest {
   private val first = java.time.LocalDate.of(2027, 1, 1).toEpochDay()
 
   @Test
-  fun advisesNothingInTheStorm() {
+  fun leavesOutInAStormTheRunsItBlowsOnAndThoseAlone() {
     val w = weather()
     val plan = RunRule.plan(map, w)
     val day = plan.days.getValue(first)
-    assertEquals(emptyList<Run>(), day.afternoon)
     for (h in day.hours.filter { it.local >= 14 }) {
       val a = plan.hours.getValue(h.ts)
       assertTrue(a.official && a.ridgeKmh!! >= RunRule.RIDGE_KMH)
       assertEquals(emptyList<Run>(), a.chosen)
-      assertEquals(a.all.keys, a.avoided.toSet())
+      // It blows over 62 km/h high up; low down, some runs stay.
+      val blown = a.all.filterValues { it.gustKmh >= 62 }.keys
+      assertTrue(a.avoided.containsAll(blown))
+      // The others are left out for another thing than the wind, the cloud first.
+      assertTrue((a.avoided - blown).all { r -> a.all.getValue(r).reasons.none { it.kind == RunReason.Kind.StrongGusts } })
+      assertTrue(blown.isNotEmpty())
+      // From 16:00 the cloud is down to the foot.
+      if (h.local == 14) assertTrue(a.notes.isNotEmpty() && a.notes.keys.maxOf { it.topM } < blown.maxOf { it.topM })
     }
     val (title, _) = RunsBrief.sentence(w, day, plan, true)
     assertEquals("Tempête l’après-midi", title)
@@ -57,10 +63,11 @@ class RunsDayTest {
     assertTrue(wind.text, wind.text.startsWith("60\u00A0km/h à midi, 100 à 18\u00A0h"))
   }
 
-  /** The gusts forecast alone are too weak on the ridges: without the bulletin, some runs would still be named. */
+  /** The gusts forecast alone are too weak on the ridges: without the bulletin, fewer runs would be left out. */
   @Test
   fun needsTheBulletinForThat() {
-    assertTrue(RunRule.plan(map, weather(air = emptyList())).hours.filterKeys { (it + 3600) / 86_400 == first }.values.any { a -> a.notes.isNotEmpty() && (a.ridgeKmh ?: 0.0) < RunRule.RIDGE_KMH })
+    fun avoided(air: List<MassifHour>) = RunRule.plan(map, weather(air = air)).hours.filterKeys { (it + 3600) / 86_400 == first }.values.sumOf { it.avoided.size }
+    assertTrue(avoided(emptyList()) < avoided(bulletin.air))
   }
 
   @Test

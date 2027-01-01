@@ -66,7 +66,6 @@ internal object RunsWords {
     when (r.kind) {
       Kind.StrongGusts,
       Kind.Gusts -> (if (r.official) Lang.pick("vent ", "wind ") else Lang.pick("rafales ", "gusts ")) + Units.speed(r.value?.toDouble() ?: 0.0)
-      Kind.Ridge -> (if (r.official) Lang.pick("vent ", "wind ") else Lang.pick("rafales ", "gusts ")) + Units.speed(r.value?.toDouble() ?: 0.0) + Lang.pick(" en crête", " on the ridges")
       Kind.ThinSnow -> Lang.pick("moins de 10${NBSP}cm sur ${(r.value ?: 0) / 5 * 5}${NBSP}% de la piste", "less than 10${NBSP}cm on ${(r.value ?: 0) / 5 * 5}% of the run")
       Kind.Rain -> Lang.pick("pluie", "rain")
       Kind.InCloud -> Lang.pick("nuage probable", "cloud likely")

@@ -48,8 +48,6 @@ internal object RunsDays {
   private const val LEAST = -8.0
   private const val NAMED = 3
 
-  private val WIND = setOf(RunReason.Kind.Ridge, RunReason.Kind.StrongGusts)
-
   fun of(map: RunsMap, hours: List<RunsHour>, at: Map<Long, Map<Run, RunHourAdvice>>, notes: Map<Long, Map<Run, Double>>, covers: Map<Run, RunCover>): RunsDay {
     val out = LinkedHashMap<Run, RunOut>()
     val times = HashMap<Run, RunTime>()
@@ -62,9 +60,9 @@ internal object RunsDays {
         continue
       }
       val worst = said.map { (h, a) -> h to a.reasons.firstOrNull { it.kind.weight == RunReason.Weight.Bad } }
-      val calm = worst.filter { it.second?.kind !in WIND }
+      val calm = worst.filter { it.second?.kind != RunReason.Kind.StrongGusts }
       if (!enough(calm.map { it.first }, said.size)) {
-        out[run] = RunOut(RunStep.Wind, worst.mapNotNull { it.second }.filter { it.kind in WIND }.maxBy { it.value ?: 0 })
+        out[run] = RunOut(RunStep.Wind, worst.mapNotNull { it.second }.filter { it.kind == RunReason.Kind.StrongGusts }.maxBy { it.value ?: 0 })
         continue
       }
       val fine = calm.filter { it.second == null }.map { it.first }

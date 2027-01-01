@@ -26,7 +26,6 @@ internal enum class RunVerdict {
 /** Why: [value] is the gusts (km/h), the feels-like (°C) or the share of the run (%) where there is one; [official]: the wind is that of the avalanche bulletin. */
 internal data class RunReason(val kind: Kind, val value: Int? = null, val official: Boolean = false) {
   enum class Kind(val weight: Weight) {
-    Ridge(Weight.Bad),
     StrongGusts(Weight.Bad),
     Rain(Weight.Bad),
     InCloud(Weight.Bad),
@@ -153,7 +152,7 @@ internal object RunRule {
   private const val BY_SIDE = 2
   const val LONG_ENOUGH_M = 800
 
-  /** From this wind on the ridges (km/h), nothing is advised, not even out of the wind. */
+  /** From this wind on the ridges (km/h), the page speaks of a storm up there. A run is judged by the wind on itself: those of the foot can stay good. */
   const val RIDGE_KMH = 80.0
 
   /** More than this share of its length on thin snow, and a run is left out. */
@@ -267,7 +266,6 @@ internal object RunRule {
       val shelter = (h.top.windDeg ?: h.foot.windDeg)?.let { part.shelter[((it % 360 + 360) % 360 / 45).roundToInt() % part.shelter.size] }
       val forecast = mid { it.gustKmh }?.let { (it * (1 - (shelter ?: 0.0) * 0.015).coerceIn(0.72, 1.32) * 10).roundToInt() / 10.0 } ?: continue
       val (gust, official) = MassifAir.strongest(weather.air, part.topM, h.ts, forecast)
-      val ridge = weather.ridge(h)
       val feels = mid { it.feelsLikeC }
       val snow = stateOf(temp, sunshine, fall, melt, weather.freshOn(h.day))
       fun gap(z: Double): Double? {
@@ -285,7 +283,7 @@ internal object RunRule {
       val snowFoot = depthAt(weather.snow, part.footM)
       val sunny = cloudPct != null && sunshine >= 0.6
       val sheltered = (h.top.gustKmh ?: 0.0) >= 50 && gust < 45
-      val reasons = reasonsOf(gust, official, ridge?.takeIf { it.first >= RIDGE_KMH }, mm, temp, cloud, feels, snowFoot, cover, snow, sunny, sheltered)
+      val reasons = reasonsOf(gust, official, mm, temp, cloud, feels, snowFoot, cover, snow, sunny, sheltered)
       val worst = reasons.minOfOrNull { it.kind.weight }
       out +=
         h.ts to
@@ -319,7 +317,6 @@ internal object RunRule {
   private fun reasonsOf(
     gust: Double,
     official: Boolean,
-    ridge: Pair<Double, Boolean>?,
     mm: Double?,
     temp: Double,
     cloud: RunCloud?,
@@ -333,7 +330,6 @@ internal object RunRule {
     val all = ArrayList<RunReason>()
     fun say(kind: RunReason.Kind, value: Double? = null, official: Boolean = false) = all.add(RunReason(kind, value?.roundToInt(), official))
     if (gust >= 62) say(RunReason.Kind.StrongGusts, gust, official)
-    else if (ridge != null) say(RunReason.Kind.Ridge, ridge.first, ridge.second)
     else if (gust >= 50) say(RunReason.Kind.Gusts, gust, official)
     if (mm != null) if (mm >= 0.3 && temp > 0.5) say(RunReason.Kind.Rain) else if (mm >= 2) say(RunReason.Kind.HeavySnowfall)
     if (cloud == RunCloud.Inside) say(RunReason.Kind.InCloud) else if (cloud == RunCloud.Above) say(RunReason.Kind.CloudAbove)

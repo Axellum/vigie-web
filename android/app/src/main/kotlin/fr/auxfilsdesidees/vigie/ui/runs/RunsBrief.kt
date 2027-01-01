@@ -53,10 +53,10 @@ internal object RunsBrief {
   /** How much of the sun the clouds let by, at a height; null, not known. */
   fun through(w: RunsWeather, h: RunsHour, z: Double): Double? = w.at(z, h.top.cloudCoverPct, h.foot.cloudCoverPct)?.let { (1 - 0.78 * (it / 100).pow(1.35)).coerceIn(0.15, 1.0) }
 
-  fun cell(a: RunHourAdvice, ridgeKmh: Double?): Cell {
+  fun cell(a: RunHourAdvice): Cell {
     val by = a.through ?: 0.0
     return when {
-      a.gustKmh >= 62 || (ridgeKmh ?: 0.0) >= RunRule.RIDGE_KMH -> Cell.TooWindy
+      a.gustKmh >= 62 -> Cell.TooWindy
       a.reasons.any { it.kind == Kind.Rain } -> Cell.Rain
       a.gustKmh >= 50 -> Cell.Windy
       a.cloud == RunCloud.Inside -> Cell.Hidden
@@ -116,6 +116,7 @@ internal object RunsBrief {
           !named -> Lang.pick("Rien à conseiller : trop de vent en haut.", "Nothing to advise: too much wind on top.")
           day.afternoon.isEmpty() && day.morning.isNotEmpty() -> Lang.pick("Plutôt le matin.", "Rather in the morning.")
           day.morning.isEmpty() && hours.first().local < 12 -> Lang.pick("Plutôt l’après-midi.", "Rather in the afternoon.")
+          worst >= RunRule.RIDGE_KMH -> Lang.pick("Trop de vent en haut : restez en bas du domaine.", "Too much wind on top: stay low in the area.")
           else -> Lang.pick("Choisissez les pistes abritées.", "Choose the sheltered runs.")
         }
     }
@@ -276,7 +277,7 @@ internal object RunsBrief {
   /** Beside « Les pistes à 11 h ». */
   fun order(advice: RunsAdvice): String =
     when {
-      (advice.ridgeKmh ?: 0.0) >= RunRule.RIDGE_KMH -> Lang.pick("trop de vent en haut", "too much wind on top")
+      advice.notes.isEmpty() && (advice.ridgeKmh ?: 0.0) >= 62 -> Lang.pick("trop de vent", "too much wind")
       advice.notes.isEmpty() -> Lang.pick("aucune ne se détache", "none stands out")
       else -> Lang.pick("les meilleures d’abord", "the best first")
     }
@@ -307,7 +308,7 @@ internal object RunsBrief {
       if (whole || then == null || last == null) null
       else
         when {
-          cell(then, next.ridgeKmh) == Cell.TooWindy || then.gustKmh >= 50 && last.gustKmh < 50 -> Lang.pick("Ensuite le vent se lève.", "Then the wind rises.")
+          cell(then) == Cell.TooWindy || then.gustKmh >= 50 && last.gustKmh < 50 -> Lang.pick("Ensuite le vent se lève.", "Then the wind rises.")
           then.reasons.any { it.kind == Kind.Rain } -> Lang.pick("Ensuite il pleut.", "Then it rains.")
           then.cloud == RunCloud.Inside -> Lang.pick("Ensuite, nuage probable.", "Then, cloud is likely.")
           then.sunShare < 0.34 && last.sunShare >= 0.34 -> Lang.pick("Ensuite elle passe à l’ombre.", "Then it falls into the shade.")
@@ -315,7 +316,7 @@ internal object RunsBrief {
           else -> null
         }
     val during = (time.from until time.to).mapNotNull { at(it)?.all?.get(run) }
-    val sunny = during.count { cell(it, null) == Cell.Sun } * 2 > during.size
+    val sunny = during.count { cell(it) == Cell.Sun } * 2 > during.size
     return (if (whole) Lang.pick("Bonne toute la journée", "Good all day").takeIf { day.hours.size > 2 } ?: Lang.pick("Plutôt de $span", "Rather from $span") else Lang.pick("Plutôt de $span", "Rather from $span")) to
       (why ?: if (sunny) Lang.pick("Au soleil presque tout le temps.", "In the sun nearly all the time.") else Lang.pick("Le meilleur moment du jour, sans grand soleil.", "The best time of the day, without much sun."))
   }

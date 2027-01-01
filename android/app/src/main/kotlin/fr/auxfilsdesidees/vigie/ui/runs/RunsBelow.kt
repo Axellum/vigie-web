@@ -471,7 +471,7 @@ internal fun RunsTable(area: String, map: RunsMap, plan: RunsPlan, day: RunsDay,
   // With every run left out, they are what there is to read.
   val outs = asked ?: listed.isEmpty()
   val hours = remember(day) { day.hours.associateBy { it.local } }
-  fun cells(run: Run): List<RunsBrief.Cell?> = RunRule.TABLE.map { l -> hours[l]?.let { h -> plan.hours[h.ts]?.let { a -> a.all[run]?.let { RunsBrief.cell(it, a.ridgeKmh) } } } }
+  fun cells(run: Run): List<RunsBrief.Cell?> = RunRule.TABLE.map { l -> hours[l]?.let { h -> plan.hours[h.ts]?.all?.get(run)?.let(RunsBrief::cell) } }
   val rows = remember(shown, plan, day) { shown.map { it to cells(it) } }
 
   Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
