@@ -82,7 +82,7 @@ import kotlin.math.pow
  * fading out. Their rain is a small column per step of the answer, the finest it gives, its height logarithmic and its colour
  * on the one scale of the rain (no amount written; the scale in the title of the days); under the icons three rows of strokes of
  * the clouds by level, under the lowest temperatures a dotted line of the light, grey to gold with its strength (the hours write
- * each day's peak in W/m²). The sizes are the card's px, in dp. The widgets and the Plages and Pistes tab keep the columns of
+ * each day's peak in W/m²). The sizes are the card's px, in dp. The widgets and Pistes keep the columns of
  * `BoardColumns.kt` (24 hours, 7 days, in a fixed picture).
  */
 

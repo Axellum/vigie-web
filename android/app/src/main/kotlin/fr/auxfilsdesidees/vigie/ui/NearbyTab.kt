@@ -17,7 +17,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.BeachParser
-import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.Catalogue
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
@@ -33,10 +32,7 @@ import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.board.AreasListView
-import fr.auxfilsdesidees.vigie.ui.board.AroundBoardView
-import fr.auxfilsdesidees.vigie.ui.board.BeachBoardView
 import fr.auxfilsdesidees.vigie.ui.board.BeachStar
-import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.MountainSection
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.NearbyChip
@@ -45,7 +41,6 @@ import fr.auxfilsdesidees.vigie.ui.board.ReadNotes
 import fr.auxfilsdesidees.vigie.ui.board.SkiBoardView
 import fr.auxfilsdesidees.vigie.ui.board.SkiCoverPage
 import fr.auxfilsdesidees.vigie.ui.board.SkiReads
-import fr.auxfilsdesidees.vigie.ui.scene.BeachKinds
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.MountainKinds
@@ -53,53 +48,56 @@ import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 import fr.auxfilsdesidees.vigie.ui.scene.rememberDrawn
 
 /*
- * The fourth tab when it is not « Mer » (NearbyBoard.fourth): « Plages » by the sea, « Pistes » near a ski area. Its reads go
- * through [NearbyViewModel], each asked when the page shows it; the catalogues are read once a day, the sea of the place every
- * 15 minutes, a beach every 10, the top and the foot of an area every 15, its bulletin every 30. After a pull to refresh of the
- * place (its point read again), what the page shows is read again after a minute.
+ * The pages « Sorties » opens from what is around a place (NearbyBoard.around): « Mer » of the beaches where no surf spot is followed ([BeachesPage]),
+ * « Pistes » near a ski area. Their reads go through [NearbyViewModel], each asked when the page shows it; the catalogues are read once a day, a beach
+ * every 10 minutes, the top and the foot of an area every 15, its bulletin every 30. After a pull to refresh of the place (its point read again), what
+ * the page shows is read again after a minute.
  */
 
 private const val MIN = 60L
 
-/** The catalogues of a place, read once a day: what makes the fourth tab « Plages » or « Pistes ». Nothing is asked where spots are followed. */
+/** The catalogues of a place, read once a day: what « Sorties » opens there. The beaches are not asked for where spots are followed. */
 @Composable
 internal fun AskCatalogues(place: Place, followsSpots: Boolean, nearby: NearbyReads) {
   LaunchedEffect(place.pointKey, followsSpots) {
-    if (followsSpots) return@LaunchedEffect
-    nearby.ask(NearbyReader.beaches(nearby.baseUrl, place.lat, place.lon), 24 * 60 * MIN, NearbyParser::beaches)
+    if (!followsSpots) nearby.ask(NearbyReader.beaches(nearby.baseUrl, place.lat, place.lon), 24 * 60 * MIN, NearbyParser::beaches)
     nearby.ask(NearbyReader.areas(nearby.baseUrl, place.lat, place.lon), 24 * 60 * MIN, NearbyParser::areas)
   }
 }
 
-/** What the fourth tab is at a place: its [page], null where there is none; [known]: the catalogues that tell it have answered, or failed to. */
-internal data class FourthTab(val page: NearbyBoard.Fourth?, val known: Boolean)
+/** The [pages] a place has of its own in « Sorties », the sea first; [known]: the catalogues that tell them have answered, or failed to. */
+internal data class Around(val pages: List<NearbyBoard.Fourth>, val known: Boolean) {
+  val sea: NearbyBoard.Fourth?
+    get() = pages.firstOrNull { it != NearbyBoard.Fourth.Ski }
 
-/** The fourth tab of [place], from the catalogues read so far: a town far from the sea and from the runs has none, rather than an empty page. */
-@Composable
-internal fun fourthOf(place: Place, followsSpots: Boolean, nearby: NearbyReads): FourthTab {
-  val reads = nearby.reads.collectAsStateWithLifecycle()
-  // Read apart: the pages around are not drawn again at each read of a beach or of an area.
-  val tab by
-    remember(place.pointKey, followsSpots, nearby, reads) {
-      derivedStateOf {
-        if (followsSpots) FourthTab(NearbyBoard.Fourth.Sea, true)
-        else {
-          val beaches = reads.value[NearbyReader.beaches(nearby.baseUrl, place.lat, place.lon).first]
-          val areas = reads.value[NearbyReader.areas(nearby.baseUrl, place.lat, place.lon).first]
-          val page = NearbyBoard.fourth(false, beaches.of<Catalogue<NearBeach>>()?.items, areas.of<Catalogue<SkiArea>>()?.items)
-          // « Pistes » waits for the beaches, which come before it: the tab does not change its name under the finger.
-          if (beaches.waiting) FourthTab(null, false) else FourthTab(page, page != null || !areas.waiting)
-        }
-      }
-    }
-  return tab
+  val ski: Boolean
+    get() = NearbyBoard.Fourth.Ski in pages
 }
 
-/** What the page of a cover has from the app around: the top of every page, at the hour chosen. */
-internal class CoverFrame(val place: FollowedPlace, val head: @Composable (hour: String?) -> Unit)
+/** The pages of [place], from the catalogues read so far. */
+@Composable
+internal fun aroundOf(place: Place, followsSpots: Boolean, nearby: NearbyReads): Around {
+  val reads = nearby.reads.collectAsStateWithLifecycle()
+  // Read apart: the pages around are not drawn again at each read of a beach or of an area.
+  val around by
+    remember(place.pointKey, followsSpots, nearby, reads) {
+      derivedStateOf {
+        val beaches = reads.value[NearbyReader.beaches(nearby.baseUrl, place.lat, place.lon).first]
+        val areas = reads.value[NearbyReader.areas(nearby.baseUrl, place.lat, place.lon).first]
+        Around(
+          NearbyBoard.around(followsSpots, beaches.of<Catalogue<NearBeach>>()?.items, areas.of<Catalogue<SkiArea>>()?.items),
+          (followsSpots || !beaches.waiting) && !areas.waiting,
+        )
+      }
+    }
+  return around
+}
+
+/** What the page of a cover has from the app around: its place and what was read of it, the way to the Heures page (null: not in the bar), the top of every page at the hour chosen. */
+internal class CoverFrame(val place: FollowedPlace, val state: HomeState.Ready, val onHours: (() -> Unit)?, val head: @Composable (hour: String?) -> Unit)
 
 /**
- * The page of the fourth tab under the head of the card ([card]): its chips, then the page of the chip chosen. A ski area the app draws has its cover
+ * A page « Sorties » opens, under the head of the card ([card]): its chips, then the page of the chip chosen. A beach or a ski area the app draws has its cover
  * in place of that head ([cover]).
  */
 @Composable
@@ -112,88 +110,11 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
   val loading = stringResource(R.string.sea_loading)
   val unread = stringResource(R.string.sea_unread)
   fun status(name: String) = if (reads[name]?.failed == true) unread else loading
-  fun point(name: String): PointNow? = reads[name].of<PointNow>()
   val framed: @Composable (@Composable () -> Unit) -> Unit = { page -> card { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { page() } } }
     when (fourth) {
-      NearbyBoard.Fourth.Beaches -> framed {
-        val items = reads[NearbyReader.beaches(base, place.lat, place.lon).first].of<Catalogue<NearBeach>>()?.items.orEmpty()
-        var selected by rememberSaveable(place.pointKey) { mutableStateOf<String?>(null) }
-        var showAll by rememberSaveable(place.pointKey) { mutableStateOf(false) }
-        // The beach « J'y vais ou pas ? » answered for, once.
-        val askedBeach by nearby.askedBeach.collectAsStateWithLifecycle()
-        val pageShown = LocalPageShown.current
-        LaunchedEffect(askedBeach, items, pageShown) {
-          if (pageShown && items.any { it.id == askedBeach }) {
-            selected = askedBeach
-            nearby.beachShown()
-          }
-        }
-        val keptHere = kept.mapNotNull { id -> items.firstOrNull { it.id == id } }
-        val opened = items.firstOrNull { it.id == selected }
-        val chipBeaches = keptHere + listOfNotNull(opened?.takeIf { it !in keptHere })
-        NearbyChips(
-          listOf(NearbyChip(NearbyBoard.aroundChip())) + chipBeaches.map { NearbyChip(NearbyBoard.shortName(it.name), kept = it.id in kept) },
-          if (opened == null) 0 else chipBeaches.indexOf(opened) + 1,
-        ) { i -> selected = if (i == 0) null else chipBeaches[i - 1].id }
-        if (opened == null) {
-          val ask = NearbyReader.placeSea(base, place.lat, place.lon)
-          AskAgain(ask.first, placeReadUtc, nearby) { pulled -> nearby.ask(ask, 15 * MIN, VigieParser::point, pulled) }
-          val calm = NearbyBoard.calmBeach(items, place.lat, place.lon)
-          val around = point(ask.first)?.let { NearbyBoard.withSea(it, calm == null) }
-          AroundBoardView(
-            nearName = place.nearName,
-            around = around,
-            aroundStatus = status(ask.first),
-            calm = calm,
-            beaches = items,
-            lat = place.lat,
-            lon = place.lon,
-            kept = kept,
-            showAll = showAll,
-            onShowAll = { showAll = true },
-            onOpen = { selected = it.id },
-            onStar = { nearby.toggle(it.id) },
-            now = now,
-            waves = DrawnScenes.beachAt(place.lat, place.lon)?.takeIf { DrawnScenes.onOpenSea(it, items, nearestIsCalm = calm != null) }?.let { wavesOf(it, nearby, placeReadUtc, now) } ?: BeachKinds.waves(tellsSea = calm == null),
-            notes = ReadNotes.of(listOf(ReadNotes.Source(ReadNotes.weather(), reads[ask.first], missed = false)), now, placeRead.utcOffsetS),
-          )
-        } else {
-          val b = opened
-          val ask = NearbyReader.beach(base, b)
-          val tideAsk = NearbyReader.tide(base, b, now)
-          val bathAsk = NearbyReader.bathing(base, b)
-          val hasTide = b.tellsSea && b.lat in 41.0..51.5 && b.lon in -5.5..9.8
-          val bathing = NearbyParser.hasBathingSites(b.lat, b.lon)
-          AskAgain(ask.first, placeReadUtc, nearby) { pulled ->
-            nearby.ask(ask, 10 * MIN, VigieParser::point, pulled)
-            // The tide: Vigie has it in mainland France only (the sketch's rule), on the open sea. The bathing water: mainland France and the
-            // five overseas departments, where the API lists the monitored bathing sites.
-            if (hasTide) nearby.ask(tideAsk, 30 * MIN, NearbyParser::tide, pulled)
-            if (bathing) nearby.ask(bathAsk, 24 * 60 * MIN, { NearbyParser.bathingQuality(it, b.lat, b.lon) })
-          }
-          BeachBoardView(
-            beach = b,
-            where = NearbyBoard.beachWhere(b.distanceKm, NearbyBoard.at(place.lat, place.lon, b.lat, b.lon), b.sea, b.openSea == true),
-            kept = b.id in kept,
-            onStar = { nearby.toggle(b.id) },
-            point = point(ask.first)?.let { NearbyBoard.withSea(it, b.tellsSea) },
-            status = status(ask.first),
-            tide = if (hasTide) reads[tideAsk.first].of<BeachTide>() else null,
-            quality = if (bathing) reads[bathAsk.first].of<String>() else null,
-            now = now,
-            waves = DrawnScenes.beachListed(b.lat, b.lon)?.takeIf { b.tellsSea }?.let { wavesOf(it, nearby, placeReadUtc, now) } ?: BeachKinds.waves(b.tellsSea),
-            notes =
-              ReadNotes.of(
-                listOfNotNull(
-                  ReadNotes.Source(ReadNotes.weather(), reads[ask.first], missed = false),
-                  if (hasTide) ReadNotes.Source(ReadNotes.tide(), reads[tideAsk.first], dated = false) else null,
-                  if (bathing) ReadNotes.Source(ReadNotes.bathing(), reads[bathAsk.first], dated = false) else null,
-                ),
-                now,
-                placeRead.utcOffsetS,
-              ),
-          )
-        }
+      NearbyBoard.Fourth.Beaches -> {
+        val beaches = reads[NearbyReader.beaches(base, place.lat, place.lon).first].of<Catalogue<NearBeach>>()?.items.orEmpty()
+        BeachesPage(beaches, place, kept, nearby, placeReadUtc, now, ::status, cover, framed)
       }
       NearbyBoard.Fourth.Ski -> {
         val areas = reads[NearbyReader.areas(base, place.lat, place.lon).first].of<Catalogue<SkiArea>>()?.items.orEmpty()

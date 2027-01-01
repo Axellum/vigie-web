@@ -70,6 +70,20 @@ class GoTripViewModelTest {
   }
 
   @Test
+  fun `several trips are read apart, that of the Accueil once for both pages`() = runTest {
+    val asked = mutableListOf<String>()
+    val vm = GoTripViewModel(MutableStateFlow(listOf(route("a"), route("b"))), { true }, { start }) { trip, _ -> asked += trip.id; answer }
+    assertTrue(vm.of(route("a")) === vm)
+    val other = vm.of(route("b"))
+    assertTrue(other !== vm && vm.of(route("b")) === other)
+    val job = launch { other.follow(route("b")) }
+    runCurrent()
+    job.cancel()
+    assertEquals(listOf("b"), asked)
+    assertNull(vm.read.value)
+  }
+
+  @Test
   fun `the weather of the trip is read at once, then every 5 minutes`() = runTest {
     val s = Server(this)
     val job = launch { s.vm.follow(route("a")) { 120 } }

@@ -5,6 +5,18 @@
     <string name="tab_details">Details</string>
     <string name="tab_hours">Hours</string>
     <string name="tab_sea">Sea</string>
+    <string name="tab_outings">Outings</string>
+    <string name="outing_mountain">Mountain</string>
+    <string name="outing_trips">Trips</string>
+    <string name="outings_choice">In “Outings”</string>
+    <string name="outings_choose">Choose what is shown</string>
+    <string name="outings_add">Add a beach or a ski area</string>
+    <string name="outings_empty">Nothing to show here with what is chosen.</string>
+    <string name="outing_new_trip">New trip</string>
+    <string name="outing_first_trip">Plan a trip</string>
+    <string name="outing_no_trip">No saved trip</string>
+    <string name="outing_no_trip_hint">Vigie reads the rain and the gusts all along the road, and tells you when to leave.</string>
+    <string name="outing_trip_open">Tap to see the weather along the road</string>
     <string name="tab_place">Place</string>
     <string name="loading">Loading Vigie data…</string>
     <string name="retry">Retry</string>
@@ -117,10 +129,9 @@
     <string name="ski_areas_far">No ski area %1$s.</string>
     <string name="ski_areas_reading">Reading the ski areas…</string>
     <string name="ski_areas_failed">The ski areas could not be read.</string>
-    <string name="ski_areas_hint">Followed ski areas appear first in the Slopes tab, and in “Alerts” for fresh snow.</string>
+    <string name="ski_areas_hint">Followed ski areas appear first in the Outings tab, and in “Alerts” for fresh snow.</string>
     <string name="ski_areas_none">No ski area followed: the nearest one is shown in Slopes.</string>
     <string name="ski_areas_add_header">Add a ski area %1$s</string>
-    <string name="ski_areas_sea_hint">Sea spots are followed for this place: remove them to show the Slopes tab.</string>
     <string name="spots_show_far">Show sea spots (%1$s)</string>
     <plurals name="ski_lifts">
         <item quantity="one">%1$d lift</item>
@@ -301,11 +312,11 @@
     <string name="map_group_starred">Followed beach</string>
     <string name="map_star">Follow %1$s</string>
     <string name="map_unstar">Unfollow %1$s</string>
-    <string name="map_starred_joined">Followed: %1$s, in %2$s\'s Sea tab.</string>
+    <string name="map_starred_joined">Followed: %1$s, in %2$s\'s Outings tab.</string>
     <string name="map_starred_with_place">Followed: %1$s, with its place %2$s, on Home and widgets.</string>
     <string name="map_starred_town">Followed: %1$s, on Home and widgets.</string>
-    <string name="map_starred_ski_joined">Followed: %1$s, in %2$s\'s Slopes tab.</string>
-    <string name="map_starred_ski_place">Followed: %1$s, on Home and the Slopes tab.</string>
+    <string name="map_starred_ski_joined">Followed: %1$s, in %2$s\'s Outings tab.</string>
+    <string name="map_starred_ski_place">Followed: %1$s, on Home and the Outings tab.</string>
     <string name="map_credits_ski">Ski areas: © OpenStreetMap contributors (ODbL) and IGN (BD TOPO, RGE ALTI)</string>
     <string name="map_ski_legend">Dot: ski area (star: followed). Tap a ski area for its weather and to add it to Slopes.</string>
     <string name="map_unstarred">Unfollowed: %1$s.</string>
@@ -391,8 +402,6 @@
     <string name="map_credits_short_photo_ign">© IGN © OpenStreetMap</string>
     <string name="map_credits_short_meteo">Météo-France</string>
     <string name="map_credits_short_towns">Open-Meteo</string>
-    <string name="tab_beaches">Beaches</string>
-    <string name="tab_ski">Slopes</string>
     <string name="travel_later">Later</string>
     <string name="travel_ok">OK</string>
     <string name="travel_denied">Notifications denied: no bell. You can allow them in “Alerts”, “Sound and vibration”.</string>
@@ -559,7 +568,7 @@
     <string name="look_certainty">Say when an icon is not certain</string>
     <string name="look_certainty_hint">From four to thirteen days ahead, a small grey disc in the corner of the icon when fewer than three out of four scenarios of the European model agree with it. The “1 out of 3” and “2 out of 3” are rough figures, measured over a single autumn. In mainland France only.</string>
     <string name="look_far_title">Followed beaches and ski areas far away</string>
-    <string name="look_far_hint">Over 60 km from the place shown, a followed beach or ski area is not in “Shall I go or not?”. Switch on those to keep there, wherever you are: the nearest one shows. Their alerts and their pages do not change.</string>
+    <string name="look_far_hint">Over 60 km from the place shown, a followed beach or ski area is neither in “Shall I go or not?” nor in “Outings”. Switch on those to keep there, wherever you are: the nearest one shows. Their alerts and their pages do not change.</string>
     <string name="look_styles_hint">Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain and the wind at its foot.</string>
     <string name="look_hint">The drawing is the same for every place; all is kept on this phone.</string>
     <!-- « Accueil »: its blocks, to add, remove and move. -->
@@ -732,7 +741,7 @@
     <plurals name="settings_home_blocks"><item quantity="one">%1$d block</item><item quantity="other">%1$d blocks</item></plurals>
     <string name="settings_home_style">%1$s drawing</string>
     <string name="settings_home_styles">%1$s and %2$s drawings</string>
-    <string name="settings_pages_what">Bar, opening page, Details, Sea</string>
+    <string name="settings_pages_what">Bar, opening page, Details, Outings</string>
     <string name="settings_appearance_what">Colours, icons, size of the text</string>
     <string name="settings_account">Account and privacy</string>
     <string name="settings_signed_in">Signed in</string>
@@ -783,7 +792,6 @@
     <string name="icons_badge">Badges</string>
     <string name="icons_hint">The widgets and the map keep the filled icons.</string>
     <string name="pages_bar">In the bar</string>
-    <string name="pages_sea">Sea, Beaches or Ski</string>
     <string name="pages_hint">Home always stays. A page a place does not have is not shown there; a page taken out comes back when an alert opens it.</string>
     <string name="pages_start">Opening page</string>
     <string name="idle_title">Screen left alone</string>

@@ -7,6 +7,18 @@
     <string name="tab_details">Détails</string>
     <string name="tab_hours">Heures</string>
     <string name="tab_sea">Mer</string>
+    <string name="tab_outings">Sorties</string>
+    <string name="outing_mountain">Montagne</string>
+    <string name="outing_trips">Trajets</string>
+    <string name="outings_choice">Dans «\u00A0Sorties\u00A0»</string>
+    <string name="outings_choose">Choisir ce qui s\'affiche</string>
+    <string name="outings_add">Ajouter une plage ou une station</string>
+    <string name="outings_empty">Rien à montrer ici avec ce qui est choisi.</string>
+    <string name="outing_new_trip">Nouveau trajet</string>
+    <string name="outing_first_trip">Préparer un trajet</string>
+    <string name="outing_no_trip">Aucun trajet enregistré</string>
+    <string name="outing_no_trip_hint">Vigie lit la pluie et les rafales tout au long de la route, et vous dit quand partir.</string>
+    <string name="outing_trip_open">Touchez pour voir la météo de la route</string>
     <string name="tab_place">Lieu</string>
     <string name="loading">Lecture des données de Vigie…</string>
     <string name="retry">Réessayer</string>
@@ -123,10 +135,9 @@
     <string name="ski_areas_far">Aucun domaine skiable %1$s.</string>
     <string name="ski_areas_reading">Lecture des domaines…</string>
     <string name="ski_areas_failed">Les domaines skiables n\'ont pas pu être lus.</string>
-    <string name="ski_areas_hint">Les domaines suivis apparaissent en tête dans l\'onglet Pistes, et dans « Alertes » pour la neige fraîche.</string>
+    <string name="ski_areas_hint">Les domaines suivis apparaissent en tête dans l\'onglet Sorties, et dans « Alertes » pour la neige fraîche.</string>
     <string name="ski_areas_none">Aucun domaine skiable suivi : le plus proche s\'affiche dans Pistes.</string>
     <string name="ski_areas_add_header">Ajouter un domaine skiable %1$s</string>
-    <string name="ski_areas_sea_hint">Des spots mer sont suivis sur ce lieu : retirez-les pour afficher l\'onglet Pistes.</string>
     <string name="spots_show_far">Afficher les spots mer (%1$s)</string>
     <plurals name="ski_lifts">
         <item quantity="one">%1$d remontée</item>
@@ -317,11 +328,11 @@
     <string name="map_group_starred">Plage suivie</string>
     <string name="map_star">Suivre %1$s</string>
     <string name="map_unstar">Ne plus suivre %1$s</string>
-    <string name="map_starred_joined">Suivi : %1$s, dans l\'onglet Mer %2$s.</string>
+    <string name="map_starred_joined">Suivi : %1$s, dans l\'onglet Sorties %2$s.</string>
     <string name="map_starred_with_place">Suivi : %1$s, avec son lieu %2$s, dans l\'Accueil et les widgets.</string>
     <string name="map_starred_town">Suivi : %1$s, dans l\'Accueil et les widgets.</string>
-    <string name="map_starred_ski_joined">Suivi : %1$s, dans l\'onglet Pistes %2$s.</string>
-    <string name="map_starred_ski_place">Suivi : %1$s, dans l\'Accueil et l\'onglet Pistes.</string>
+    <string name="map_starred_ski_joined">Suivi : %1$s, dans l\'onglet Sorties %2$s.</string>
+    <string name="map_starred_ski_place">Suivi : %1$s, dans l\'Accueil et l\'onglet Sorties.</string>
     <string name="map_credits_ski">Domaines skiables : © contributeurs OpenStreetMap (ODbL) et IGN (BD TOPO, RGE ALTI)</string>
     <string name="map_ski_legend">Point : domaine skiable (étoile : suivi). Touchez un domaine pour sa météo et l\'ajouter à Pistes.</string>
     <string name="map_unstarred">Plus suivi : %1$s.</string>
@@ -407,8 +418,6 @@
     <string name="map_credits_short_photo_ign">© IGN © OpenStreetMap</string>
     <string name="map_credits_short_meteo">Météo-France</string>
     <string name="map_credits_short_towns">Open-Meteo</string>
-    <string name="tab_beaches">Plages</string>
-    <string name="tab_ski">Pistes</string>
     <string name="travel_later">Plus tard</string>
     <string name="travel_ok">D\'accord</string>
     <string name="travel_denied">Notifications refusées : pas de cloche. Vous pourrez les autoriser dans « Alertes », « Son et vibreur ».</string>
@@ -577,7 +586,7 @@
     <string name="look_certainty">Dire quand une icône n\'est pas sûre</string>
     <string name="look_certainty_hint">D\'ici quatre à treize jours, un petit rond gris dans le coin de l\'icône quand moins de trois scénarios sur quatre du modèle européen vont dans son sens. Les «\u00A01 fois sur 3\u00A0» et «\u00A02 fois sur 3\u00A0» sont des ordres de grandeur, mesurés sur un seul automne. En France métropolitaine seulement.</string>
     <string name="look_far_title">Plages et stations suivies au loin</string>
-    <string name="look_far_hint">À plus de 60 km du lieu affiché, une plage ou une station de ski suivie n\'est pas dans «\u00A0J\'y vais ou pas\u00A0?\u00A0». Allumez celles à y garder, où que vous soyez\u00A0: la plus proche s\'affiche. Leurs alertes et leurs pages ne changent pas.</string>
+    <string name="look_far_hint">À plus de 60 km du lieu affiché, une plage ou une station de ski suivie n\'est ni dans «\u00A0J\'y vais ou pas\u00A0?\u00A0» ni dans «\u00A0Sorties\u00A0». Allumez celles à y garder, où que vous soyez\u00A0: la plus proche s\'affiche. Leurs alertes et leurs pages ne changent pas.</string>
     <string name="look_styles_hint">Nuages : le ciel par étage, la lumière et une courbe des températures, comme l\'écran Méridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l\'écran Méridien dans une case par heure et par jour (à partir de demain), les nuages en haut, les températures dessus, l\'arc du soleil rempli de sa lumière, la pluie et le vent à son pied.</string>
     <string name="look_hint">Le dessin est le même pour tous les lieux ; tout est gardé sur ce téléphone.</string>
     <!-- « Accueil » : ses blocs, à ajouter, enlever et déplacer. -->
@@ -750,7 +759,7 @@
     <plurals name="settings_home_blocks"><item quantity="one">%1$d bloc</item><item quantity="many">%1$d blocs</item><item quantity="other">%1$d blocs</item></plurals>
     <string name="settings_home_style">dessin %1$s</string>
     <string name="settings_home_styles">dessins %1$s et %2$s</string>
-    <string name="settings_pages_what">Barre, page d\'ouverture, Détails, Mer</string>
+    <string name="settings_pages_what">Barre, page d\'ouverture, Détails, Sorties</string>
     <string name="settings_appearance_what">Couleurs, icônes, taille du texte</string>
     <string name="settings_account">Compte et confidentialité</string>
     <string name="settings_signed_in">Connecté</string>
@@ -801,7 +810,6 @@
     <string name="icons_badge">Pastilles</string>
     <string name="icons_hint">Les widgets et la carte gardent les icônes pleines.</string>
     <string name="pages_bar">Dans la barre</string>
-    <string name="pages_sea">Mer, Plages ou Pistes</string>
     <string name="pages_hint">L\'Accueil reste toujours. Une page qui n\'existe pas pour un lieu ne s\'y affiche pas ; une page retirée revient si une alerte l\'ouvre.</string>
     <string name="pages_start">Page d\'ouverture</string>
     <string name="idle_title">Écran au repos</string>

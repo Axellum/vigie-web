@@ -709,5 +709,7 @@ internal object SeaSurf {
   }
 
   /** The tabs of the beach (the card's `.mc-switch`): Plage, Surf, Vent. */
-  fun tabs(): List<Pair<String, String>> = listOf("plage" to Lang.pick("Plage", "Beach"), "surf" to "Surf", "wind" to Lang.pick("Vent", "Wind"))
+  /** The tabs of a beach; [surf] false: one that is no surf spot has neither a note nor a facing, and its Surf tab would be empty. */
+  fun tabs(surf: Boolean = true): List<Pair<String, String>> =
+    listOfNotNull("plage" to Lang.pick("Plage", "Beach"), ("surf" to "Surf").takeIf { surf }, "wind" to Lang.pick("Vent", "Wind"))
 }

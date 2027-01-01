@@ -304,14 +304,13 @@ object Bells {
     choices.currentPlace?.takeIf { id in it.spots } ?: choices.places.firstOrNull { id in it.spots }
 
   /**
-   * The place whose Pistes tab shows the ski area [id] of a snow alert: the nearest followed place that follows no spot, within
-   * [withinKm] of the area (`NearbyBoard.SKI_KM`, what makes its fourth tab « Pistes »); null when none is, or the area has no
+   * The place whose Pistes page shows the ski area [id] of a snow alert: the nearest followed place within
+   * [withinKm] of the area (`NearbyBoard.SKI_KM`, what gives it its « Pistes » page); null when none is, or the area has no
    * alert.
    */
   fun snowPlaceOf(choices: Choices, id: String, withinKm: Double): FollowedPlace? {
     val area = choices.snows.firstOrNull { it.target.id == id }?.target ?: return null
     return choices.places
-      .filter { it.spots.isEmpty() }
       .map { it to Geo.km(it.place.lat, it.place.lon, area.lat, area.lon) }
       .filter { it.second <= withinKm }
       .minByOrNull { it.second }

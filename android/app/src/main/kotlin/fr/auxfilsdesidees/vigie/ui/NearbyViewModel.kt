@@ -21,7 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
 
 /**
- * One read of the fourth tab: its value once read ([value], parsed), when it was read, whether it is being read, whether the
+ * One read of « Sorties »: its value once read ([value], parsed), when it was read, whether it is being read, whether the
  * last read failed (the copy then stays). [value] stays null when the answer holds nothing to show (no bulletin here).
  */
 data class NearbyRead(val value: Any? = null, val readUtc: Long = 0, val reading: Boolean = false, val failed: Boolean = false, val known: Boolean = false)
@@ -54,7 +54,7 @@ interface NearbyReads {
 }
 
 /**
- * The reads of the Plages and Pistes tab, each asked only when the page shows it, as the Mer tab asks its beaches: its copy
+ * The reads of the beaches around and of Pistes, each asked only when the page shows it, as the Mer tab asks its beaches: its copy
  * on the phone first, at once, then the network when that copy is older than asked. A failed read keeps the copy and is tried
  * again [retryS] seconds later, or at once when the page is pulled down ([pulled]) or the network comes back ([networkBack]). The
  * beaches and areas kept (the star) are on the phone too ([kept]). [work] parses the answers.
@@ -257,7 +257,7 @@ class NearbyViewModel(
 
   private val _askedBeach = MutableStateFlow<String?>(null)
 
-  /** The beach « J'y vais ou pas ? » answered for, touched: the Plages tab shows it once, then [beachShown]. */
+  /** The beach « J'y vais ou pas ? » answered for, touched: Mer shows it once, then [beachShown]. */
   override val askedBeach: StateFlow<String?> = _askedBeach.asStateFlow()
 
   fun askBeach(id: String) {

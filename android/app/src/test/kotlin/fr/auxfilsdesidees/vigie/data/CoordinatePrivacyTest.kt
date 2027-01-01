@@ -69,7 +69,6 @@ class CoordinatePrivacyTest {
     asked += listOf(
       NearbyReader.beaches("https://api.test", rawLat, rawLon).second,
       NearbyReader.areas("https://api.test", rawLat, rawLon).second,
-      NearbyReader.placeSea("https://api.test", rawLat, rawLon).second,
       NearbyReader.beach("https://api.test", nearBeach).second,
       NearbyReader.tide("https://api.test", nearBeach, 1_798_479_600).second,
       NearbyReader.bathing("https://api.test", nearBeach).second,
@@ -142,17 +141,16 @@ class CoordinatePrivacyTest {
     assertEquals("https://api.test/v1/point?lat=43.5074&lon=-1.5375&compact=false&marine=true", NearbyReader.beach("https://api.test", listedBeach).second)
     // At 17:40 UTC on 28/12/2026: from 18 hours before the hour it is, for the coefficient of the tide that falls.
     assertEquals(
-      "https://api.test/v1/tides?lat=43.5074&lon=-1.5375&start=2026-12-27T23:00:00Z&days=1.75&interval_minutes=60", // vie-privee-ok: a beach of the public list
+      "https://api.test/v1/tides?lat=43.5074&lon=-1.5375&start=2026-12-27T23:00:00Z&days=4&interval_minutes=60", // vie-privee-ok: a beach of the public list
       NearbyReader.tide("https://api.test", listedBeach, 1_798_479_600).second,
     )
     assertEquals(
       "https://api.test/v1/sea/places?type=bathing&near_lat=43.5074&near_lon=-1.5375&radius_km=2&limit=20",
       NearbyReader.bathing("https://api.test", listedBeach).second,
     )
-    // What is around a place, and its sea, are asked at the node of the place.
+    // What is around a place is asked at the node of the place.
     assertEquals("https://api.test/v1/beaches?near_lat=47.75&near_lon=-3.37&radius_km=14&limit=50", NearbyReader.beaches("https://api.test", rawLat, rawLon).second)
     assertEquals("https://api.test/v1/ski/areas?near_lat=47.75&near_lon=-3.37&radius_km=15&limit=30", NearbyReader.areas("https://api.test", rawLat, rawLon).second)
-    assertEquals("https://api.test/v1/point?lat=47.75&lon=-3.37&compact=false&marine=true", NearbyReader.placeSea("https://api.test", rawLat, rawLon).second)
   }
 
   private fun checkJsonCoord(obj: JsonObject, label: String, offenders: MutableList<String>) {

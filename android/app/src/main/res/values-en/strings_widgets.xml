@@ -20,7 +20,7 @@
     <string name="widget_forecast_empty">Forecast unavailable</string>
 
     <!-- Quick shortcuts. -->
-    <string name="widget_shortcut_beaches">Beaches</string>
+    <string name="widget_shortcut_beaches">Sea</string>
     <string name="widget_shortcut_mountain">Mountain</string>
     <string name="widget_shortcut_routes">Routes</string>
     <string name="widget_shortcut_map">Map</string>

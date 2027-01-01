@@ -382,7 +382,6 @@ internal fun SkiAreasScreen(viewModel: HomeViewModel, nearby: NearbyViewModel, o
       }
       return@SettingsPage
     }
-    if (f.spots.isNotEmpty()) Line(stringResource(R.string.ski_areas_sea_hint), VigieColors.Warning)
     if (others.isNotEmpty()) {
       var shownAreas by rememberSaveable(f.key, "ski") { mutableIntStateOf(ADD_STEP) }
       Section(stringResource(R.string.ski_areas_add_header, Words.near(f.place.nearName)))
