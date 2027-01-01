@@ -93,8 +93,17 @@ internal object MountainKinds {
 
   /** What a drawing is asked, its altitudes those of [place]: the snow on the ground, and that which falls on the summits alone. */
   fun onto(place: DrawnPlace, footM: Int?, topM: Int?, ask: SceneAsk): SceneAsk {
-    if (place !is MountainOfKind) return ask
-    fun on(fromM: Double) = altitudeOn(place, footM, topM, fromM)
+    fun on(fromM: Double): Double? =
+      when (place) {
+        is MountainOfKind -> altitudeOn(place, footM, topM, fromM)
+        // The mountain of another area chosen for this one: as far over its village as it is over the foot of the area.
+        is PlaceElsewhere -> (place.of as? DrawnMountain)?.let { m -> footM?.let { if (fromM <= it) 0.0 else m.villageM + fromM - it } }
+        // A town is white or is not: when the foot of the area is.
+        is DrawnTown -> 0.0.takeIf { footM != null && fromM <= footM }
+        // A beach chosen for a ski area stays a beach.
+        is BeachOfKind -> null
+        else -> fromM
+      }
     val above = ask.weather.snowAbove?.let { snow -> on(snow.fromM)?.let { snow.copy(fromM = it) } }
     return ask.copy(weather = ask.weather.copy(snowAbove = above), snowFromM = ask.snowFromM?.let(::on))
   }

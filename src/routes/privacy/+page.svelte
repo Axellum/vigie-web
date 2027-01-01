@@ -269,6 +269,12 @@
 			l'appli en font partie, dans votre propre compte Google. La connexion au compte Vigie et le secret des
 			alertes n'y sont pas.
 		</p>
+		<p>
+			La photo que vous choisissez pour un lieu reste sur votre téléphone&nbsp;: l'appli ne reçoit d'Android
+			que celle-là, en garde une copie réduite sans sa position ni sa date, et ne l'envoie nulle part. Elle
+			n'est pas dans la sauvegarde d'Android, et l'appli l'efface quand vous en avez changé ou retiré le lieu,
+			au plus tard en se rouvrant.
+		</p>
 		<p id="compteur">
 			Une fois par jour, l'appli et ses widgets disent bonjour au site, chacun de son côté, avec trois choses
 			seulement&nbsp;: « Android », la version de l'appli, et « appli » ou « widget ». Le site ajoute un au
@@ -618,6 +624,12 @@
 		<p>
 			If Android's backup is on for your phone, the app's settings, places and routes are part of it, in your
 			own Google account. The sign-in to the Vigie account and the secret of the alerts are not.
+		</p>
+		<p>
+			The photo you choose for a place stays on your phone: Android gives the app that one only, the app keeps
+			a smaller copy of it without its position or its date, and sends it nowhere. It is not part of Android's
+			backup, and the app erases it once you have changed it or removed the place, when it is next opened at
+			the latest.
 		</p>
 		<p id="count">
 			Once a day, the app and its widgets each say hello to the site with three things only: "Android", the

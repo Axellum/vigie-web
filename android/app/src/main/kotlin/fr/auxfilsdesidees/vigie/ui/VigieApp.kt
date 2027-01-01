@@ -80,6 +80,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -110,8 +111,9 @@ import fr.auxfilsdesidees.vigie.data.FollowedBeach
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.Idle
-import fr.auxfilsdesidees.vigie.data.PlaceAsks
 import fr.auxfilsdesidees.vigie.data.Outing
+import fr.auxfilsdesidees.vigie.data.PlaceAsks
+import fr.auxfilsdesidees.vigie.data.PlacePicture
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RouteSchedule
@@ -141,7 +143,9 @@ import fr.auxfilsdesidees.vigie.ui.board.StaysNow
 import fr.auxfilsdesidees.vigie.ui.scene.BeachKinds
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.LocalPageAhead
+import fr.auxfilsdesidees.vigie.ui.scene.PhotoState
 import fr.auxfilsdesidees.vigie.ui.scene.rememberDrawn
+import fr.auxfilsdesidees.vigie.ui.scene.rememberPlacePhoto
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -174,7 +178,7 @@ private enum class Tab(@StringRes val label: Int, val page: AppPage) {
  * Firebase config (the CI's) has neither bell nor rain alert.
  */
 @Composable
-fun VigieApp(
+internal fun VigieApp(
   viewModel: HomeViewModel,
   sea: SeaViewModel,
   nearby: NearbyViewModel,
@@ -190,6 +194,7 @@ fun VigieApp(
   onOpenRoute: (SavedRoute, RouteDirection, leavesUtc: Long?) -> Unit = { _, _, _ -> },
   onDay: (String, Long, Long?) -> Unit = { _, _, _ -> },
   onSpot: (CatalogueSpot) -> Unit = {},
+  pictures: PictureChoice = rememberPictureChoice(),
   onNewRoute: () -> Unit = {},
 ) {
   val app by viewModel.app.collectAsStateWithLifecycle()
@@ -247,6 +252,9 @@ fun VigieApp(
     }
   }
   val context = LocalContext.current
+  // The drawer of the pictures is over the Accueil of its place, wherever it was opened from.
+  val drawer = pictures.key?.let { key -> app.choices.places.firstOrNull { it.key == key } }
+  LaunchedEffect(pictures.key, drawer == null) { if (pictures.key != null) if (drawer == null) pictures.close() else shown = Tab.Home.ordinal }
   val canNotify = remember { VigieNotifications.available(context) }
   var rainSheet by remember { mutableStateOf<RainAsk?>(null) }
   val bell = if (canNotify) HeadBellLink(app.choices.alertsOn, onAlerts) else null
@@ -285,11 +293,22 @@ fun VigieApp(
     LocalOpenGust provides openGust,
     LocalComingRoutes provides comingRoutes,
     LocalOpenSavedRoute provides onOpenRoute,
+    LocalPictureChoice provides pictures,
     LocalNewRoute provides onNewRoute,
     LocalAskedOuting provides outing,
   ) {
-    LeftAlone(settings, seen, first, onTab, { t -> Tab.of(settings.next(t.page, has)) }, asked, busy = rainSheet != null || spotSheet != null || gustSheet != null) {
+    LeftAlone(settings, seen, first, onTab, { t -> Tab.of(settings.next(t.page, has)) }, asked, busy = rainSheet != null || spotSheet != null || gustSheet != null || drawer != null) {
       Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
+    }
+    val current = app.choices.currentPlace
+    if (drawer != null)
+      PictureDrawer(pictures, drawer, (app.stateOf(drawer) as? HomeState.Ready)?.snapshot?.point?.serverUtc ?: 0L, sea, nearby) {
+        viewModel.choosePicture(drawer.key, it)
+        pictures.close()
+      }
+    else if (current != null && seen == Tab.Home) {
+      if (pictures.added == current.key) AddedBar(current, { pictures.open(current) }) { if (pictures.added == current.key) pictures.added = null }
+      else if (rememberPlacePhoto(current.picture as? PlacePicture.Photo) == PhotoState.Missing) LostPhotoBar({ pictures.open(current) }) { viewModel.choosePicture(current.key, null) }
     }
   }
   rainSheet?.let { RainAlertSheet(viewModel, it) { rainSheet = null } }
@@ -990,10 +1009,24 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
       else -> null
     }
   val board = !(hasDetails && tab == Tab.Details)
-  val drawing = if (board) rememberHomeDrawing(place, p.serverUtc, sea, nearby) else HomeCover.Drawing.None
+  val pictures = LocalPictureChoice.current
+  val chosenPicture = if (pictures != null) pictures.of(place) else place.picture
+  val photo = rememberPlacePhoto((chosenPicture as? PlacePicture.Photo)?.takeIf { board }).takeUnless { it == PhotoState.Missing }
+  val drawing = if (board) HomeCover.chosen(rememberHomeDrawing(place, p.serverUtc, sea, nearby), chosenPicture, place.place) else HomeCover.Drawing.None
+  // The picture one is choosing is at the top of the page, which goes up on a short screen: its landscape is over the drawer, not under it.
+  val scroll = LocalPageScroll.current
+  val choosing = pictures?.key == place.key
+  val hides = if (choosing) pictures.hides else 0
+  val windowH = LocalWindowInfo.current.containerSize.height
+  val coverH = with(LocalDensity.current) { rememberCoverSize(mountain = false).h.dp.roundToPx() }
   val seen = drawing as? HomeCover.Drawing.Of
   val (drawn, undraw) = rememberDrawn(seen?.place)
-  val covered = drawing == HomeCover.Drawing.Reading || drawn != null
+  val covered = drawing == HomeCover.Drawing.Reading || drawn != null || photo != null
+  var chose by remember { mutableStateOf(false) }
+  LaunchedEffect(choosing, hides, covered) {
+    if (choosing) scroll?.animateScrollTo(if (covered) (coverH - (windowH - hides)).coerceAtLeast(0) else 0) else if (chose) scroll?.animateScrollTo(0)
+    chose = choosing
+  }
   val look = lookAt(place).let { if (covered) it else it.uncovered }
   val chosen = rememberHomeHour(place.key)
   // Only the block « Jour et heures » chooses an hour: without it the whole page is now.
@@ -1012,7 +1045,8 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
       beach = LocalOpenBeach.current,
       area = LocalOpenArea.current,
     )
-  val picture = if (covered) homePicture(drawing, place, p, now, then, look.againstYesterday, sea, nearby) else null
+  val photoWords = stringResource(R.string.picture_photo_still)
+  val picture = if (covered) homePicture(drawing, place, p, now, then, look.againstYesterday, sea, nearby).let { if (photo != null) it.underPhoto(photoWords) else it } else null
   val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, choices, then?.at, if (covered) drawing else HomeCover.Drawing.None, picture?.credits) else null
   val onNow = { chosen.choose(null, null) }
   val page: @Composable () -> Unit = {
@@ -1074,14 +1108,14 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
     if (p.provider != null && (board || !DetailsBoard.namesWeather(p))) Credits(stringResource(R.string.credits_weather, p.provider))
     DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
     more?.second?.forEach { Credits(it) }
-    if (seen != null && drawn != null && picturedPlace(drawn)) Credits(DrawnScenes.reliefCredit(drawn))
+    if (photo == null && seen != null && drawn != null && picturedPlace(drawn)) Credits(DrawnScenes.reliefCredit(drawn))
     val shownVigils = listOfNotNull(warnings.official, warnings.beach).flatMap(Vigil::credited)
     if (shownVigils.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(shownVigils)))
   }
   if (picture != null) {
     val card = more?.first?.covered?.takeIf { then == null }
     HomeCoverPage(
-      rememberCoverSize(mountain = seen?.area != null),
+      rememberCoverSize(mountain = photo == null && mountainous(seen?.place)),
       drawn,
       undraw,
       picture,
@@ -1100,6 +1134,8 @@ private fun HomeTab(top: PageTop, place: FollowedPlace, choices: Choices, sea: S
           }
         },
       head = { PageHead(top, onPicture = true, hour = then?.let { Words.readoutTitle(it.at, p.utcOffsetS) }, onNow = onNow, bannerUnder = warnings.place != null || warnings.beach != null) },
+      photo = photo,
+      onHold = pictures?.let { { onSelect(); it.open(place) } },
     ) {
       page()
       foot()

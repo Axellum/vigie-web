@@ -64,6 +64,11 @@ internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<
   constructor(file: String, fr: String, en: String, sites: List<Where>, listed: Where?, openSea: Boolean) : this(file, fr, en, sites, listOfNotNull(listed), openSea)
 }
 
+/** The view of a real place chosen for another one, which gives it its sky. */
+internal data class PlaceElsewhere(val of: DrawnPlace, val lat: Double, val lon: Double) : DrawnPlace(of.file, of.subject, of.subject) {
+  override fun stage(file: ByteArray): Stage = PlaceStage(PLACES.getValue(this.file), file, lat, lon)
+}
+
 /**
  * What is known, hour by hour, of the waves of a beach drawn: its nearest surf spot has a forecast, read or not yet; or no spot is
  * near enough, or the beach is sheltered, and there is none.
@@ -653,6 +658,7 @@ internal object DrawnScenes {
     return when (place) {
       is DrawnMountain,
       is DrawnBeach -> relief
+      is PlaceElsewhere -> PictureCatalog.of(place.file)?.credit ?: relief
       is AerialPlace -> Lang.pick("Relief, bâtiments et arbres : IGN. Monuments modelés à la main.", "Relief, buildings and trees: IGN. Monuments modelled by hand.")
       is MountainOfKind ->
         if (place.itself) relief else Lang.pick("Illustration : une autre montagne, pas celle-ci", "Illustration: another mountain, not this one") + " · " + relief

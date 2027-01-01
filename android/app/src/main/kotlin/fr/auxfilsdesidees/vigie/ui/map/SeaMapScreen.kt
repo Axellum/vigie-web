@@ -183,6 +183,7 @@ import fr.auxfilsdesidees.vigie.ui.HomeViewModel
 import fr.auxfilsdesidees.vigie.ui.Locator
 import fr.auxfilsdesidees.vigie.ui.Motion
 import fr.auxfilsdesidees.vigie.ui.NamingForm
+import fr.auxfilsdesidees.vigie.ui.PictureLine
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
 import fr.auxfilsdesidees.vigie.ui.TownWarnings
 import fr.auxfilsdesidees.vigie.ui.Units
@@ -257,6 +258,7 @@ fun SeaMapScreen(
   home: HomeViewModel,
   nearby: NearbyViewModel? = null,
   routeStore: RouteStore? = null,
+  onPicture: (String) -> Unit = {},
   onBack: () -> Unit,
 ) {
   val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -809,8 +811,8 @@ fun SeaMapScreen(
     }
   }
 
-  /** « Garder » of the point picked: followed under its name and picture, with the region of the town it is near. */
-  fun keep(point: Place) {
+  /** « Garder » of the point picked: followed under its name and picture, with the region of the town it is near. [picture]: then its Accueil, to choose what is over it. */
+  fun keep(point: Place, picture: Boolean = false) {
     val name = naming?.trim().orEmpty()
     if (name.isEmpty()) return
     val region = near?.let { Words.placeWhere(it.region, it.country).ifEmpty { null } }
@@ -820,6 +822,10 @@ fun SeaMapScreen(
       return
     }
     naming = null
+    if (picture) {
+      onPicture(kept.place)
+      return
+    }
     note = Note(resources.getString(R.string.map_kept, name)) { home.undoStar(kept) }
     home.app.value.choices.places.firstOrNull { it.key == kept.place }?.let { viewModel.open(SeaMapViewModel.Sheet.Town(it.place)) }
   }
@@ -1126,6 +1132,7 @@ fun SeaMapScreen(
                 onName = { naming = it },
                 onIcon = { namingIcon = it.key },
                 onKeep = { keep(p.place) },
+                onPicture = { keep(p.place, picture = true) },
                 onOpen = viewModel::openPickedPoint,
                 onAll = { viewModel.setTall(true) },
               )
@@ -1526,6 +1533,7 @@ private class PointActions(
   val onName: (String?) -> Unit,
   val onIcon: (PlaceIcon) -> Unit,
   val onKeep: () -> Unit,
+  val onPicture: () -> Unit,
   val onOpen: () -> Unit,
   val onAll: () -> Unit,
 )
@@ -1539,7 +1547,9 @@ private fun PointBody(sheet: SeaMapViewModel.Sheet.Point, actions: PointActions,
   val naming = actions.naming
   if (naming != null) {
     Text(stringResource(R.string.map_keep_place), color = VigieColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-    NamingForm(naming, actions.onName, actions.icon, actions.onIcon, stringResource(R.string.map_point_keep), onCancel = { actions.onName(null) }, onKeep = actions.onKeep)
+    NamingForm(naming, actions.onName, actions.icon, actions.onIcon, stringResource(R.string.map_point_keep), onCancel = { actions.onName(null) }, onKeep = actions.onKeep) {
+      PictureLine(null, null, stringResource(R.string.picture_keep_choose), actions.onPicture)
+    }
     return
   }
   Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
