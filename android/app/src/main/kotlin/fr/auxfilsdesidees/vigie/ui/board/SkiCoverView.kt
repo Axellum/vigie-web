@@ -56,6 +56,8 @@ internal class SkiReads(
   val notes: List<String>,
   /** The snow on slopes, for an area with its runs; empty until it is read. */
   val sides: List<SnowSide> = emptyList(),
+  val bulletinWaiting: Boolean = false,
+  val bulletinFailed: Boolean = false,
 )
 
 /**

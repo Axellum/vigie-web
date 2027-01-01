@@ -57,7 +57,8 @@ internal fun rememberRuns(mountain: MountainOfRuns?): RunsRead {
           NO_RUNS
         }
     }
-  return read
+  // While the next one is read, that of the area before is still there.
+  return if (read.map?.let { it.area != area } == true) RunsRead(null, true) else read
 }
 
 private val NO_RUNS = RunsRead(null, false)

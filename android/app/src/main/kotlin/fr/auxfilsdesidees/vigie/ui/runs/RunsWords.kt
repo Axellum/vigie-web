@@ -110,12 +110,19 @@ internal object RunsWords {
   private fun facing(f: Facing): String = Lang.pick(FACING, FACING_EN)[f.ordinal]
 
   /** The bulletin at the hour shown: its level where it holds ([danger]), else that there is none for that day. The two lines. */
-  fun bulletin(b: AvalancheBulletin?, danger: Int?, h: RunsHour, offsetS: Int): Pair<String, String> {
+  fun bulletin(b: AvalancheBulletin?, danger: Int?, h: RunsHour, offsetS: Int, waiting: Boolean = false, failed: Boolean = false): Pair<String, String> {
+    if (danger == null && waiting) return Lang.pick("Avalanches : lecture du bulletin…", "Avalanches: reading the bulletin…") to Lang.pick("Météo-France", "Météo-France")
+    if (danger == null && b == null && failed) return Lang.pick("Avalanches : bulletin non lu", "Avalanches: bulletin not read") to Lang.pick("à lire avant de partir, chez Météo-France", "to read before you go, from Météo-France")
     if (danger == null) return Lang.pick("Avalanches : pas de bulletin pour cette heure", "Avalanches: no bulletin for this hour") to Lang.pick("à lire avant de partir, chez Météo-France", "to read before you go, from Météo-France")
     val until = b?.validUntilUtc?.let { "${if (HomeBoard.localDay(it, offsetS) == h.day) "" else HomeBoard.dayName(HomeBoard.localDay(it, offsetS)) + NBSP}${NearbyBoard.hm(it, offsetS)}" }
     return Lang.pick("Avalanches : $danger sur 5, ${HomeBoard.avalancheWord(danger)}", "Avalanches: $danger out of 5, ${HomeBoard.avalancheWord(danger, english = true)}") to
       listOfNotNull(b?.region, Lang.pick("bulletin de Météo-France", "Météo-France bulletin"), until?.let { Lang.pick("jusqu’à $it", "until $it") }).joinToString(", ")
   }
+
+  /** Said as long as the advice is given without the snow. */
+  fun noSnow(waiting: Boolean): String =
+    if (waiting) Lang.pick("Neige au sol en cours de lecture : les conseils n’en tiennent pas encore compte.", "Snow on the ground being read: the advice does not count it yet.")
+    else Lang.pick("Neige au sol inconnue : les conseils n’en tiennent pas compte.", "Snow on the ground not known: the advice does not count it.")
 
   fun whole(): String = Lang.pick("Toute la montagne", "The whole mountain")
 

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -257,25 +258,27 @@ private fun SkiPage(
           val withRuns = !runsFailed && withItsRuns != null && RunsPages.fits(size) && RunsPages.snowy(snow, now, top?.utcOffsetS ?: 0)
           val map = runs.map
           if (withRuns && map != null && foot != null && top != null && footM != null && topM != null && MountainSection.draws(hours, footM, topM)) {
-            RunsPage(
-              size,
-              withItsRuns,
-              map,
-              onFailed = { runsFailed = true },
-              area = a,
-              footM = footM,
-              topM = topM,
-              reads = SkiReads(top, foot, hours, bulletin, snow, below, snowWaiting, footFailed, notes, sidesAsk?.let { reads[it.first].of<List<SnowSide>>() }.orEmpty()),
-              foot = foot,
-              chips = chips.map { it.label },
-              selected = chipAreas.indexOf(a),
-              onSelect = pick,
-              star = BeachStar(on = a.id in kept, label = NearbyBoard.starLabel(a.id in kept)) { nearby.toggle(a.id) },
-              now = now,
-              snowAlert = snowAlert,
-              onBulletin = onBulletin,
-              head = cover.head,
-            )
+            key(a.id) {
+              RunsPage(
+                size,
+                withItsRuns,
+                map,
+                onFailed = { runsFailed = true },
+                area = a,
+                footM = footM,
+                topM = topM,
+                reads = SkiReads(top, foot, hours, bulletin, snow, below, snowWaiting, footFailed, notes, sidesAsk?.let { reads[it.first].of<List<SnowSide>>() }.orEmpty(), bulletinWaiting = reads[avAsk.first].waiting, bulletinFailed = reads[avAsk.first]?.failed == true),
+                foot = foot,
+                chips = chips.map { it.label },
+                selected = chipAreas.indexOf(a),
+                onSelect = pick,
+                star = BeachStar(on = a.id in kept, label = NearbyBoard.starLabel(a.id in kept)) { nearby.toggle(a.id) },
+                now = now,
+                snowAlert = snowAlert,
+                onBulletin = onBulletin,
+                head = cover.head,
+              )
+            }
           } else if (withRuns && runs.waiting) framed { chipsView() }
           else if (drawn != null && top != null && footM != null && topM != null && MountainSection.draws(hours, footM, topM)) {
             SkiCoverPage(

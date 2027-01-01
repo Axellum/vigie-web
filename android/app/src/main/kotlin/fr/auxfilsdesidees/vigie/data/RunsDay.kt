@@ -17,8 +17,8 @@ internal class RunOut(val step: RunStep, val reason: RunReason)
 /** The best time of a run: from an hour of the day to another, and what it is worth. */
 internal class RunTime(val from: Int, val to: Int, val worth: Double)
 
-/** [hours]: those left of it, with lifts to start from; [out]: the runs left out; [times]: the best time of the others. */
-internal class RunsDay(val hours: List<RunsHour>, val out: Map<Run, RunOut>, val times: Map<Run, RunTime>, val morning: List<Run>, val afternoon: List<Run>) {
+/** [hours]: those left of it, with lifts to start from; [out]: the runs left out; [times]: the best time of the others; [judged]: how many runs something is known of. */
+internal class RunsDay(val hours: List<RunsHour>, val out: Map<Run, RunOut>, val times: Map<Run, RunTime>, val morning: List<Run>, val afternoon: List<Run>, val judged: Int) {
   /** [runs] the best first at an hour of its [notes]; then those the day has a better hour for; those left out last, the longest first. */
   fun sorted(runs: Collection<Run>, notes: Map<Run, Double>, all: Map<Run, RunHourAdvice>): List<Run> {
     fun rank(r: Run): Int = if (r in out) 2 else if (r in notes) 0 else 1
@@ -51,25 +51,32 @@ internal object RunsDays {
   fun of(map: RunsMap, hours: List<RunsHour>, at: Map<Long, Map<Run, RunHourAdvice>>, notes: Map<Long, Map<Run, Double>>, covers: Map<Run, RunCover>): RunsDay {
     val out = LinkedHashMap<Run, RunOut>()
     val times = HashMap<Run, RunTime>()
+    var judged = 0
     for (run in map.runs) {
+      if (hours.isEmpty()) break
       val said = hours.mapNotNull { h -> at[h.ts]?.get(run)?.let { h to it } }
-      if (said.isEmpty()) continue
       val thin = covers[run]?.thin ?: 0.0
       if (thin > RunRule.THIN_SHARE) {
+        // Its snow is known from its profile, even for a run without a stretch to read the weather on.
         out[run] = RunOut(RunStep.Snow, RunReason(RunReason.Kind.ThinSnow, (thin * 100).toInt()))
+        judged++
         continue
       }
+      if (said.isEmpty()) continue
+      judged++
       val worst = said.map { (h, a) -> h to a.reasons.firstOrNull { it.kind.weight == RunReason.Weight.Bad } }
       val calm = worst.filter { it.second?.kind != RunReason.Kind.StrongGusts }
-      if (!enough(calm.map { it.first }, said.size)) {
-        out[run] = RunOut(RunStep.Wind, worst.mapNotNull { it.second }.filter { it.kind == RunReason.Kind.StrongGusts }.maxBy { it.value ?: 0 })
+      // Hours may be missing from the forecast: a run is left out for what is said of it, never for a gap.
+      val blown = worst.mapNotNull { it.second }.filter { it.kind == RunReason.Kind.StrongGusts }.maxByOrNull { it.value ?: 0 }
+      if (blown != null && !enough(calm.map { it.first }, said.size)) {
+        out[run] = RunOut(RunStep.Wind, blown)
         continue
       }
       val fine = calm.filter { it.second == null }.map { it.first }
-      if (!enough(fine, said.size)) {
-        val reasons = worst.mapNotNull { it.second }
+      val reasons = worst.mapNotNull { it.second }
+      if (reasons.isNotEmpty() && !enough(fine, said.size)) {
         val most = reasons.groupBy { it.kind }.maxBy { it.value.size }.value
-        out[run] = RunOut(if (most.first().kind == RunReason.Kind.NoSnowBelow) RunStep.Snow else RunStep.Sky, most.first())
+        out[run] = RunOut(if (most.first().kind == RunReason.Kind.NoSnowBelow) RunStep.Snow else if (most.first().kind == RunReason.Kind.StrongGusts) RunStep.Wind else RunStep.Sky, most.first())
         continue
       }
       time(fine.associate { it.local to (notes[it.ts]?.get(run) ?: -99.0) })?.let { times[run] = it }
@@ -92,7 +99,7 @@ internal object RunsDays {
         .take(NAMED)
         .onEach { named += it.name }
     }
-    return RunsDay(hours, out, times, half(MORNING), half(AFTERNOON))
+    return RunsDay(hours, out, times, half(MORNING), half(AFTERNOON), judged)
   }
 
   /** Two hours running, or the one left of the day. */

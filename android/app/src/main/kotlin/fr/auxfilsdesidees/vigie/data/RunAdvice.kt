@@ -198,7 +198,7 @@ internal object RunRule {
           RunsAdvice(
             all,
             best.filter { all.getValue(it).verdict == RunVerdict.Good },
-            all.entries.filter { it.value.verdict == RunVerdict.Avoid }.map { it.key }.sortedByDescending { it.lengthM },
+            (all.entries.filter { it.value.verdict == RunVerdict.Avoid }.map { it.key } + days.getValue(hour.day).out.filter { it.key !in all && it.value.step == RunStep.Snow }.keys).sortedByDescending { it.lengthM },
             notes.getValue(hour.ts),
             best,
             ridge?.first,

@@ -93,33 +93,35 @@ internal object RunsBrief {
 
   // --------------------------------------------------------------------------------------------------------- the sentence
 
-  /** The day in two lines, from what weighs most: the snow that lacks, the wind, the cloud, the rain, the cold, then the sky. */
+  /** The day in two lines, from what weighs most: no snow at all, the wind, the snow that lacks low down, the cloud, the rain, the cold, then the sky. */
   fun sentence(w: RunsWeather, day: RunsDay, plan: RunsPlan, soon: Boolean): Pair<String, String> {
     val hours = day.hours
-    val runs = plan.covers.size
+    val runs = day.judged
     val lacking = day.out.values.count { it.step == RunStep.Snow }
     val sky = skyTurns(w, hours)
     if (runs > 0 && lacking == runs) return Lang.pick("Presque pas de neige sur les pistes", "Hardly any snow on the runs") to Lang.pick("Neige naturelle estimée ; la neige de culture n’est pas comptée.", "Natural snow, estimated; machine-made snow is not counted.")
-    if (runs > 0 && lacking >= runs * 0.15) {
-      val from = (w.footM..w.topM step 50).firstOrNull { (RunRule.depthAt(w.snow, it.toDouble()) ?: 0.0) >= RunGround.THIN_CM }
-      if (from != null && from > w.footM + 100)
-        return Lang.pick("Restez au-dessus de ${NearbyBoard.metres(up(from))}", "Stay above ${NearbyBoard.metres(up(from))}") to listOfNotNull(Lang.pick("La neige naturelle manque plus bas.", "Natural snow is thin further down."), sky).joinToString(" ")
-    }
+    val snowFrom = if (lacking < runs * 0.15 || lacking == 0) null else (w.footM..w.topM step 50).firstOrNull { (RunRule.depthAt(w.snow, it.toDouble()) ?: 0.0) >= RunGround.THIN_CM }?.takeIf { it > w.footM + 100 }?.let { NearbyBoard.metres(up(it)) }
     val ridge = hours.mapNotNull { h -> w.ridge(h)?.let { h to it.first } }
     val worst = ridge.maxOfOrNull { it.second } ?: 0.0
     val named = day.morning.isNotEmpty() || day.afternoon.isNotEmpty()
+    // Before the snow: it must never send anyone up into the wind.
     if (worst >= 62) {
-      val strong = ridge.filter { it.second >= if (worst >= RunRule.RIDGE_KMH) RunRule.RIDGE_KMH else 62.0 }.map { it.first.local }
-      val storm = if (worst >= 90) Lang.pick("Tempête", "Storm") else Lang.pick("Beaucoup de vent", "Strong wind")
-      return storm + part(strong, hours) to
+      val storm = worst >= RunRule.RIDGE_KMH
+      val strong = ridge.filter { it.second >= if (storm) RunRule.RIDGE_KMH else 62.0 }.map { it.first.local }
+      val late = hours.first().local < 12 && strong.first() >= 12
+      val early = hours.last().local >= 13 && strong.last() < 13
+      val advice =
         when {
-          !named -> Lang.pick("Rien à conseiller : trop de vent en haut.", "Nothing to advise: too much wind on top.")
-          day.afternoon.isEmpty() && day.morning.isNotEmpty() -> Lang.pick("Plutôt le matin.", "Rather in the morning.")
-          day.morning.isEmpty() && hours.first().local < 12 -> Lang.pick("Plutôt l’après-midi.", "Rather in the afternoon.")
-          worst >= RunRule.RIDGE_KMH -> Lang.pick("Trop de vent en haut : restez en bas du domaine.", "Too much wind on top: stay low in the area.")
+          !named -> if (day.mostly == RunStep.Wind) Lang.pick("Rien à conseiller : trop de vent en haut.", "Nothing to advise: too much wind on top.") else Lang.pick("Trop de vent en haut, et aucune piste ne se détache.", "Too much wind on top, and no run stands out.")
+          late && day.afternoon.isEmpty() -> Lang.pick("Plutôt le matin.", "Rather in the morning.") + if (storm) Lang.pick(" L’après-midi, restez en bas du domaine.", " In the afternoon, stay low in the area.") else ""
+          early && day.morning.isEmpty() -> Lang.pick("Plutôt l’après-midi.", "Rather in the afternoon.") + if (storm) Lang.pick(" Le matin, restez en bas du domaine.", " In the morning, stay low in the area.") else ""
+          storm -> Lang.pick("Trop de vent en haut : restez en bas du domaine.", "Too much wind on top: stay low in the area.")
           else -> Lang.pick("Choisissez les pistes abritées.", "Choose the sheltered runs.")
         }
+      return (if (worst >= 90) Lang.pick("Tempête", "Storm") else Lang.pick("Beaucoup de vent", "Strong wind")) + part(strong, hours) to
+        listOfNotNull(advice, snowFrom?.let { Lang.pick("La neige naturelle manque sous $it.", "Natural snow is thin under $it.") }).joinToString(" ")
     }
+    if (snowFrom != null) return Lang.pick("Restez au-dessus de $snowFrom", "Stay above $snowFrom") to listOfNotNull(Lang.pick("La neige naturelle manque plus bas.", "Natural snow is thin further down."), sky).joinToString(" ")
     val inCloud = day.out.values.count { it.reason.kind == Kind.InCloud }
     val raining = day.out.values.count { it.reason.kind == Kind.Rain }
     if (runs > 0 && day.times.size < runs * 0.3 && inCloud >= raining && inCloud > 0)
@@ -134,8 +136,14 @@ internal object RunsBrief {
       return Lang.pick("Grand froid", "Very cold") + (said.second?.let { ", $it" } ?: "") to
         listOfNotNull(Lang.pick("Il fait ${Units.deg(cold)} en haut à ${at.local}${NBSP}h.", "It is ${Units.deg(cold)} on top at ${at.local}:00."), sky).joinToString(" ")
     }
-    val falls = hours.sumOf { it.top.rainMm ?: 0.0 }
-    val first = if (falls >= 3 && said.second == null) Lang.pick("Il neige sur les hauteurs", "Snow on the heights") else said.first
+    val (snowing, wet) = hours.filter { it.top.tempC != null }.partition { it.top.tempC!! <= 0.5 }.let { (a, b) -> a.sumOf { it.top.rainMm ?: 0.0 } to b.sumOf { it.top.rainMm ?: 0.0 } }
+    val first =
+      when {
+        said.second != null -> said.first
+        wet >= 3 && wet >= snowing -> Lang.pick("De la pluie, même en haut", "Rain, even on top")
+        snowing >= 3 -> Lang.pick("Il neige sur les hauteurs", "Snow on the heights")
+        else -> said.first
+      }
     return first to (sky ?: if (named) Lang.pick("Le vent reste raisonnable.", "The wind stays moderate.").takeIf { worst < 50 } ?: Lang.pick("Du vent en haut.", "Wind on top.") else Lang.pick("Aucune piste ne se détache.", "No run stands out."))
   }
 
@@ -201,7 +209,9 @@ internal object RunsBrief {
     val title = Lang.pick("Il gèle", "Freezing")
     return when {
       zero != null -> Figure(title, Lang.pick("en haut", "on top"), Lang.pick("dès ${NearbyBoard.metres((zero / 50.0).roundToInt() * 50)}", "from ${NearbyBoard.metres((zero / 50.0).roundToInt() * 50)}"))
-      (h.foot.tempC ?: 1.0) <= 0 -> Figure(title, Lang.pick("partout", "everywhere"), Lang.pick("même en bas", "even at the base"))
+      (h.foot.tempC ?: 1.0) <= 0 && (h.top.tempC ?: 1.0) <= 0 -> Figure(title, Lang.pick("partout", "everywhere"), Lang.pick("même en bas", "even at the base"))
+      // The cold air lies in the valley.
+      (h.foot.tempC ?: 1.0) <= 0 -> Figure(title, Lang.pick("en bas", "at the base"), h.top.tempC?.let { Lang.pick("${Units.deg(it)} en haut", "${Units.deg(it)} on top") } ?: "")
       h.top.tempC != null -> Figure(title, Lang.pick("nulle part", "nowhere"), Lang.pick("${Units.deg(h.top.tempC)} en haut", "${Units.deg(h.top.tempC)} on top"))
       else -> Figure(title, "–", "")
     }
@@ -296,8 +306,11 @@ internal object RunsBrief {
     return Lang.pick(if (n == 1) "1 piste écartée" else "$n pistes écartées", if (n == 1) "1 run left out" else "$n runs left out") to if (only) ", $why" else Lang.pick(", surtout : $why", ", mostly: $why")
   }
 
+  /** The best time of a run in two lines; [good]: more than the least bad of a poor day. */
+  class Best(val first: String, val second: String, val good: Boolean)
+
   /** The best time of a run, and what ends it. */
-  fun time(run: Run, time: RunTime, day: RunsDay, plan: RunsPlan): Pair<String, String> {
+  fun time(run: Run, time: RunTime, day: RunsDay, plan: RunsPlan): Best {
     val span = Lang.pick("${time.from}${NBSP}h à ${time.to}${NBSP}h", "${time.from}:00 to ${time.to}:00")
     val at = { local: Int -> day.hours.firstOrNull { it.local == local }?.let { plan.hours[it.ts] } }
     val whole = time.from <= day.hours.first().local && time.to > day.hours.last().local
@@ -315,9 +328,23 @@ internal object RunsBrief {
           (then.through ?: 1.0) < (last.through ?: 1.0) - 0.1 -> Lang.pick("Ensuite le ciel se voile.", "Then the sky clouds over.")
           else -> null
         }
-    val during = (time.from until time.to).mapNotNull { at(it)?.all?.get(run) }
-    val sunny = during.count { cell(it) == Cell.Sun } * 2 > during.size
-    return (if (whole) Lang.pick("Bonne toute la journée", "Good all day").takeIf { day.hours.size > 2 } ?: Lang.pick("Plutôt de $span", "Rather from $span") else Lang.pick("Plutôt de $span", "Rather from $span")) to
-      (why ?: if (sunny) Lang.pick("Au soleil presque tout le temps.", "In the sun nearly all the time.") else Lang.pick("Le meilleur moment du jour, sans grand soleil.", "The best time of the day, without much sun."))
+    val during = (time.from until time.to).mapNotNull { at(it)?.all?.get(run) }.map(::cell)
+    fun most(vararg of: Cell) = during.count { it in of } * 2 > during.size
+    val windy = most(Cell.Windy, Cell.TooWindy)
+    val good = !windy && !most(Cell.Hidden, Cell.Rain)
+    // The best of the day is not always a good one, and a day half over or half forecast is not a whole one.
+    val full = whole && good && during.none { it == Cell.Windy || it == Cell.TooWindy || it == Cell.Rain } && day.hours.first().local == RunRule.TABLE.first && day.hours.last().local == RunRule.TABLE.last
+    return Best(
+      if (full) Lang.pick("Bonne toute la journée", "Good all day") else Lang.pick("Plutôt de $span", "Rather from $span"),
+      when {
+        windy -> Lang.pick("Le moins mauvais moment : le vent reste fort.", "The least bad time: the wind stays strong.")
+        most(Cell.Hidden) -> Lang.pick("Le moins mauvais moment, sous un ciel bouché.", "The least bad time, under a thick sky.")
+        why != null -> why
+        whole && day.hours.last().local < RunRule.TABLE.last -> Lang.pick("Les heures suivantes ne sont pas encore prévues.", "The hours after that are not forecast yet.")
+        most(Cell.Sun) -> Lang.pick("Au soleil presque tout le temps.", "In the sun nearly all the time.")
+        else -> Lang.pick("Le meilleur moment du jour, sans grand soleil.", "The best time of the day, without much sun.")
+      },
+      good,
+    )
   }
 }

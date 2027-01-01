@@ -264,6 +264,7 @@ internal fun RunsPage(
             Legend(advice != null, pal)
             if (p != null && day != null && hour != null) {
               DayBrief(weather, p, day, hour, reads, danger, map, now, off, pal, onRun = { choose(it, emptyList()) })
+              if (levels.isEmpty()) NoSnow(reads.snowWaiting, pal)
               LiveLink(area.id, pal)
             } else if (hour != null) DangerRow(reads, danger, hour, off, pal)
             if (hour != null) {
@@ -272,7 +273,7 @@ internal fun RunsPage(
               SnowToFall(weather, hour, null, now, off, pal)
             }
             if (p != null && advice != null && day != null && hour != null) {
-              RunsTable(area.id, map, p, day, advice, hour, pal, onHour = pickHour) { choose(it, emptyList()) }
+              RunsTable(area.id, map, p, day, advice, hour, reads.snowWaiting, pal, onHour = pickHour) { choose(it, emptyList()) }
             } else if (p != null) Text(Lang.pick("Conseils par piste de 9 h à 17 h.", "Advice for each run from 9:00 to 17:00."), color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Medium)
             Terms(pal)
             snowAlert?.let { SnowAlertButton(it) }
@@ -283,11 +284,12 @@ internal fun RunsPage(
               SunLegend(pal)
               SnowToFall(weather, hour, run, now, off, pal)
             }
+            if (levels.isEmpty()) NoSnow(reads.snowWaiting, pal)
             if (p != null && day != null) RunTimeBox(run, p, day, pal)
             if (hour != null) DangerRow(reads, danger, hour, off, pal)
             Terms(pal)
           }
-          SnowSource(snow, now, off, pal)
+          SnowSource(snow, reads.sides.isNotEmpty(), now, off, pal)
           Text(RunsWords.credit(), color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium)
         }
       }
@@ -405,20 +407,23 @@ private fun Legend(advised: Boolean, pal: BoardPalette) {
 
 @Composable
 private fun DangerRow(reads: SkiReads, danger: Int?, hour: RunsHour, offsetS: Int, pal: BoardPalette) {
-  val (first, second) = RunsWords.bulletin(reads.bulletin, danger, hour, offsetS)
+  val (first, second) = RunsWords.bulletin(reads.bulletin, danger, hour, offsetS, reads.bulletinWaiting, reads.bulletinFailed)
   val ink = danger?.let { pal.nearbyTone(HomeBoard.avalancheTone(it)) } ?: pal.t3
   Row(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.5.dp, ink, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 9.dp).semantics(mergeDescendants = true) {},
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Text(danger?.toString() ?: "?", color = ink, fontSize = fs(26f), fontWeight = FontWeight.Bold)
+    Text(danger?.toString() ?: if (reads.bulletinWaiting) "…" else "?", color = ink, fontSize = fs(26f), fontWeight = FontWeight.Bold)
     Column {
       Text(first, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold)
       Text(second, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
     }
   }
 }
+
+@Composable
+private fun NoSnow(waiting: Boolean, pal: BoardPalette) = Text(RunsWords.noSnow(waiting), color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.SemiBold, lineHeight = 1.3.em)
 
 /** What the advice is not, said in one place and folded. */
 @Composable

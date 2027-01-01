@@ -223,7 +223,7 @@ internal fun DayBrief(
     Text(second, color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
   }
   Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    for (f in listOf(RunsBrief.feels(hour), RunsBrief.freezing(w, hour, offsetS), RunsBrief.avalanches(reads.bulletin, danger, hour, false, offsetS))) {
+    for (f in listOf(RunsBrief.feels(hour), RunsBrief.freezing(w, hour, offsetS), RunsBrief.avalanches(reads.bulletin, danger, hour, reads.bulletinWaiting, offsetS))) {
       val ink = f.tone?.let { pal.nearbyTone(it) }
       Column(Modifier.weight(1f).fillMaxHeight().border(1.5.dp, ink ?: pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 7.dp).semantics(mergeDescendants = true) {}) {
         Text(f.title, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -455,7 +455,7 @@ private const val PAGE = 40
 
 /** The runs side by side, a square for each hour: the best few, then all of them when asked, by colour, with those left out and why. */
 @Composable
-internal fun RunsTable(area: String, map: RunsMap, plan: RunsPlan, day: RunsDay, advice: RunsAdvice, hour: RunsHour, pal: BoardPalette, onHour: (Long) -> Unit, onRun: (Run) -> Unit) {
+internal fun RunsTable(area: String, map: RunsMap, plan: RunsPlan, day: RunsDay, advice: RunsAdvice, hour: RunsHour, snowWaiting: Boolean, pal: BoardPalette, onHour: (Long) -> Unit, onRun: (Run) -> Unit) {
   var whole by rememberSaveable(area) { mutableStateOf(false) }
   var colour by rememberSaveable(area) { mutableStateOf<RunColour?>(null) }
   var many by rememberSaveable(area, whole, colour) { mutableIntStateOf(PAGE) }
@@ -498,7 +498,7 @@ internal fun RunsTable(area: String, map: RunsMap, plan: RunsPlan, day: RunsDay,
           }
         }
       }
-      for ((run, c) in rows) TableRow(run, c, sides[run.view].orEmpty(), plan, hour, pal) { onRun(run) }
+      for ((run, c) in rows) TableRow(run, c, sides[run.view].orEmpty(), plan, hour, snowWaiting, pal) { onRun(run) }
     }
     val present = remember(rows) { rows.flatMapTo(HashSet()) { it.second.filterNotNull() } }
     Swatches(RunsBrief.Cell.entries.filter { it in present }, pal)
@@ -523,7 +523,7 @@ internal fun RunsTable(area: String, map: RunsMap, plan: RunsPlan, day: RunsDay,
 }
 
 @Composable
-private fun TableRow(run: Run, cells: List<RunsBrief.Cell?>, side: String, plan: RunsPlan, hour: RunsHour, pal: BoardPalette, onClick: () -> Unit) {
+private fun TableRow(run: Run, cells: List<RunsBrief.Cell?>, side: String, plan: RunsPlan, hour: RunsHour, snowWaiting: Boolean, pal: BoardPalette, onClick: () -> Unit) {
   val cover = plan.covers[run]
   val at = cells.getOrNull(hour.local - RunRule.TABLE.first)
   val said =
@@ -570,7 +570,7 @@ private fun TableRow(run: Run, cells: List<RunsBrief.Cell?>, side: String, plan:
           drawLine(RunsTone.Earth, Offset(0f, 29 * k), Offset(size.width, 29 * k), 3.5f * k)
         }
         Text("${RunsWords.five(high)}${Lang.pick(" à ", "–")}${RunsWords.five(low)}", color = pal.text, fontSize = fs(11.5f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
-      } else Text("…", color = pal.t3, fontSize = fs(13f))
+      } else Text(if (snowWaiting) "…" else "–", color = pal.t3, fontSize = fs(13f))
     }
     Canvas(Modifier.weight(CELLS).fillMaxHeight()) {
       val one = size.width / cells.size
@@ -647,26 +647,26 @@ internal fun Folded(words: String, pal: BoardPalette, content: @Composable () ->
 internal fun RunTimeBox(run: Run, plan: RunsPlan, day: RunsDay, pal: BoardPalette) {
   val out = day.out[run]
   val time = day.times[run]
-  val (first, second) =
-    if (out != null) Lang.pick("À éviter ce jour-là", "To avoid that day") to RunsWords.reason(out.reason).replaceFirstChar { it.uppercase() } + "."
+  val best =
+    if (out != null) RunsBrief.Best(Lang.pick("À éviter ce jour-là", "To avoid that day"), RunsWords.reason(out.reason).replaceFirstChar { it.uppercase() } + ".", false)
     else if (time != null) remember(run, plan, day) { RunsBrief.time(run, time, day, plan) } else return
   val ink = Color(0xFF1B2230)
   Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(if (out == null) RunsInk.Gold else Color(0xFFE6ECF5)).padding(horizontal = 13.dp, vertical = 10.dp).semantics(mergeDescendants = true) {},
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(if (best.good) RunsInk.Gold else Color(0xFFE6ECF5)).padding(horizontal = 13.dp, vertical = 10.dp).semantics(mergeDescendants = true) {},
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(11.dp),
   ) {
-    Icon(painterResource(if (out == null) R.drawable.ic_star else R.drawable.ic_close), null, tint = ink, modifier = Modifier.size(21.dp))
+    if (best.good || out != null) Icon(painterResource(if (out == null) R.drawable.ic_star else R.drawable.ic_close), null, tint = ink, modifier = Modifier.size(21.dp))
     Column {
-      Text(first, color = ink, fontSize = fs(16f), fontWeight = FontWeight.Bold)
-      Text(second, color = ink, fontSize = fs(14f), fontWeight = FontWeight.Medium)
+      Text(best.first, color = ink, fontSize = fs(16f), fontWeight = FontWeight.Bold)
+      Text(best.second, color = ink, fontSize = fs(14f), fontWeight = FontWeight.Medium)
     }
   }
 }
 
 /** What the snow of the page is, and is not. */
 @Composable
-internal fun SnowSource(snow: SnowDepth?, now: Long, offsetS: Int, pal: BoardPalette) {
+internal fun SnowSource(snow: SnowDepth?, bySide: Boolean, now: Long, offsetS: Int, pal: BoardPalette) {
   if (snow == null || snow.levels.isEmpty()) return
   val date = snow.modelDate.split("-").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 3 }?.let { (y, m, d) -> PlaceBoard.snowDay(PlaceBoard.daysOf(y, m, d) * 86_400L + 43_200L, now, offsetS) }
   fun on(day: String) = if (day.firstOrNull()?.isDigit() == true) Lang.pick("du $day", "of $day") else Lang.pick(if (day == "hier") "d’hier" else "d’$day", "of $day")
@@ -678,7 +678,8 @@ internal fun SnowSource(snow: SnowDepth?, now: Long, offsetS: Int, pal: BoardPal
     buildAnnotatedString {
       append(Lang.pick("Neige naturelle ", "Natural snow, "))
       withStyle(bold(pal.t2)) { append(Lang.pick("estimée", "estimated")) }
-      append(Lang.pick(" par altitude et par versant : modèle de Météo-France ${date?.let(::on) ?: ""}, pas mesurée sur la piste. Neige de culture inconnue.", " by height and slope: Météo-France’s model ${date?.let(::on) ?: ""}, not measured on the run. Machine-made snow is not known."))
+      append(if (bySide) Lang.pick(" par altitude et par versant", " by height and slope") else Lang.pick(" par altitude", " by height"))
+      append(Lang.pick(" : modèle de Météo-France ${date?.let(::on) ?: ""}, pas mesurée sur la piste. Neige de culture inconnue.", ": Météo-France’s model ${date?.let(::on) ?: ""}, not measured on the run. Machine-made snow is not known."))
       measured?.let { append(it) }
     },
     color = pal.t3,

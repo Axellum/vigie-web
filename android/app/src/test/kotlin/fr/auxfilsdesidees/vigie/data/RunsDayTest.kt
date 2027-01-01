@@ -56,8 +56,9 @@ class RunsDayTest {
       // From 16:00 the cloud is down to the foot.
       if (h.local == 14) assertTrue(a.notes.isNotEmpty() && a.notes.keys.maxOf { it.topM } < blown.maxOf { it.topM })
     }
-    val (title, _) = RunsBrief.sentence(w, day, plan, true)
+    val (title, advice) = RunsBrief.sentence(w, day, plan, true)
     assertEquals("Tempête l’après-midi", title)
+    assertTrue(advice, "restez en bas du domaine" in advice)
     val wind = RunsBrief.warnings(w, day.hours, bulletin.region, true, 3600).first()
     assertEquals(RunsBrief.Trap.Wind, wind.of)
     assertTrue(wind.text, wind.text.startsWith("60\u00A0km/h à midi, 100 à 18\u00A0h"))
@@ -126,5 +127,75 @@ class RunsDayTest {
     val day = plan.days.getValue(first + 2)
     assertTrue(day.out.values.none { it.step == RunStep.Snow })
     assertTrue(RunsBrief.sentence(w, day, plan, true).first.isNotBlank())
+  }
+
+  /** The snow lacks low down and the storm blows up high: the page must not send anyone up. */
+  @Test
+  fun neverSendsUpIntoAStorm() {
+    val thin = flat.map { if (it.elevationM <= 1200) it.copy(depthCm = 2.0) else it }
+    val w = RunsWeather(2476, 1031, weather().hours, thin, air = bulletin.air)
+    val plan = RunRule.plan(map, w)
+    val day = plan.days.getValue(first)
+    assertTrue(day.out.values.count { it.step == RunStep.Snow } >= day.judged * 0.15)
+    val (title, advice) = RunsBrief.sentence(w, day, plan, true)
+    assertTrue(title, title.startsWith("Tempête"))
+    assertTrue(advice, "au-dessus" !in title + advice && "manque sous" in advice)
+  }
+
+  private fun calm(change: (RunsHour) -> RunsHour): RunsWeather {
+    val grey = weather { it.copy(cloudCoverPct = 100.0, cloudLowPct = 0.0, gustKmh = 15.0, rainMm = 0.0, tempC = -3.0, dewPointC = -8.0, feelsLikeC = -5.0) }
+    return RunsWeather(2476, 1031, grey.hours.map(change), flat)
+  }
+
+  @Test
+  fun neverCallsRainSnow() {
+    for (snow in listOf(flat, emptyList())) for (until in listOf(13, 17)) {
+      val w = calm { h -> if (h.local in 9 until until) RunsHour(h.ts, h.day, h.local, h.top.copy(tempC = 2.0, rainMm = 1.0), h.foot.copy(tempC = 6.0, rainMm = 1.0)) else h }.let { RunsWeather(2476, 1031, it.hours, snow) }
+      val plan = RunRule.plan(map, w)
+      val said = RunsBrief.sentence(w, plan.days.getValue(first + 2), plan, false).first
+      assertTrue(said, "luie" in said && "neige" !in said)
+    }
+    val w = calm { h -> RunsHour(h.ts, h.day, h.local, h.top.copy(rainMm = 1.0), h.foot) }
+    val plan = RunRule.plan(map, w)
+    assertEquals("Il neige sur les hauteurs", RunsBrief.sentence(w, plan.days.getValue(first + 2), plan, false).first)
+  }
+
+  @Test
+  fun saysARunIsGoodAllDayOnlyWhenItIs() {
+    fun times(w: RunsWeather): List<RunsBrief.Best> = RunRule.plan(map, w).let { p -> p.days.getValue(first + 1).let { d -> d.times.map { (r, t) -> RunsBrief.time(r, t, d, p) } } }
+    val sunny = calm { h -> RunsHour(h.ts, h.day, h.local, h.top.copy(cloudCoverPct = 0.0), h.foot.copy(cloudCoverPct = 0.0)) }
+    assertTrue(times(sunny).any { it.first == "Bonne toute la journée" && it.good })
+    val windy = calm { h -> RunsHour(h.ts, h.day, h.local, h.top.copy(gustKmh = 56.0, windDeg = null), h.foot.copy(gustKmh = 56.0, windDeg = null)) }
+    assertTrue(times(windy).isNotEmpty() && times(windy).none { it.good || it.first.startsWith("Bonne") })
+    val short = RunsWeather(2476, 1031, sunny.hours.filter { it.day == first + 1 && it.local <= 11 }, flat)
+    assertTrue(times(short).isNotEmpty() && times(short).none { it.first.startsWith("Bonne") })
+  }
+
+  @Test
+  fun saysWhereItFreezes() {
+    fun at(top: Double, foot: Double) = calm { h -> RunsHour(h.ts, h.day, h.local, h.top.copy(tempC = top), h.foot.copy(tempC = foot)) }.let { RunsBrief.freezing(it, it.hours.first(), 3600).value }
+    assertEquals("partout", at(-8.0, -2.0))
+    assertEquals("en bas", at(2.0, -4.0))
+    assertEquals("nulle part", at(1.0, 5.0))
+  }
+
+  /** One hour in two without its wind: nothing is known to be wrong, nothing is left out, and it holds. */
+  @Test
+  fun holdsWithHoursMissing() {
+    val w = calm { h -> if (h.local % 2 == 0) RunsHour(h.ts, h.day, h.local, h.top.copy(gustKmh = null), h.foot) else h }
+    val day = RunRule.plan(map, w).days.getValue(first + 1)
+    assertTrue(day.out.isEmpty() && day.times.isNotEmpty())
+  }
+
+  @Test
+  fun leavesOutForTheSnowARunWithoutAStretch() {
+    val area = RunsParser.read(File("src/main/assets/scene/runs/alpe-d-huez.json").readText())
+    assertTrue(area.runs.any { it.parts.isEmpty() })
+    val w = RunsWeather(3330, 1125, calm { it }.hours, listOf(SnowLevel(900, 1.0, false), SnowLevel(3600, 1.0, false)))
+    val plan = RunRule.plan(area, w)
+    val day = plan.days.getValue(first + 1)
+    assertEquals(day.judged, day.out.size)
+    assertTrue(area.runs.filter { it.parts.isEmpty() && it in plan.covers }.all { it in day.out && it in plan.hours.getValue(day.hours.first().ts).avoided })
+    assertEquals("Presque pas de neige sur les pistes", RunsBrief.sentence(w, day, plan, false).first)
   }
 }
