@@ -25,6 +25,7 @@ import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
+import fr.auxfilsdesidees.vigie.data.SnowSide
 import fr.auxfilsdesidees.vigie.ui.Cover
 import fr.auxfilsdesidees.vigie.ui.CoverAnswer
 import fr.auxfilsdesidees.vigie.ui.CoverChips
@@ -53,6 +54,8 @@ internal class SkiReads(
   val snowWaiting: Boolean,
   val footFailed: Boolean,
   val notes: List<String>,
+  /** The snow on slopes, for an area with its runs; empty until it is read. */
+  val sides: List<SnowSide> = emptyList(),
 )
 
 /**

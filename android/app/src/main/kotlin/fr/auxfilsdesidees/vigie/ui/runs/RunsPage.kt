@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,7 +31,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,27 +39,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -72,48 +63,38 @@ import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.Run
 import fr.auxfilsdesidees.vigie.data.RunColour
 import fr.auxfilsdesidees.vigie.data.RunRule
-import fr.auxfilsdesidees.vigie.data.RunVerdict
-import fr.auxfilsdesidees.vigie.data.RunsAdvice
 import fr.auxfilsdesidees.vigie.data.RunsHour
 import fr.auxfilsdesidees.vigie.data.RunsMap
+import fr.auxfilsdesidees.vigie.data.RunsPlan
 import fr.auxfilsdesidees.vigie.data.RunsWeather
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.ui.board.BeachStar
 import fr.auxfilsdesidees.vigie.ui.Cover
-import fr.auxfilsdesidees.vigie.ui.CoverAnswer
 import fr.auxfilsdesidees.vigie.ui.CoverChips
-import fr.auxfilsdesidees.vigie.ui.CoverFigures
-import fr.auxfilsdesidees.vigie.ui.board.CoverGo
 import fr.auxfilsdesidees.vigie.ui.CoverPage
 import fr.auxfilsdesidees.vigie.ui.CoverSize
 import fr.auxfilsdesidees.vigie.ui.LocalPageScroll
 import fr.auxfilsdesidees.vigie.ui.LocalPageShown
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
-import fr.auxfilsdesidees.vigie.ui.board.FamilyIcon
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.MountainSection
-import fr.auxfilsdesidees.vigie.ui.board.MountainSectionView
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
-import fr.auxfilsdesidees.vigie.ui.board.SectionCover
-import fr.auxfilsdesidees.vigie.ui.board.SkiCover
 import fr.auxfilsdesidees.vigie.ui.board.SkiReads
 import fr.auxfilsdesidees.vigie.ui.board.SkiRest
 import fr.auxfilsdesidees.vigie.ui.board.SnowAlertButton
 import fr.auxfilsdesidees.vigie.ui.board.SnowButton
-import fr.auxfilsdesidees.vigie.ui.board.TilesView
 import fr.auxfilsdesidees.vigie.ui.board.fs
 import fr.auxfilsdesidees.vigie.ui.board.nearbyTone
-import fr.auxfilsdesidees.vigie.ui.board.parts
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.MountainOfRuns
 import fr.auxfilsdesidees.vigie.ui.scene.Room
 import fr.auxfilsdesidees.vigie.ui.scene.SceneAsk
-import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -139,7 +120,8 @@ internal object RunsPages {
 
 /**
  * The page of a ski area whose runs the app has, under the same head as the others: the whole mountain with its runs, those to choose and those to avoid at the
- * hour; a run touched, its side of the mountain closer and what the weather makes of it; then all that the page of an area has ([SkiCoverPage][fr.auxfilsdesidees.vigie.ui.board.SkiCoverPage]).
+ * hour; under it the days, the sum of the one shown, the mountain cut through and the runs side by side; a run touched, its side of the mountain closer, then itself cut through.
+ * One day and one hour lead it all. The bulletin and the rest of the page of an area ([SkiRest]) are folded at its foot.
  */
 @Composable
 internal fun RunsPage(
@@ -156,7 +138,6 @@ internal fun RunsPage(
   selected: Int,
   onSelect: (Int) -> Unit,
   star: BeachStar,
-  go: CoverGo?,
   now: Long,
   snowAlert: SnowButton?,
   onBulletin: (String) -> Unit,
@@ -180,12 +161,15 @@ internal fun RunsPage(
   val snow = reads.snow
   val levels = snow?.levels.orEmpty() + reads.snowBelow?.levels.orEmpty()
   val fallen = top.days.mapNotNull { d -> HomeBoard.dayOf(d.date)?.let { day -> d.snowfallCm?.let { day to it } } }.toMap()
-  // Worked out again with what it is made of, not with each minute that passes.
-  val all by
-    produceState<Map<Long, RunsAdvice>?>(null, map, hours.map { listOf(it.ts, it.top, it.foot) }, levels, fallen, reads.snowWaiting) {
-      if (!reads.snowWaiting) value = withContext(Dispatchers.Default) { RunRule.of(map, RunsWeather(topM, footM, hours, levels, fallen)) }
+  val weather = remember(hours, levels, fallen, reads.sides, reads.bulletin?.air) { RunsWeather(topM, footM, hours, levels, fallen, reads.sides, reads.bulletin?.air.orEmpty()) }
+  val from = MountainSection.hourFrom(now)
+  // Worked out again with what it is made of, not with each minute that passes. The snow can take half a minute to come: the rest does not wait for it.
+  val plan by
+    produceState<RunsPlan?>(null, map, hours.map { listOf(it.ts, it.top, it.foot) }, levels, fallen, reads.sides, reads.bulletin?.air, reads.snowWaiting) {
+      if (reads.snowWaiting) delay(SNOW_WAIT_MS)
+      value = withContext(Dispatchers.Default) { RunRule.plan(map, weather, from) }
     }
-  val advice = all?.get(ts)
+  val advice = plan?.hours?.get(ts)
   val danger = reads.bulletin?.takeIf { MountainSection.bulletinUntil(it, h.ts, now, off) == null }?.let { NearbyBoard.areaLevel(area, it) }
 
   val fromM = DrawnScenes.snowFromM(snow, reads.snowBelow)
@@ -221,7 +205,6 @@ internal fun RunsPage(
   val density = LocalDensity.current.density
   var pictureTop by remember { mutableFloatStateOf(0f) }
   var wordsFoot by remember { mutableFloatStateOf(0f) }
-  val told = go?.let { g -> if (!future) g else g.danger()?.takeIf { danger != null } }
   val run = state.run.takeIf { state.side != null }
 
   CoverPage(
@@ -260,53 +243,60 @@ internal fun RunsPage(
         if (side == null) CoverChips(chips, selected, star, onSelect) else BackRow(side.name, back)
       }
     },
-    weather = { EndsRow(h, Modifier.graphicsLayer { alpha = 1 - state.closer }) },
+    weather = { EndsRow(h, hour?.let(weather::ridge), Modifier.graphicsLayer { alpha = 1 - state.closer }) },
     answer = null,
     figures = {},
   ) {
     ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
       BoxWithConstraints(Modifier.fillMaxWidth()) {
         val w = maxWidth.value
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          if (run != null) RunHead(run, map, advice, danger, state.others, pal) { choose(it, emptyList()) }
-          HoursStrip(offered, ts, off, run, all, pal) { chosen = it }
+        val p = plan
+        val dayOf = hour?.day ?: HomeBoard.localDay(ts, off)
+        val day = p?.days?.get(dayOf)?.takeIf { it.hours.isNotEmpty() }
+        val pickHour = { t: Long -> chosen = t }
+        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+          if (run != null) {
+            RunHead(run, map, state.others, pal) { choose(it, emptyList()) }
+            if (hour != null) RunCut(run, p?.covers?.get(run), weather, hour, advice?.all?.get(run), now, Modifier.bleed())
+          }
+          DaysRow(top, offered, weather, dayOf, off, ts, pal, pickHour)
           if (run == null) {
             Legend(advice != null, pal)
-            if (hour != null) DangerRow(reads, danger, hour, off, pal)
-            if (advice != null) {
-              RunList(R.drawable.ic_star, RunsInk.Gold, RunsWords.verdict(RunVerdict.Good, null), advice.chosen, advice, danger, Lang.pick("Aucune ne se détache", "None stands out"), pal) { choose(it, emptyList()) }
-              RunList(R.drawable.ic_close, pal.t2, RunsWords.verdict(RunVerdict.Avoid, null), advice.avoided, advice, danger, Lang.pick("Aucune à cette heure", "None at this hour"), pal) { choose(it, emptyList()) }
-            } else if (all != null)
-              Text(Lang.pick("Conseils par piste de 9 h à 17 h.", "Advice for each run from 9:00 to 17:00."), color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Medium)
+            if (p != null && day != null && hour != null) {
+              DayBrief(weather, p, day, hour, reads, danger, map, now, off, pal, onRun = { choose(it, emptyList()) })
+              LiveLink(area.id, pal)
+            } else if (hour != null) DangerRow(reads, danger, hour, off, pal)
+            if (hour != null) {
+              MountainCut(weather, hour, now, area.lat, area.lon, Modifier.bleed())
+              HoursChart(weather, offered, hour, null, p, pal, Modifier.bleed(), pickHour)
+              SnowToFall(weather, hour, null, now, off, pal)
+            }
+            if (p != null && advice != null && day != null && hour != null) {
+              RunsTable(area.id, map, p, day, advice, hour, pal, onHour = pickHour) { choose(it, emptyList()) }
+            } else if (p != null) Text(Lang.pick("Conseils par piste de 9 h à 17 h.", "Advice for each run from 9:00 to 17:00."), color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Medium)
             Terms(pal)
-            val figures = SkiCover.figures(h, top, snow, now, off)
-            ProvideTextStyle(TextStyle(color = Color.White, lineHeight = 1.17.em)) {
-              told?.let { CoverAnswer(it.words, it.spoken) }
-              CoverFigures(figures)
-            }
-            // The danger is told above, for the hour shown.
-            val sentence = NearbyBoard.areaSentence(area, top, foot, null, now, off, covered = true)
-            if (sentence.isNotEmpty()) Text(parts(sentence, pal), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
             snowAlert?.let { SnowAlertButton(it) }
-            val under = SectionCover(at, { chosen = it }) { of ->
-              TilesView(w, pal) { SkiCover.tiles(of, area, snow, fromM, now, off, figures) }
-              Text(NearbyBoard.areaRest(area), color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
-            }
-            MountainSectionView(area.id, footM, topM, reads.hours, off, reads.bulletin, snow, now, w, pal, MountainSection.waiting(true, true, false, reads.footFailed), cover = under)
-            SkiRest(area, top, foot, foot, reads.bulletin, onBulletin, now, w, pal, snow, reads.hours)
+            Folded(Lang.pick("Bulletin d’avalanche, heures et jours", "Avalanche bulletin, hours and days"), pal) { SkiRest(area, top, foot, foot, reads.bulletin, onBulletin, now, w, pal, snow, reads.hours) }
           } else {
-            val a = advice?.all?.get(run)
-            if (danger != null && danger >= RunsWords.HIGH_DANGER && hour != null) DangerRow(reads, danger, hour, off, pal)
-            if (a != null) TilesView(w, pal) { RunsWords.tiles(run, a, hour?.top?.gustKmh) }
-            Profile(run, pal)
+            if (hour != null) {
+              HoursChart(weather, offered, hour, run, p, pal, Modifier.bleed(), pickHour)
+              SunLegend(pal)
+              SnowToFall(weather, hour, run, now, off, pal)
+            }
+            if (p != null && day != null) RunTimeBox(run, p, day, pal)
+            if (hour != null) DangerRow(reads, danger, hour, off, pal)
             Terms(pal)
           }
+          SnowSource(snow, now, off, pal)
           Text(RunsWords.credit(), color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium)
         }
       }
     }
   }
 }
+
+/** How long the page waits for the snow before it says what it can without it. */
+private const val SNOW_WAIT_MS = 1500L
 
 /** The points past which the land of a drawing would end inside the picture. */
 private const val WIDEST = 700f
@@ -330,7 +320,7 @@ private fun BackRow(side: String, onBack: () -> Unit) {
 
 /** The weather of the two ends, in one line: the mountain has the room. */
 @Composable
-private fun EndsRow(h: MountainSection.Hour, modifier: Modifier) {
+private fun EndsRow(h: MountainSection.Hour, ridge: Pair<Double, Boolean>?, modifier: Modifier) {
   FlowRow(modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
     @Composable
     fun end(value: String, words: String) =
@@ -340,33 +330,25 @@ private fun EndsRow(h: MountainSection.Hour, modifier: Modifier) {
       }
     h.topC?.let { end(Units.deg(it), Lang.pick("en haut", "on top")) }
     h.footC?.let { end(Units.deg(it), Lang.pick("en bas", "at the base")) }
-    h.gustKmh?.let { end(Units.speed(it), Lang.pick("rafales en haut", "gusts on top")) }
+    // The same wind as under the mountain: that of the avalanche bulletin where it is the stronger, to 5 km/h as it gives it.
+    if (ridge?.second == true) end(Units.speed(RunsBrief.fives(ridge.first)), Lang.pick("vent en haut", "wind on top"))
+    else h.gustKmh?.let { end(Units.speed(it), Lang.pick("rafales en haut", "gusts on top")) }
   }
 }
 
 @Composable
-private fun ColourDot(c: RunColour, size: Dp) = Box(Modifier.size(size).background(RunsInk.of(c), CircleShape).border(1.5.dp, Color.White, CircleShape))
+internal fun ColourDot(c: RunColour, size: Dp) = Box(Modifier.size(size).background(RunsInk.of(c), CircleShape).border(1.5.dp, Color.White, CircleShape))
 
-/** The mark of a verdict: a star, a cross, or a small dot for neither. */
+/** The run chosen: its name, what it is, the one before and the one after it, and those the finger may have meant. */
 @Composable
-private fun Mark(stands: RunVerdict, size: Dp, pal: BoardPalette) {
-  when (stands) {
-    RunVerdict.Good -> Icon(painterResource(R.drawable.ic_star), null, tint = RunsInk.Gold, modifier = Modifier.size(size))
-    RunVerdict.Avoid -> Icon(painterResource(R.drawable.ic_close), null, tint = pal.text, modifier = Modifier.size(size))
-    RunVerdict.Fair -> Box(Modifier.size(size), contentAlignment = Alignment.Center) { Box(Modifier.size(size * 0.4f).background(pal.t4, CircleShape)) }
-  }
-}
-
-/** The run chosen: its name, what it is, the one before and the one after it, those the finger may have meant, and what the weather makes of it. */
-@Composable
-private fun RunHead(run: Run, map: RunsMap, advice: RunsAdvice?, danger: Int?, others: List<Run>, pal: BoardPalette, onRun: (Run) -> Unit) {
+private fun RunHead(run: Run, map: RunsMap, others: List<Run>, pal: BoardPalette, onRun: (Run) -> Unit) {
   // From the left of the drawing to its right.
   val around = remember(map, run.view) { map.runs.filter { it.view == run.view }.sortedBy { Box.of(it.lines).x0 } }
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     ColourDot(run.colour, 22.dp)
     Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
       Text(run.name, color = pal.text, fontSize = fs(20f), fontWeight = FontWeight.Bold)
-      Text(RunsWords.about(run), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
+      Text(RunsWords.short(run, map.view(run.view).name), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
     }
     for ((step, label) in listOf(-1 to Lang.pick("Piste d’avant", "Previous run"), 1 to Lang.pick("Piste d’après", "Next run")))
       Box(
@@ -389,93 +371,6 @@ private fun RunHead(run: Run, map: RunsMap, advice: RunsAdvice?, danger: Int?, o
           Text(other.name, color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.SemiBold)
         }
     }
-  val a = advice?.all?.get(run)
-  if (a != null) {
-    val stands = advice.standsOut(run)
-    val (ground, ink) =
-      when (stands) {
-        RunVerdict.Good -> RunsInk.Gold to Color(0xFF241A00)
-        RunVerdict.Avoid -> Color(0xFFE6ECF5) to Color(0xFF14233C)
-        RunVerdict.Fair -> pal.text.copy(alpha = 0.1f) to pal.text
-      }
-    FlowRow(
-      Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(ground).padding(horizontal = 12.dp, vertical = 9.dp).semantics(mergeDescendants = true) {},
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-      itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-      if (stands != RunVerdict.Fair) Icon(painterResource(if (stands == RunVerdict.Good) R.drawable.ic_star else R.drawable.ic_close), null, tint = ink, modifier = Modifier.size(18.dp))
-      Text(RunsWords.verdict(stands, danger), color = ink, fontSize = fs(16f), fontWeight = FontWeight.Bold)
-      Text(RunsWords.why(a, stands, danger), color = ink, fontSize = fs(14f), fontWeight = FontWeight.Medium)
-    }
-  }
-}
-
-/** A day, then the line over its hours: the weather on the summit, or what each hour makes of [run]. A finger slides along them. */
-@Composable
-private fun HoursStrip(offered: List<RunsHour>, ts: Long, offsetS: Int, run: Run?, all: Map<Long, RunsAdvice>?, pal: BoardPalette, onHour: (Long) -> Unit) {
-  if (offered.isEmpty()) return
-  val days = offered.groupBy { it.day }
-  val day = offered.firstOrNull { it.ts == ts }?.day ?: HomeBoard.localDay(ts, offsetS).takeIf { it in days } ?: days.keys.first()
-  val local = Math.floorMod(ts + offsetS, 86_400L).toInt() / 3600
-  Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    for ((d, of) in days) {
-      val on = d == day
-      Box(
-        Modifier.weight(1f)
-          .heightIn(min = 40.dp)
-          .clip(RoundedCornerShape(50))
-          .background(if (on) pal.accent.copy(alpha = 0.22f) else Color.Transparent)
-          .border(1.5.dp, if (on) pal.accent else pal.rule, RoundedCornerShape(50))
-          .clickable(role = Role.Tab) { onHour((of.firstOrNull { it.local >= local } ?: of.last()).ts) }
-          .semantics { selected = on },
-        contentAlignment = Alignment.Center,
-      ) {
-        Text(RunsWords.day(d), color = pal.text, fontSize = fs(14f), fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
-      }
-    }
-  }
-  val hours = days.getValue(day)
-  val choose by rememberUpdatedState(onHour)
-  Row(
-    Modifier.fillMaxWidth().pointerInput(hours.map { it.ts }) {
-      detectHorizontalDragGestures { change, _ ->
-        change.consume()
-        choose(hours[(change.position.x / size.width * hours.size).toInt().coerceIn(hours.indices)].ts)
-      }
-    }
-  ) {
-    for (h in hours) {
-      val on = h.ts == ts
-      val stands = run?.let { r -> all?.get(h.ts)?.takeIf { r in it.all }?.standsOut(r) }
-      val said =
-        listOfNotNull(HomeBoard.hourOnly(h.ts, offsetS), if (run == null) h.top.tempC?.let { Units.deg(it) + Lang.pick(" en haut", " on top") } else stands?.let { RunsWords.verdict(it, null) }).joinToString(", ")
-      Column(
-        Modifier.weight(1f)
-          .clip(RoundedCornerShape(12.dp))
-          .background(if (on) pal.accent.copy(alpha = 0.22f) else Color.Transparent)
-          .border(1.5.dp, if (on) pal.accent else Color.Transparent, RoundedCornerShape(12.dp))
-          .clickable { onHour(h.ts) }
-          .clearAndSetSemantics {
-            contentDescription = said
-            role = Role.Tab
-            selected = on
-            onClick {
-              onHour(h.ts)
-              true
-            }
-          }
-          .padding(vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        Text("${h.local}", color = pal.text, fontSize = fs(14f), fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
-        if (run == null) {
-          FamilyIcon(HomeBoard.wmoKind(h.top.weatherCode), 24.dp, pal)
-          Text(h.top.tempC?.let { Units.deg(it) } ?: "–", color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
-        } else if (stands != null) Mark(stands, 20.dp, pal) else Spacer(Modifier.size(20.dp))
-      }
-    }
-  }
 }
 
 /** What the lines over the mountain say. */
@@ -522,71 +417,6 @@ private fun DangerRow(reads: SkiReads, danger: Int?, hour: RunsHour, offsetS: In
       Text(first, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold)
       Text(second, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
     }
-  }
-}
-
-@Composable
-private fun RunList(icon: Int, tint: Color, title: String, runs: List<Run>, advice: RunsAdvice, danger: Int?, none: String, pal: BoardPalette, onRun: (Run) -> Unit) {
-  Column {
-    Row(Modifier.padding(top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(19.dp))
-      Text(title, color = pal.text, fontSize = fs(17f), fontWeight = FontWeight.Bold)
-      if (runs.isNotEmpty()) Text("${runs.size}", color = pal.t3, fontSize = fs(14f), fontWeight = FontWeight.Medium)
-    }
-    if (runs.isEmpty()) Text(none, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Medium)
-    // A whole mountain in the cloud has its runs by the dozen: the longest, then the others when asked for.
-    var open by rememberSaveable(title) { mutableStateOf(false) }
-    val listed = if (open || runs.size <= FEW + 1) runs else runs.take(FEW)
-    for (run in listed) {
-      val a = advice.all.getValue(run)
-      Box(Modifier.fillMaxWidth().height(1.dp).background(pal.rule))
-      Row(
-        Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable(role = Role.Button) { onRun(run) }.padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        ColourDot(run.colour, 15.dp)
-        Text(run.name, Modifier.weight(1f), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.SemiBold)
-        Text(RunsWords.why(a, advice.standsOut(run), danger), Modifier.weight(1.1f), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
-        Icon(painterResource(R.drawable.ic_chevron), null, tint = pal.t3, modifier = Modifier.size(18.dp))
-      }
-    }
-    if (listed.size < runs.size) {
-      Box(Modifier.fillMaxWidth().height(1.dp).background(pal.rule))
-      Box(Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable(role = Role.Button) { open = true }, contentAlignment = Alignment.CenterStart) {
-        Text(Lang.pick("Voir les ${runs.size - FEW} autres", "See the ${runs.size - FEW} others"), color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold)
-      }
-    }
-  }
-}
-
-private const val FEW = 6
-
-/** The run from its top to its foot, in the colour of its signs. */
-@Composable
-private fun Profile(run: Run, pal: BoardPalette) {
-  if (run.profile.size < 2) return
-  Canvas(Modifier.fillMaxWidth().height(58.dp)) {
-    val long = run.profile.last().first
-    val high = run.profile.maxOf { it.second }
-    val low = run.profile.minOf { it.second }
-    val pad = 6.dp.toPx()
-    val line = Path()
-    run.profile.forEachIndexed { i, (m, z) ->
-      val x = (m / long * size.width).toFloat()
-      val y = (pad + (high - z) / max(1.0, high - low) * (size.height - 2 * pad)).toFloat()
-      if (i == 0) line.moveTo(x, y) else line.lineTo(x, y)
-    }
-    val ground =
-      Path().apply {
-        addPath(line)
-        lineTo(size.width, size.height)
-        lineTo(0f, size.height)
-        close()
-      }
-    drawPath(ground, pal.text.copy(alpha = 0.1f))
-    drawPath(line, Color.White, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(line, RunsInk.of(run.colour), style = Stroke(2.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
   }
 }
 

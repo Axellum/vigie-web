@@ -30,6 +30,7 @@ import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
+import fr.auxfilsdesidees.vigie.data.SnowSide
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.board.AreasListView
 import fr.auxfilsdesidees.vigie.ui.board.BeachStar
@@ -220,6 +221,8 @@ private fun SkiPage(
           val avAsk = NearbyReader.avalanches(base, a)
           // The snow on the ground from the foot to the top (Météo-France's model, once a day): read every hour.
           val snowAsk = a.footM?.let { f -> a.topM?.takeIf { f in 0 until it }?.let { t -> PlaceAsks.snow(base, a, f, t) } }
+          // By the way a slope faces, for the runs.
+          val sidesAsk = a.footM?.let { f -> a.topM?.takeIf { f in 0 until it && RunsMountains.of(a.id) != null }?.let { t -> PlaceAsks.sides(base, a, f, t) } }
           // F2: under the sentence of the area, to be told of its fresh snow.
           val link = LocalSpotAlerts.current
           AskAgain(a.id, placeReadUtc, nearby) { pulled ->
@@ -227,6 +230,7 @@ private fun SkiPage(
             nearby.askEnds(a, 15 * MIN, pulled)
             nearby.ask(avAsk, 30 * MIN, NearbyParser::bulletin, pulled || dangerOver(reads[avAsk.first], now))
             snowAsk?.let { nearby.ask(it, 60 * MIN, PlaceParser::snow, pulled) }
+            sidesAsk?.let { nearby.ask(it, 60 * MIN, PlaceParser::sides, pulled) }
           }
           val snow = snowAsk?.let { reads[it.first].of<SnowDepth>() }
           val belowAsk = snowBelowAsk(base, a, snow)
@@ -261,13 +265,12 @@ private fun SkiPage(
               area = a,
               footM = footM,
               topM = topM,
-              reads = SkiReads(top, foot, hours, bulletin, snow, below, snowWaiting, footFailed, notes),
+              reads = SkiReads(top, foot, hours, bulletin, snow, below, snowWaiting, footFailed, notes, sidesAsk?.let { reads[it.first].of<List<SnowSide>>() }.orEmpty()),
               foot = foot,
               chips = chips.map { it.label },
               selected = chipAreas.indexOf(a),
               onSelect = pick,
               star = BeachStar(on = a.id in kept, label = NearbyBoard.starLabel(a.id in kept)) { nearby.toggle(a.id) },
-              go = areaGo(cover.place, a, a.id in kept, snow, below, now, nearby),
               now = now,
               snowAlert = snowAlert,
               onBulletin = onBulletin,

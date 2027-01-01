@@ -6,29 +6,20 @@ import fr.auxfilsdesidees.vigie.data.Facing
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.Run
-import fr.auxfilsdesidees.vigie.data.RunCloud
 import fr.auxfilsdesidees.vigie.data.RunColour
-import fr.auxfilsdesidees.vigie.data.RunHourAdvice
 import fr.auxfilsdesidees.vigie.data.RunReason
 import fr.auxfilsdesidees.vigie.data.RunReason.Kind
-import fr.auxfilsdesidees.vigie.data.RunVerdict
 import fr.auxfilsdesidees.vigie.data.RunsHour
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.MountainSection
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
-import fr.auxfilsdesidees.vigie.ui.board.PlaceBoard
-import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val NBSP = '\u00A0'
 
 /** The words of the page of the runs, and the hours it shows. */
 internal object RunsWords {
-  /** From this level on, the bulletin is said with every run, and the word on a run is of the weather alone. */
-  const val HIGH_DANGER = 4
-
   /**
    * The hours of both ends of an area, joined by their time. That of now has the temperatures and the wind of now ([MountainSection.hours] shows the same); its dew
    * point moves with its temperature: the two apart would make or undo a cloud.
@@ -69,20 +60,16 @@ internal object RunsWords {
       RunColour.Unknown -> null
     }
 
-  /** « rouge · 2 050 à 1 480 m · 2,1 km · TS Crêt du Merle ». */
-  fun about(run: Run): String {
-    val heights = if (Lang.en) "${NearbyBoard.metres(run.topM)} to ${NearbyBoard.metres(run.footM)}" else "${NearbyBoard.metres(run.topM)} à ${NearbyBoard.metres(run.footM)}"
-    return listOfNotNull(colour(run.colour), heights, length(run.lengthM), run.lift).joinToString(" · ")
-  }
+  fun length(m: Int): String = if (m < 950) "${(m / 10.0).roundToInt() * 10}${NBSP}m" else "${HomeBoard.fmt(m / 1000.0, 1)}${NBSP}km"
 
-  private fun length(m: Int): String = if (m < 950) "${(m / 10.0).roundToInt() * 10}${NBSP}m" else "${HomeBoard.fmt(m / 1000.0, 1)}${NBSP}km"
-
-  private fun reason(r: RunReason): String =
+  fun reason(r: RunReason): String =
     when (r.kind) {
       Kind.StrongGusts,
-      Kind.Gusts -> Lang.pick("rafales ", "gusts ") + Units.speed(r.value?.toDouble() ?: 0.0)
+      Kind.Gusts -> (if (r.official) Lang.pick("vent ", "wind ") else Lang.pick("rafales ", "gusts ")) + Units.speed(r.value?.toDouble() ?: 0.0)
+      Kind.Ridge -> (if (r.official) Lang.pick("vent ", "wind ") else Lang.pick("rafales ", "gusts ")) + Units.speed(r.value?.toDouble() ?: 0.0) + Lang.pick(" en crête", " on the ridges")
+      Kind.ThinSnow -> Lang.pick("moins de 10${NBSP}cm sur ${(r.value ?: 0) / 5 * 5}${NBSP}% de la piste", "less than 10${NBSP}cm on ${(r.value ?: 0) / 5 * 5}% of the run")
       Kind.Rain -> Lang.pick("pluie", "rain")
-      Kind.InCloud -> Lang.pick("dans le nuage", "in the cloud")
+      Kind.InCloud -> Lang.pick("nuage probable", "cloud likely")
       Kind.CloudAbove -> Lang.pick("nuage en haut", "cloud at the top")
       Kind.Freezing,
       Kind.Cold -> Lang.pick("ressenti ", "feels like ") + Units.deg(r.value?.toDouble())
@@ -95,96 +82,31 @@ internal object RunsWords {
       Kind.Sheltered -> Lang.pick("à l’abri du vent", "out of the wind")
     }
 
-  /** Why, in a few words: two nuisances at most, else what is good about it. [stands]: what the page makes of the run. */
-  fun why(a: RunHourAdvice, stands: RunVerdict, danger: Int?): String {
-    if (stands == RunVerdict.Good) return if (a.sunny) Lang.pick("au soleil", "in the sun") else Lang.pick("abritée, rafales ", "sheltered, gusts ") + Units.speed(a.gustKmh)
-    val bad = a.nuisances.take(2)
-    return when {
-      bad.isNotEmpty() -> bad.joinToString(", ", transform = ::reason)
-      danger != null && danger >= HIGH_DANGER -> Lang.pick("avalanches à part", "avalanches aside")
-      a.sunny -> reason(RunReason(Kind.Sunny))
-      else -> Lang.pick("rien ne gêne", "nothing against it")
-    }
-  }
-
-  fun verdict(stands: RunVerdict, danger: Int?): String =
-    when (stands) {
-      RunVerdict.Good -> Lang.pick("À privilégier", "To choose")
-      RunVerdict.Avoid -> Lang.pick("À éviter", "To avoid")
-      RunVerdict.Fair -> if (danger != null && danger >= HIGH_DANGER) Lang.pick("Météo correcte", "Fair weather") else Lang.pick("Correcte", "Fair")
-    }
-
-  private fun tile(key: String, value: String, detail: String, bad: Boolean = false) = SeaBoard.Tile(listOf(SeaBoard.Part(key)), value, if (bad) "orange" else "text", null, listOf(SeaBoard.Part(detail)))
-
-  private fun unknown(): String = Lang.pick("non connu", "not known")
-
-  /** The six figures of a run at the hour: [topGust], the gusts on the summit. */
-  fun tiles(run: Run, a: RunHourAdvice, topGust: Double?): List<SeaBoard.Tile> {
-    val gustsUp = topGust?.let { Units.windFigure(it) }
-    val spared = a.sheltered || topGust != null && a.gustKmh < topGust - 12
-    val sun = a.sun
-    val mm = a.mm
-    val foot = a.snowFootCm
-    val high = a.snowTopCm
-    return listOf(
-      tile(
-        Lang.pick("Rafales", "Gusts"),
-        Units.speed(a.gustKmh),
-        when {
-          gustsUp == null -> Lang.pick("sur la piste", "on the run")
-          spared -> Lang.pick("abritée, $gustsUp en haut", "sheltered, $gustsUp on top")
-          else -> Lang.pick("$gustsUp en haut", "$gustsUp on top")
-        },
-        a.gustKmh >= 50,
-      ),
-      tile(
-        Lang.pick("Soleil", "Sun"),
-        when {
-          a.sunShare < 0.34 -> Lang.pick("à l’ombre", "in the shade")
-          sun == null -> unknown()
-          sun >= 0.6 -> Lang.pick("oui", "yes")
-          sun > 0.25 && (mm ?: 0.0) < 0.1 -> Lang.pick("en partie", "partly")
-          else -> Lang.pick("caché", "hidden")
-        },
-        run.faces?.let { Lang.pick("face ", "facing ") + facing(it) } ?: Lang.pick("à plat", "flat"),
-      ),
-      tile(
-        Lang.pick("Ressenti", "Feels like"),
-        a.feelsC?.let { Units.deg(it) } ?: unknown(),
-        Lang.pick("air ${Units.deg(a.tempC)} à mi-piste", "air ${Units.deg(a.tempC)} halfway"),
-        (a.feelsC ?: 0.0) <= -15,
-      ),
-      tile(
-        Lang.pick("Visibilité", "Visibility"),
-        when (a.cloud) {
-          null -> unknown()
-          RunCloud.Inside -> Lang.pick("dans le nuage", "in cloud")
-          RunCloud.Above -> Lang.pick("nuage en haut", "cloud on top")
-          RunCloud.None -> Lang.pick("pas de nuage", "no cloud")
-        },
-        if (a.cloud == RunCloud.Inside || a.cloud == RunCloud.Above) Lang.pick("probable", "likely") else Lang.pick("sur la piste", "on the run"),
-        a.cloud == RunCloud.Inside || a.cloud == RunCloud.Above,
-      ),
-      tile(
-        Lang.pick("Neige", "Snow"),
-        if (foot == null || high == null) unknown() else if (high < 5) Lang.pick("presque pas", "hardly any") else Lang.pick("${depth(foot)} à ${depth(high)}", "${depth(foot)} to ${depth(high)}"),
-        Lang.pick("naturelle, modèle", "natural, model"),
-        foot != null && foot < 20,
-      ),
-      tile(
-        Lang.pick("Il tombe", "Falling"),
-        if (mm == null) unknown() else if (mm < 0.1) Lang.pick("rien", "nothing") else "${HomeBoard.fmt(mm, 1)}${NBSP}mm",
-        if (mm == null || mm < 0.1) Lang.pick("à cette heure", "at this hour") else if (a.tempC > 0.5) Lang.pick("de pluie", "of rain") else Lang.pick("de neige, fondue", "of snow, melted"),
-        mm != null && (mm >= 2 || mm >= 0.3 && a.tempC > 0.5),
-      ),
-    )
-  }
-
   /** To 5 cm: the model knows no better. */
-  private fun depth(cm: Double): String = PlaceBoard.snowDepth(max(0.0, (cm / 5).roundToInt() * 5.0))
+  fun five(cm: Double): Int = (cm / 5).roundToInt() * 5
+
+  private val LONG = listOf("jeudi", "vendredi", "samedi", "dimanche", "lundi", "mardi", "mercredi") // 1970-01-01 was a Thursday
+  private val LONG_EN = listOf("Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday")
+
+  /** « dimanche ». */
+  fun longDay(day: Long): String = Lang.pick(LONG, LONG_EN)[Math.floorMod(day, 7L).toInt()]
+
+  /** A depth that was measured, as it was. */
+  fun exact(cm: Double): String = "${cm.roundToInt()}${NBSP}cm"
+
+  /** « 110 cm », « presque rien ». */
+  fun depth(cm: Double): String = if (cm < 5) Lang.pick("presque rien", "hardly any") else "${five(cm)}${NBSP}cm"
 
   private val FACING = listOf("nord", "nord-est", "est", "sud-est", "sud", "sud-ouest", "ouest", "nord-ouest")
   private val FACING_EN = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
+
+  private val SHORT = listOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")
+
+  /** « NO », « NW ». */
+  fun facingShort(f: Facing): String = Lang.pick(SHORT, Facing.entries.map { it.wire })[f.ordinal]
+
+  /** « noire · 1,7 km · face nord-est · Beauregard ». */
+  fun short(run: Run, side: String): String = listOfNotNull(colour(run.colour), length(run.lengthM), run.faces?.let { Lang.pick("face ", "facing ") + facing(it) }, side).joinToString(" · ")
 
   private fun facing(f: Facing): String = Lang.pick(FACING, FACING_EN)[f.ordinal]
 

@@ -103,6 +103,8 @@ data class AvalancheBulletin(
   val attribution: String?,
   /** The danger and the validity of every bulletin of the answer, this one first. */
   val dangers: List<Danger> = listOf(Danger(maxLevel, null, validUntilUtc)),
+  /** The air of the massif every six hours (`massif_weather`, in France); empty where the bulletin does not give it. */
+  val air: List<MassifHour> = emptyList(),
 ) {
   /** Whether it still holds at [now]; one that does not say until when is taken as it is. */
   fun inForce(now: Long): Boolean = validUntilUtc == null || now < validUntilUtc
@@ -266,6 +268,12 @@ object NearbyParser {
           val from = d["valid_from"].str()?.let(VigieParser::isoSeconds)
           Danger(d["max_danger_level"].int(), from, d["valid_until"].str()?.let(VigieParser::isoSeconds) ?: from?.plus(NO_END_VALID_S))
         },
+      air =
+        b["massif_weather"].arr().mapNotNull { it.objOrNull() }.mapNotNull { h ->
+          val winds =
+            h["winds"].arr().mapNotNull { it.objOrNull() }.mapNotNull { w -> MassifWind(w["elevation_m"].int() ?: return@mapNotNull null, w["speed_kmh"].dbl() ?: return@mapNotNull null) }
+          MassifHour(h["time"].str()?.let(VigieParser::isoSeconds) ?: return@mapNotNull null, winds.sortedBy { it.elevationM }, h["freezing_level_m"].int(), h["rain_snow_limit_m"].int())
+        }.sortedBy { it.ts },
     )
   }
 

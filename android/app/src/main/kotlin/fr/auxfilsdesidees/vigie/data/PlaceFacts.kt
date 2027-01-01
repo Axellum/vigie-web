@@ -374,6 +374,18 @@ object PlaceParser {
     return SnowDepth(root["massif"].objOrNull()?.get("name").str(), date, levels, st, root["attribution"].str(), measures)
   }
 
+  /** The depths on slopes of the same answer (`by_aspect`), when they were asked for and the server knows of them; null without. */
+  fun sides(text: String): List<SnowSide>? {
+    val by = Json.parseToJsonElement(text).obj()["by_aspect"].objOrNull() ?: return null
+    // The order of the values is the answer's own.
+    val order = by["aspects"].arr().map { it.str() }
+    val at = Facing.entries.map { order.indexOf(it.wire) }
+    return by["levels"].arr().mapNotNull { it.objOrNull() }.mapNotNull { l ->
+      fun eight(key: String): List<Double?> = l[key].arr().let { all -> at.map { i -> all.getOrNull(i).dbl() } }
+      SnowSide(l["elevation_m"].int() ?: return@mapNotNull null, eight("slope_20_cm"), eight("slope_40_cm"))
+    }.takeIf { it.isNotEmpty() }
+  }
+
   /** When an eclipse is over at the place: its last contact, or sunset during it; three hours after the greatest failing both. */
   private fun end(e: JsonObject): Long? {
     val greatest = e["greatest_utc"].dbl() ?: return null
@@ -455,6 +467,9 @@ object PlaceAsks {
   fun snow(baseUrl: String, a: SkiArea, footM: Int, topM: Int) =
     String.format(Locale.ROOT, "snow_%.4f_%.4f_%d_%d", a.lat, a.lon, footM, topM) to
       String.format(Locale.ROOT, "%s/v1/snow/depth?lat=%.4f&lon=%.4f&base_m=%d&top_m=%d", baseUrl, a.lat, a.lon, footM, topM)
+
+  /** The same, with the depths on slopes: asked apart, its first answer after the server starts can take half a minute. */
+  fun sides(baseUrl: String, a: SkiArea, footM: Int, topM: Int) = snow(baseUrl, a, footM, topM).let { (key, url) -> "sides_$key" to "$url&by_aspect=true" }
 
   /** Martinique (south, west, north, east): the only island whose sargassum gases Vigie reads (Madininair). */
   fun inMartinique(lat: Double, lon: Double): Boolean = lat in 14.35..14.9 && lon in -61.25..-60.75
