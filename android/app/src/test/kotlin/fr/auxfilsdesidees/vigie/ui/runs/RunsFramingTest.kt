@@ -48,6 +48,16 @@ class RunsFramingTest {
     }
   }
 
+  /** The heights written at both ends of a cut are those of the run: its stretches are put one after the other. */
+  @Test
+  fun cutsARunOfCauteretsFromItsTopToItsFoot() {
+    for (run in maps.getValue("cauterets").runs) {
+      assertTrue(run.name, run.profile.zipWithNext().all { (a, b) -> b.first > a.first })
+      assertEquals(run.name, run.topM.toDouble(), run.profile.first().second, 3.0)
+      assertEquals(run.name, run.footM.toDouble(), run.profile.last().second, 3.0)
+    }
+  }
+
   @Test
   fun staysOnThePicture() {
     for (map in maps.values) for (f in framings) for (view in map.views) for (d in listOf(-5000f, 5000f)) {
