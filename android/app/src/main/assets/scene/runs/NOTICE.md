@@ -6,3 +6,5 @@
 The two are kept in separate files on purpose: the licence of the one does not reach the other.
 
 A run is all the stretches of one name and one difficulty less than 500 m apart; the stretches without a name are drawn as links.
+
+Where OpenStreetMap writes the name of one run in two ways, the file keeps one: at Cauterets, « Malh Blanc », « Combe du Barbat », « Crêtes » and « Espace Snowpark ». Two stretches there without a difficulty, 94 m of « Dryade » and 141 m of « Orchis », have that of the rest of their run. The heights along a run there follow its stretches one after the other, from its top to its foot, where no more than 250 m part two of them.

@@ -25,7 +25,37 @@ class RunsFramingTest {
 
   @Test
   fun showsTheWholeOfARunChosen() {
-    for ((name, map) in maps) for (f in framings) for (run in map.runs) assertTrue("$name ${run.name} on ${f.w}", f.shows(run, f.on(map.view(run.view), run)))
+    val asAtRest = mutableSetOf<String>()
+    for ((name, map) in maps) for (f in framings) for (run in map.runs) {
+      val cam = f.on(map.view(run.view), run)
+      if (f.shows(run, cam)) continue
+      // As wide as the mountain on a short phone: where it is when the whole of it is shown.
+      assertEquals("$name ${run.name} on ${f.w}", f.rest.s, cam.s, 0.001f)
+      for (line in run.lines) for (i in line.indices step 2) assertTrue("$name ${run.name} on ${f.w}", cam.x(line[i]) in 0f..f.w && cam.y(line[i + 1]) in 0f..f.h)
+      asAtRest += "$name ${run.name}"
+    }
+    assertEquals(setOf("cauterets Crêtes"), asAtRest)
+  }
+
+  /** The drawing is painted from a side to the other, its sky up to the top of the page when the whole mountain is shown: nothing bare around a run chosen. */
+  @Test
+  fun leavesNothingBareAroundARunChosen() {
+    for ((name, map) in maps) for (f in framings) for (run in map.runs) {
+      val c = f.on(map.view(run.view), run)
+      val top = -f.rest.y / f.rest.s
+      val foot = top + f.h / f.rest.s
+      assertTrue("$name ${run.name} on ${f.w}: $c", c.x(f.left) <= 0.01f && c.x(f.right) >= f.w - 0.01f && c.y(top) <= 0.01f && c.y(foot) >= f.h - 0.01f)
+    }
+  }
+
+  /** The heights written at both ends of a cut are those of the run: its stretches are put one after the other. */
+  @Test
+  fun cutsARunOfCauteretsFromItsTopToItsFoot() {
+    for (run in maps.getValue("cauterets").runs) {
+      assertTrue(run.name, run.profile.zipWithNext().all { (a, b) -> b.first > a.first })
+      assertEquals(run.name, run.topM.toDouble(), run.profile.first().second, 3.0)
+      assertEquals(run.name, run.footM.toDouble(), run.profile.last().second, 3.0)
+    }
   }
 
   @Test

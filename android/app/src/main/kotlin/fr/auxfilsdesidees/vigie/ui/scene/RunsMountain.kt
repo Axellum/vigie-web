@@ -47,6 +47,7 @@ internal object RunsMountains {
       MountainOfRuns("chamrousse", "ski-domaine-skiable-chamrousse-36fa", 1670, style = "la-clusaz", twin = "ski-chamrousse-064e"),
       MountainOfRuns("flaine", "ski-flaine-60bd", 1560, style = "la-clusaz"),
       MountainOfRuns("val-cenis", "ski-val-cenis-e1b8", 1400, style = "la-clusaz"),
+      MountainOfRuns("cauterets", "ski-cauterets-e610", 1850, style = "la-clusaz"),
     )
 
   fun of(areaId: String): MountainOfRuns? = ALL.find { areaId in it.areas }
