@@ -102,31 +102,32 @@ class RunGroundTest {
     for (mountain in RunsMountains.ALL) for (run in area(mountain.name).runs) {
       val cut = run.profile
       assertTrue("${mountain.name} ${run.name}", cut.zipWithNext().all { (a, b) -> b.first > a.first })
-      if (abs(cut.first().second - run.topM) > 50 || abs(cut.last().second - run.footM) > 50) short += "${mountain.name} ${run.name}"
+      if (abs(cut.first().second - run.topM) > 50 || abs(cut.last().second - run.footM) > 50) short += "${mountain.name} ${run.name} ${run.footM}"
     }
     // Nothing says how one goes from one of their stretches to the next. La Clusaz keeps its first cuts.
     val apart =
       sortedSetOf(
-        "alpe-d-huez Crocus",
-        "alpe-d-huez Léopold",
-        "avoriaz Mossettes",
-        "flaine Traversée Lapiaz",
-        "la-clusaz Le Dahu",
-        "la-clusaz Roualle",
-        "la-plagne Route des Bauches",
-        "les-3-vallees Bleue",
-        "les-3-vallees Chemin des Vallons",
-        "les-3-vallees Plein Sud",
-        "les-arcs La Forêt",
-        "les-arcs Lys",
-        "les-arcs Route des Lys",
-        "les-deux-alpes Balade du Jandri",
-        "les-deux-alpes Serre Palas",
-        "tignes-val-d-isere Mélèzes",
-        "val-cenis La Forestière",
-        "val-cenis Madeleine",
-        "val-cenis Traverse",
-        "val-thorens Plein Sud",
+        "alpe-d-huez Crocus 1593",
+        "alpe-d-huez Léopold 1779",
+        "avoriaz Mossettes 1580",
+        "flaine Traversée Lapiaz 1850",
+        "la-clusaz Le Dahu 1493",
+        "la-clusaz Roualle 1371",
+        "la-plagne Route des Bauches 1459",
+        "les-3-vallees Bleue 1590",
+        "les-3-vallees Chemin des Vallons 1725",
+        "les-3-vallees Plein Sud 2219",
+        "les-arcs La Forêt 2088",
+        "les-arcs Lys 1199",
+        "les-arcs Lys 1628",
+        "les-arcs Route des Lys 1219",
+        "les-deux-alpes Balade du Jandri 2778",
+        "les-deux-alpes Serre Palas 2673",
+        "tignes-val-d-isere Mélèzes 1769",
+        "val-cenis La Forestière 1560",
+        "val-cenis Madeleine 1400",
+        "val-cenis Traverse 1397",
+        "val-thorens Plein Sud 2219",
       )
     assertEquals(apart, short)
   }
@@ -138,6 +139,15 @@ class RunGroundTest {
       val run = area(name.substringBefore(' ')).runs.single { it.name == name.substringAfter(' ') && it.footM == foot }
       assertEquals(name, foot.toDouble(), run.profile.last().second, 1.0)
     }
+  }
+
+  /** The heights of a tunnel were those of the mountain above it: 41° were said of an easy run. */
+  @Test
+  fun aTunnelGoesStraight() {
+    val easy = area("la-plagne").runs.single { it.name == "Le Tunnel" }
+    assertTrue("${RunGround.steepest(easy)}", RunGround.steepest(easy)!!.first < 20)
+    val tunnel = area("alpe-d-huez").runs.single { it.name == "Tunnel des Grandes Rousses" }
+    assertTrue("${RunGround.steepest(tunnel)}", RunGround.steepest(tunnel)!!.first < 3)
   }
 
   /** The length written is that of what is drawn. */
