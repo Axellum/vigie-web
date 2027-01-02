@@ -102,6 +102,12 @@ internal object RunGround {
   /** The steepest stretch of a run: its slope in degrees, and where it begins in the profile. */
   fun steepest(run: Run): Pair<Double, Int>? =
     run.profile.zipWithNext().mapIndexedNotNull { i, (a, b) -> if (b.first > a.first) atan(abs(b.second - a.second) / (b.first - a.first)) * 180 / PI to i else null }.maxByOrNull { it.first }
+
+  /** How long the cut of a run is: as the run, unless it leaves stretches out or goes over the gaps between them. */
+  fun cutLength(run: Run): Int {
+    val long = run.profile.last().first - run.profile.first().first
+    return if (long in 0.9 * run.lengthM..1.1 * run.lengthM) run.lengthM else long.roundToInt()
+  }
 }
 
 /** The snow estimated along a run (cm), from its top to its foot, and the share of its length under [RunGround.THIN_CM]. */

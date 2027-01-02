@@ -253,9 +253,12 @@ internal fun RunCut(run: Run, cover: RunCover?, w: RunsWeather, h: RunsHour, a: 
   val measurer = rememberTextMeasurer(cacheSize = 32)
   val style = LocalTextStyle.current.copy(shadow = null)
   val last = run.profile.size - 1
+  // The heights of what is drawn: some runs have stretches too far apart to be on one cut.
+  val topM = run.profile.first().second.roundToInt()
+  val footM = run.profile.last().second.roundToInt()
   val said =
     Lang.pick("Coupe de la piste", "The run cut through") +
-      ", ${NearbyBoard.metres(run.topM)}, ${NearbyBoard.metres(run.footM)}" +
+      ", ${NearbyBoard.metres(topM)}, ${NearbyBoard.metres(footM)}" +
       (cover?.let { Lang.pick(", neige estimée ${RunsWords.depth(it.depths[0])} en haut, ${RunsWords.depth(it.depths[last])} en bas", ", snow estimated ${RunsWords.depth(it.depths[0])} at the top, ${RunsWords.depth(it.depths[last])} at the foot") } ?: "")
   Canvas(modifier.fillMaxWidth().aspectRatio(WIDE / RUN_HIGH).semantics { contentDescription = said }) {
     val pen = Pen(this, size.width / WIDE, measurer, style)
@@ -307,9 +310,9 @@ internal fun RunCut(run: Run, cover: RunCover?, w: RunsWeather, h: RunsHour, a: 
         pen.pill(RunsWords.depth(depths[i]), land[i].first, foot - 25, if (depths[i] < 20) RunsTone.Thin else Color.White, RunsTone.Pill, 15f)
       }
     val base = RUN_HIGH - 10.0
-    pen.words(NearbyBoard.metres(run.topM), 12.0, base, 13f)
-    pen.words(RunsWords.length(run.lengthM), WIDE / 2.0, base, 13f, Color(0xFFF2E7DC), Side.Middle)
-    pen.words(NearbyBoard.metres(run.footM), WIDE - 12.0, base, 13f, side = Side.End)
+    pen.words(NearbyBoard.metres(topM), 12.0, base, 13f)
+    pen.words(RunsWords.length(RunGround.cutLength(run)), WIDE / 2.0, base, 13f, Color(0xFFF2E7DC), Side.Middle)
+    pen.words(NearbyBoard.metres(footM), WIDE - 12.0, base, 13f, side = Side.End)
     if ((w.at(high, h.top.rainMm, h.foot.rainMm) ?: 0.0) > 0.2) pen.flakes(10.0, yTop, 30)
     if (a != null) {
       pen.pill(wind(a.gustKmh, a.official), 194.0, 12.0, RunsTone.of(a.gustKmh) ?: Color.White)

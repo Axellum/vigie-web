@@ -1,5 +1,8 @@
 package fr.auxfilsdesidees.vigie.data
 
+import fr.auxfilsdesidees.vigie.ui.scene.RunsMountains
+import java.io.File
+import kotlin.math.abs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -91,4 +94,74 @@ class RunGroundTest {
     assertTrue(noSides.filterKeys { it.topM < 1400 && it.footM < 1200 }.values.any { it.thin > RunRule.THIN_SHARE })
     assertFalse(noSides.filterKeys { it.footM > 1600 }.values.any { it.thin > 0 })
   }
+
+  /** A cut kept the longest stretch of a run only: 310 of them began or ended more than 50 m away from their run. */
+  @Test
+  fun aCutGoesDownItsRun() {
+    val short = sortedSetOf<String>()
+    for (mountain in RunsMountains.ALL) for (run in area(mountain.name).runs) {
+      val cut = run.profile
+      assertTrue("${mountain.name} ${run.name}", cut.zipWithNext().all { (a, b) -> b.first > a.first })
+      if (abs(cut.first().second - run.topM) > 50 || abs(cut.last().second - run.footM) > 50) short += "${mountain.name} ${run.name} ${run.footM}"
+    }
+    // Nothing says how one goes from one of their stretches to the next. La Clusaz keeps its first cuts.
+    val apart =
+      sortedSetOf(
+        "alpe-d-huez Crocus 1593",
+        "alpe-d-huez Léopold 1779",
+        "avoriaz Mossettes 1580",
+        "flaine Traversée Lapiaz 1850",
+        "la-clusaz Le Dahu 1493",
+        "la-clusaz Roualle 1371",
+        "la-plagne Route des Bauches 1459",
+        "les-3-vallees Bleue 1590",
+        "les-3-vallees Chemin des Vallons 1725",
+        "les-3-vallees Plein Sud 2219",
+        "les-arcs La Forêt 2088",
+        "les-arcs Lys 1199",
+        "les-arcs Lys 1628",
+        "les-arcs Route des Lys 1219",
+        "les-deux-alpes Balade du Jandri 2778",
+        "les-deux-alpes Serre Palas 2673",
+        "tignes-val-d-isere Mélèzes 1769",
+        "val-cenis La Forestière 1560",
+        "val-cenis Madeleine 1400",
+        "val-cenis Traverse 1397",
+        "val-thorens Plein Sud 2219",
+      )
+    assertEquals(apart, short)
+  }
+
+  /** The longest drop of these four leaves their foot out, where the snow is the thinnest: their cut keeps it. */
+  @Test
+  fun aCutKeepsTheFootOfItsRun() {
+    for ((name, foot) in listOf("val-cenis Madeleine" to 1400, "tignes-val-d-isere Mélèzes" to 1769, "les-arcs Lys" to 1199, "les-arcs Chemin de Blanche Murée" to 1932)) {
+      val run = area(name.substringBefore(' ')).runs.single { it.name == name.substringAfter(' ') && it.footM == foot }
+      assertEquals(name, foot.toDouble(), run.profile.last().second, 1.0)
+    }
+  }
+
+  /** The heights of a tunnel were those of the mountain above it: 41° were said of an easy run. */
+  @Test
+  fun aTunnelGoesStraight() {
+    val easy = area("la-plagne").runs.single { it.name == "Le Tunnel" }
+    assertTrue("${RunGround.steepest(easy)}", RunGround.steepest(easy)!!.first < 20)
+    val tunnel = area("alpe-d-huez").runs.single { it.name == "Tunnel des Grandes Rousses" }
+    assertTrue("${RunGround.steepest(tunnel)}", RunGround.steepest(tunnel)!!.first < 3)
+  }
+
+  /** The length written is that of what is drawn. */
+  @Test
+  fun aCutSaysItsOwnLength() {
+    val runs = area("cauterets").runs.associateBy { it.name }
+    val whole = runs.getValue("Crêtes")
+    assertEquals(whole.lengthM, RunGround.cutLength(whole))
+    assertEquals(660, RunGround.cutLength(runs.getValue("Malh Blanc")))
+    // 259 m part its two stretches.
+    val parted = area("la-plagne").runs.single { it.name == "Trieuse" }
+    assertEquals(parted.profile.last().first.toInt(), RunGround.cutLength(parted))
+    assertTrue(parted.profile.last().first > 1.1 * parted.lengthM)
+  }
+
+  private fun area(name: String) = RunsParser.read(File("src/main/assets/scene/runs/$name.json").readText())
 }
