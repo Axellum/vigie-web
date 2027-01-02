@@ -49,7 +49,10 @@ internal class RunsFraming(val w: Float, val h: Float, val s0: Float, private va
     return c.copy(x = c.x.coerceIn(loX, max(loX, -left * c.s)), y = c.y.coerceIn(loY, max(loY, top + 60 - 78 * c.s)))
   }
 
-  /** A side of the mountain, moved and made smaller where it takes that to show the whole of [run]. */
+  /**
+   * A side of the mountain, moved and made smaller where it takes that to show the whole of [run]: never smaller than the whole mountain, nor lower than the sky
+   * painted over it goes. A run from a side of it to the other is then under the words, as at rest.
+   */
   fun on(view: RunView, run: Run?): Cam {
     var zoom = view.zoom
     var cx = view.x
@@ -63,8 +66,10 @@ internal class RunsFraming(val w: Float, val h: Float, val s0: Float, private va
       val lo = b.y1 - (lower - middle) / k
       cy = cy.coerceIn(lo, max(lo, b.y0 + (middle - upper) / k))
     }
+    zoom = max(1f, zoom)
     val k = s0 * zoom
-    return held(Cam(k, w / 2 - cx * k, middle - cy * k))
+    val c = held(Cam(k, w / 2 - cx * k, middle - cy * k))
+    return c.copy(y = min(c.y, y0 * zoom))
   }
 
   /** The side of the mountain in the middle of the screen: another than [now] once it is clearly nearer. */
