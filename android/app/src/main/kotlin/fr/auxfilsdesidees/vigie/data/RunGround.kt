@@ -103,10 +103,10 @@ internal object RunGround {
   fun steepest(run: Run): Pair<Double, Int>? =
     run.profile.zipWithNext().mapIndexedNotNull { i, (a, b) -> if (b.first > a.first) atan(abs(b.second - a.second) / (b.first - a.first)) * 180 / PI to i else null }.maxByOrNull { it.first }
 
-  /** How long the cut of a run is: as the run, unless some of its stretches lie apart and are not on it. */
+  /** How long the cut of a run is: as the run, unless it leaves stretches out or goes over the gaps between them. */
   fun cutLength(run: Run): Int {
     val long = run.profile.last().first - run.profile.first().first
-    return if (long >= 0.9 * run.lengthM) run.lengthM else long.roundToInt()
+    return if (long in 0.9 * run.lengthM..1.1 * run.lengthM) run.lengthM else long.roundToInt()
   }
 }
 

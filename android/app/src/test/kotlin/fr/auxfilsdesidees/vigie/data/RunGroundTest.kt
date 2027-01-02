@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.data
 
 import fr.auxfilsdesidees.vigie.ui.scene.RunsMountains
 import java.io.File
+import kotlin.math.abs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -94,18 +95,49 @@ class RunGroundTest {
     assertFalse(noSides.filterKeys { it.footM > 1600 }.values.any { it.thin > 0 })
   }
 
-  /** A cut kept the longest stretch of a run only: it stopped half-way down 150 runs, and said 20° of a run of 35°. */
+  /** A cut kept the longest stretch of a run only: 310 of them began or ended more than 50 m away from their run. */
   @Test
   fun aCutGoesDownItsRun() {
-    var all = 0
-    val short = mutableListOf<String>()
+    val short = sortedSetOf<String>()
     for (mountain in RunsMountains.ALL) for (run in area(mountain.name).runs) {
-      all++
-      assertTrue("${mountain.name} ${run.name}", run.profile.zipWithNext().all { (a, b) -> b.first > a.first })
-      if (run.profile.first().second - run.profile.last().second < 0.5 * (run.topM - run.footM)) short += "${mountain.name} ${run.name}"
+      val cut = run.profile
+      assertTrue("${mountain.name} ${run.name}", cut.zipWithNext().all { (a, b) -> b.first > a.first })
+      if (abs(cut.first().second - run.topM) > 50 || abs(cut.last().second - run.footM) > 50) short += "${mountain.name} ${run.name}"
     }
-    // Their stretches lie apart: nothing says how one goes from one to the other.
-    assertTrue("$short", short.size <= 13 && short.size < all / 100)
+    // Nothing says how one goes from one of their stretches to the next. La Clusaz keeps its first cuts.
+    val apart =
+      sortedSetOf(
+        "alpe-d-huez Crocus",
+        "alpe-d-huez Léopold",
+        "avoriaz Mossettes",
+        "flaine Traversée Lapiaz",
+        "la-clusaz Le Dahu",
+        "la-clusaz Roualle",
+        "la-plagne Route des Bauches",
+        "les-3-vallees Bleue",
+        "les-3-vallees Chemin des Vallons",
+        "les-3-vallees Plein Sud",
+        "les-arcs La Forêt",
+        "les-arcs Lys",
+        "les-arcs Route des Lys",
+        "les-deux-alpes Balade du Jandri",
+        "les-deux-alpes Serre Palas",
+        "tignes-val-d-isere Mélèzes",
+        "val-cenis La Forestière",
+        "val-cenis Madeleine",
+        "val-cenis Traverse",
+        "val-thorens Plein Sud",
+      )
+    assertEquals(apart, short)
+  }
+
+  /** The longest drop of these four leaves their foot out, where the snow is the thinnest: their cut keeps it. */
+  @Test
+  fun aCutKeepsTheFootOfItsRun() {
+    for ((name, foot) in listOf("val-cenis Madeleine" to 1400, "tignes-val-d-isere Mélèzes" to 1769, "les-arcs Lys" to 1199, "les-arcs Chemin de Blanche Murée" to 1932)) {
+      val run = area(name.substringBefore(' ')).runs.single { it.name == name.substringAfter(' ') && it.footM == foot }
+      assertEquals(name, foot.toDouble(), run.profile.last().second, 1.0)
+    }
   }
 
   /** The length written is that of what is drawn. */
@@ -115,6 +147,10 @@ class RunGroundTest {
     val whole = runs.getValue("Crêtes")
     assertEquals(whole.lengthM, RunGround.cutLength(whole))
     assertEquals(660, RunGround.cutLength(runs.getValue("Malh Blanc")))
+    // 259 m part its two stretches.
+    val parted = area("la-plagne").runs.single { it.name == "Trieuse" }
+    assertEquals(parted.profile.last().first.toInt(), RunGround.cutLength(parted))
+    assertTrue(parted.profile.last().first > 1.1 * parted.lengthM)
   }
 
   private fun area(name: String) = RunsParser.read(File("src/main/assets/scene/runs/$name.json").readText())
