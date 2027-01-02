@@ -1,5 +1,7 @@
 package fr.auxfilsdesidees.vigie.data
 
+import fr.auxfilsdesidees.vigie.ui.scene.RunsMountains
+import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -91,4 +93,29 @@ class RunGroundTest {
     assertTrue(noSides.filterKeys { it.topM < 1400 && it.footM < 1200 }.values.any { it.thin > RunRule.THIN_SHARE })
     assertFalse(noSides.filterKeys { it.footM > 1600 }.values.any { it.thin > 0 })
   }
+
+  /** A cut kept the longest stretch of a run only: it stopped half-way down 150 runs, and said 20° of a run of 35°. */
+  @Test
+  fun aCutGoesDownItsRun() {
+    var all = 0
+    val short = mutableListOf<String>()
+    for (mountain in RunsMountains.ALL) for (run in area(mountain.name).runs) {
+      all++
+      assertTrue("${mountain.name} ${run.name}", run.profile.zipWithNext().all { (a, b) -> b.first > a.first })
+      if (run.profile.first().second - run.profile.last().second < 0.5 * (run.topM - run.footM)) short += "${mountain.name} ${run.name}"
+    }
+    // Their stretches lie apart: nothing says how one goes from one to the other.
+    assertTrue("$short", short.size <= 13 && short.size < all / 100)
+  }
+
+  /** The length written is that of what is drawn. */
+  @Test
+  fun aCutSaysItsOwnLength() {
+    val runs = area("cauterets").runs.associateBy { it.name }
+    val whole = runs.getValue("Crêtes")
+    assertEquals(whole.lengthM, RunGround.cutLength(whole))
+    assertEquals(660, RunGround.cutLength(runs.getValue("Malh Blanc")))
+  }
+
+  private fun area(name: String) = RunsParser.read(File("src/main/assets/scene/runs/$name.json").readText())
 }
