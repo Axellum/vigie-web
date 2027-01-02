@@ -137,7 +137,10 @@ test('a ski area has its pill from zoom 5, its card a button to its Mountain pag
 
 	const card = await openCard(page, 'Les Grands Montets', info.project.name === 'mobile');
 	await expect(card).toContainText('Météo · domaine skiable · Les Grands Montets');
-	await expect(card.getByTestId('place-said')).toHaveText(/^neige au sommet \d.* \(modèle du \d+ \S+\)$/);
+	// The date of the run moves with the day of the test: « 1er » on the first of a month.
+	await expect(card.getByTestId('place-said')).toHaveText(
+		/^neige au sommet \d.* \(modèle du \d+(er)? \S+\)$/
+	);
 	const go = card.getByTestId('place-go');
 	await expect(go).toHaveText('Montagne');
 	await expect(go).toHaveAttribute('href', '/mountain/ski-les-grands-montets-2b69');
